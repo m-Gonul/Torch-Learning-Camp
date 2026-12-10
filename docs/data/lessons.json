@@ -1,0 +1,354 @@
+{
+  "1.1": {
+    "title": "Nesneler, referanslar ve mutability",
+    "lead": "Bir veri hattındaki iki değişken aynı nesneyi gösterdiğinde tek bir güncelleme iki aşamayı da etkileyebilir. Önce bu davranışı Python listelerinde izle, sonra NumPy view ile karşılaştır.",
+    "goals": [
+      "Atama ile kopyalama arasındaki farkı gözlemle.",
+      "İç içe listelerde shallow copy hatasını düzelt.",
+      "NumPy view ve bağımsız kopyayı test et."
+    ],
+    "sections": [
+      [
+        "Adlar ve nesneler",
+        "b = a ifadesi a ile aynı nesneye yeni bir ad bağlar. b = [] bağı değiştirir, b.append(4) ise bağlı nesneyi değiştirir. a is b kimliği, a == b ise değeri karşılaştırır."
+      ],
+      [
+        "İç içe kopya",
+        "list(a) veya a[:] yeni bir dış liste üretir. Satırlar birer listeyse paylaşılmaya devam eder. Her satırı ayrı kopyalamak iki boyutlu sayısal listenin bağımsız olmasını sağlar."
+      ]
+    ],
+    "question": "a = [[1, 2], [3, 4]], b = a[:]. Ardından b[0][1] = 9. a[0][1] kaç olur?",
+    "answer": "9",
+    "reasoning": "Dış liste kopyalanır ama 0. satır iki liste tarafından paylaşılır.",
+    "project": "Bir örnek havuzunu train ve validation olarak ayır. Train örneklerinin ilk özelliğini değiştir ve orijinal havuzun değişmediğini doğrula. Boş girdi ve değişken uzunluklu satırlarla dene.",
+    "review": "NumPy x[:, :2] ile x[:, :2].copy() için np.shares_memory sonuçlarını ve x üzerindeki yazma etkisini karşılaştır.",
+    "exercises": [
+      {
+        "title": "Bağımsız örnek normalizasyonu",
+        "prompt": "Her satırı kopyala ve ilk değere delta ekle. Boş satırı koru. Girdi değişmesin.",
+        "starter": "def shifted(rows, delta):\n    return rows[:]\n",
+        "solution": "def shifted(rows, delta):\n    result = []\n    for row in rows:\n        item = row.copy()\n        if item:\n            item[0] += delta\n        result.append(item)\n    return result\n",
+        "tests": "source = [[1, 2], [], [7]]\nactual = shifted(source, 3)\nassert actual == [[4, 2], [], [10]], \"Kaydırılan değerler yanlış.\"\nassert source == [[1, 2], [], [7]], \"Girdi değişti.\"\nassert actual[0] is not source[0], \"İç satır paylaşılmamalı.\"\nassert shifted([], 2) == []\n",
+        "hint": "Dış listeyle birlikte her iç satıra ayrı .copy() uygula.",
+        "engine": "python"
+      },
+      {
+        "title": "NumPy view hatasını gider",
+        "prompt": "İlk sütundan bağımsız bir 1B dizi döndür. Çağıran diziyi güvenle düzenleyebilsin.",
+        "starter": "import numpy as np\ndef first_feature(x):\n    return x[:, 0]\n",
+        "solution": "import numpy as np\ndef first_feature(x):\n    return x[:, 0].copy()\n",
+        "tests": "x = np.arange(6).reshape(3, 2)\ny = first_feature(x)\nnp.testing.assert_array_equal(y, [0, 2, 4])\nassert y.shape == (3,), \"Tek boyutlu çıktı gerekli.\"\nassert not np.shares_memory(x, y), \"Çıktı, girdiyle bellek paylaşıyor.\"\ny[0] = -1\nassert x[0, 0] == 0\n",
+        "hint": "Basic slicing bir view oluşturabilir. Sonucu kopyala.",
+        "engine": "numpy"
+      }
+    ]
+  },
+  "1.2": {
+    "title": "Fonksiyonlar, closures ve context managers",
+    "lead": "Eğitim ve değerlendirme yolları ortak bileşenler kullanır. Bu derste threshold değerini bir closure içinde saklayacak ve geçici değerlendirme durumunu hata gelse de geri yükleyeceksin.",
+    "goals": [
+      "Closure ile fonksiyon fabrikası yaz.",
+      "Decorator ile çağrı sarmala.",
+      "Context manager ile durumu güvenli geri yükle."
+    ],
+    "sections": [
+      [
+        "Kapsam ve closure",
+        "İç fonksiyon, dış fonksiyonun parametresini kullanabilir. Factory iki kez çağrılırsa iki bağımsız bağlam oluşur. Bir döngüde ortak değişkeni yakalamak ise late binding yaratır. Değeri bir factory argümanına geçir."
+      ],
+      [
+        "Decorator ve cleanup",
+        "@decorator, f = decorator(f) dönüşümünü ifade eder. functools.wraps sarmalanan fonksiyonun metadata bilgisini taşır. contextlib.contextmanager, yield öncesinde giriş işini yapar. finally bloğunda durum geri yüklenir."
+      ]
+    ],
+    "question": "threshold = 0.7 iken score >= threshold. 0.69, 0.70, 0.90 değerlerinden kaçı geçer?",
+    "answer": "2",
+    "reasoning": "Eşitlik kabul edilir. 0.70 ve 0.90 geçer.",
+    "project": "Bir metric logger yaz. Bir decorator ile çağrı sayısını kaydet ve her çağrının orijinal dönüş değerini aynen ilet. Bir fonksiyon hata fırlattığında hatanın çağırana ulaştığını test et.",
+    "review": "Fonksiyon argümanı referans olarak taşınır. Closure içindeki mutable ayarı çağrıdan sonra değiştirirsen tahmin nasıl değişir?",
+    "exercises": [
+      {
+        "title": "Threshold factory",
+        "prompt": "make_flag(threshold), score alan ve bool döndüren bir fonksiyon üretsin.",
+        "starter": "def make_flag(threshold):\n    raise NotImplementedError\n",
+        "solution": "def make_flag(threshold):\n    def flag(score):\n        return score >= threshold\n    return flag\n",
+        "tests": "lo = make_flag(0.2)\nhi = make_flag(0.8)\nassert lo(0.2) is True and lo(0.19) is False\nassert hi(0.4) is False and lo(0.4) is True\nassert hi(0.8) is True\n",
+        "hint": "İç fonksiyon dış fonksiyonun threshold argümanına erişebilir.",
+        "engine": "python"
+      },
+      {
+        "title": "Hata sonrası durumu geri yükle",
+        "prompt": "Model ayarını geçici olarak False yap. İç içe with bloklarında ve hata durumunda önceki değere dön.",
+        "starter": "from contextlib import contextmanager\n@contextmanager\ndef evaluating(state):\n    state[\"training\"] = False\n    yield\n",
+        "solution": "from contextlib import contextmanager\n@contextmanager\ndef evaluating(state):\n    previous = state[\"training\"]\n    state[\"training\"] = False\n    try:\n        yield\n    finally:\n        state[\"training\"] = previous\n",
+        "tests": "state = {\"training\": True}\ntry:\n    with evaluating(state):\n        assert state[\"training\"] is False\n        with evaluating(state):\n            assert state[\"training\"] is False\n        assert state[\"training\"] is False\n        raise RuntimeError(\"deney\")\nexcept RuntimeError:\n    pass\nassert state[\"training\"] is True, \"Önceki mod geri yüklenmeli.\"\n",
+        "hint": "Önceki değeri sakla. yield ifadesini try bloğuna koy.",
+        "engine": "python"
+      }
+    ]
+  },
+  "1.3": {
+    "title": "Sınıflar, kompozisyon ve callable nesneler",
+    "lead": "PyTorch modülleri ve veri dönüşümleri çağrılabilir nesnelerdir. Bu modeli saf Python ile kurarak konfigürasyonu, çağrıyı ve dönüşüm zincirini ayır.",
+    "goals": [
+      "__call__ protokolü ile durum taşıyan fonksiyon yaz.",
+      "Kompozisyonla dönüşümleri sırala.",
+      "Paylaşılan mutable varsayılanları fark et."
+    ],
+    "sections": [
+      [
+        "Çağrılabilir nesne",
+        "Python obj(x) çağrısını obj türünün __call__ metodu üzerinden yapar. __init__ konfigürasyonu saklar. __call__ veri geldikçe çalışır."
+      ],
+      [
+        "Kompozisyon",
+        "Pipeline, nesneleri adım olarak tutar ve her adımın çıktısını sıradakine verir. Örneğin add(2) ve scale(3) bu sırayla x=4 için 18 üretir. Sıra değişirse 14 elde edilir."
+      ]
+    ],
+    "question": "x=4 için önce 3 ile çarpıp sonra 2 ekleyen pipeline sonucu nedir?",
+    "answer": "14",
+    "reasoning": "3 × 4 + 2 = 14.",
+    "project": "Bir örneğe önce merkezleme, sonra ölçekleme uygulayan iki callable nesne yaz. Boş adım listesinde pipeline kimlik fonksiyonu gibi davranmalı.",
+    "review": "Aynı nesnenin instance alanı ile sınıf alanı arasındaki farkı iki ayrı instance üzerinde karşılaştır.",
+    "exercises": [
+      {
+        "title": "Affine dönüşüm",
+        "prompt": "Affine(scale, bias) çağrılabilir olsun. y = scale × x + bias dönsün.",
+        "starter": "class Affine:\n    def __init__(self, scale, bias):\n        self.scale = scale\n        self.bias = bias\n    def __call__(self, x):\n        raise NotImplementedError\n",
+        "solution": "class Affine:\n    def __init__(self, scale, bias):\n        self.scale = scale\n        self.bias = bias\n    def __call__(self, x):\n        return self.scale * x + self.bias\n",
+        "tests": "assert Affine(2, 3)(4) == 11\nassert Affine(-1, 0)(5) == -5\nassert Affine(0, 7)(3) == 7\n",
+        "hint": "Çağrı sırasında self üzerinden her iki konfigürasyon değerine ulaş.",
+        "engine": "python"
+      },
+      {
+        "title": "Pipeline sırasını düzelt",
+        "prompt": "steps elemanları verilen sırayla çalışsın. Her çıktı bir sonraki adıma girdi olsun.",
+        "starter": "class Pipeline:\n    def __init__(self, steps):\n        self.steps = tuple(steps)\n    def __call__(self, x):\n        for step in self.steps:\n            step(x)\n        return x\n",
+        "solution": "class Pipeline:\n    def __init__(self, steps):\n        self.steps = tuple(steps)\n    def __call__(self, x):\n        for step in self.steps:\n            x = step(x)\n        return x\n",
+        "tests": "assert Pipeline([lambda x: x + 2, lambda x: 3*x])(4) == 18\nassert Pipeline([lambda x: 3*x, lambda x: x+2])(4) == 14\nassert Pipeline([])(5) == 5\n",
+        "hint": "step(x) dönüşünü bir sonraki iterasyon için sakla.",
+        "engine": "python"
+      }
+    ]
+  },
+  "1.4": {
+    "title": "Iterators, generators ve lazy evaluation",
+    "lead": "Bir eğitim döngüsü verinin tamamını RAM’e taşımadan batch tüketebilmeli. Bir iterable ile tek seferlik iterator arasındaki farkı kodlayarak gözlemle.",
+    "goals": [
+      "iter, next ve StopIteration ilişkisini kur.",
+      "yield ile lazy batch üret.",
+      "Son eksik batch ve yeniden kullanım durumlarını test et."
+    ],
+    "sections": [
+      [
+        "Iterator protokolü",
+        "iter(obj) bir iterator verir. next(it) bir öğe ilerler. Kaynak bitince StopIteration oluşur. Bir for döngüsü bu protokolü otomatik kullanır."
+      ],
+      [
+        "Generator ve lazy tüketim",
+        "yield, değeri gönderip fonksiyonun durumunu askıya alır. list(generator) tüm öğeleri hemen tüketir. islice(iterator, k) ise en fazla k öğe alır. Her batch bir listeye alınabilir, ancak kaynak iterable tek seferde alınmak zorunda değildir."
+      ]
+    ],
+    "question": "Beş öğe ve batch size 2 ile son eksik batch korunursa kaç batch çıkar?",
+    "answer": "3",
+    "reasoning": "Batch boyutları 2, 2 ve 1.",
+    "project": "Bir sayaç generator’ına filter ve batch uygula. İlk batch üretildiğinde kaynaktan kaç örnek okunduğunu bir sayaçla ölç. Eksik batch davranışını ayrı test et.",
+    "review": "Bir iterator bittikten sonra ikinci bir epoch için neden yeni bir iterator gerekir?",
+    "exercises": [
+      {
+        "title": "Lazy batch üret",
+        "prompt": "Her adımda en çok size öğe üreten iterator yaz. Son eksik batch kalsın. size < 1 için ValueError.",
+        "starter": "from itertools import islice\ndef batches(items, size):\n    raise NotImplementedError\n    yield\n",
+        "solution": "from itertools import islice\ndef batches(items, size):\n    if size < 1:\n        raise ValueError(\"size pozitif olmalı\")\n    source = iter(items)\n    while batch := list(islice(source, size)):\n        yield batch\n",
+        "tests": "assert list(batches(range(5), 2)) == [[0, 1], [2, 3], [4]]\nassert list(batches([], 3)) == []\nsource = iter(range(100))\nassert next(batches(source, 2)) == [0, 1]\nassert next(source) == 2, \"Kaynağı erken tüketme.\"\ntry:\n    list(batches([1], 0))\nexcept ValueError:\n    pass\nelse:\n    raise AssertionError(\"size=0 reddedilmeli.\")\n",
+        "hint": "islice ile her turda bir batch al. Boş liste kaynak sonunu gösterir.",
+        "engine": "python"
+      },
+      {
+        "title": "Tükenmiş iterator hatası",
+        "prompt": "Her epoch başında factory() çağır. Her epokun toplamını döndür.",
+        "starter": "def epoch_sums(factory, epochs):\n    items = factory()\n    return [sum(items) for _ in range(epochs)]\n",
+        "solution": "def epoch_sums(factory, epochs):\n    return [sum(factory()) for _ in range(epochs)]\n",
+        "tests": "assert epoch_sums(lambda: iter([2, 3, 4]), 3) == [9, 9, 9]\nassert epoch_sums(lambda: iter([]), 2) == [0, 0]\nassert epoch_sums(lambda: iter([8]), 0) == []\n",
+        "hint": "sum bir iterator’ın tamamını tüketir. Kaynağı döngünün içinde oluştur.",
+        "engine": "python"
+      }
+    ]
+  },
+  "1.5": {
+    "title": "NumPy, sayısal hesaplama ve vektörizasyon",
+    "lead": "Bir batch normalize ederken örnek ekseni ile feature eksenini ayır. Aynı hesabı döngü ve NumPy ile kur, çıktıyı ve sayısal toleransı karşılaştır.",
+    "goals": [
+      "axis=0 ile feature istatistiklerini hesapla.",
+      "Broadcasting ile [N,D] ve [D] dizilerini birleştir.",
+      "Sabit feature için sıfıra bölünmeyi önle."
+    ],
+    "sections": [
+      [
+        "Eksenler",
+        "x.shape = (N,D) ise x.mean(axis=0) D feature için N gözlem üzerinden ortalama verir. x.mean(axis=1) ise her örnek için D feature üzerinden ortalama verir."
+      ],
+      [
+        "Broadcasting ve ölçek",
+        "(x - mean) / scale ifadesinde mean ve scale biçimi (D,) ise her satıra aynı vektör uygulanır. scale sıfır olursa 1 kullan. train split’inde öğrenilen mean ve scale, validation’da yeniden öğrenilmeden uygulanır."
+      ]
+    ],
+    "question": "x=[[1,5],[3,5]]. İlk feature’ın ortalaması kaçtır?",
+    "answer": "2",
+    "reasoning": "(1+3)/2 = 2. İkinci feature sabittir.",
+    "project": "Üç feature’lı sentetik bir veri seti üret. Bir feature sabit olsun. Train istatistiklerini validation üzerine uygula ve validation ortalamasının neden zorunlu olarak 0 olmadığını açıkla.",
+    "review": "Döngü ve vektörize uygulamaları aynı girdide timeit ile ölç. İlk çağrı ve tekrarlar için ayrı değer raporla.",
+    "exercises": [
+      {
+        "title": "Sütun merkezleme · Python",
+        "prompt": "İki boyutlu dikdörtgen listeyi her sütunun ortalamasını çıkararak merkezle. Boş girdi için [] dön.",
+        "starter": "def center(rows):\n    raise NotImplementedError\n",
+        "solution": "def center(rows):\n    if not rows:\n        return []\n    means = [sum(column) / len(rows) for column in zip(*rows)]\n    return [[value - mean for value, mean in zip(row, means)] for row in rows]\n",
+        "tests": "assert center([[1, 5], [3, 5]]) == [[-1, 0], [1, 0]]\nassert center([[1, 2]]) == [[0, 0]]\nassert center([]) == []\n",
+        "hint": "zip(*rows) her sütunu bir araya getirir.",
+        "engine": "python"
+      },
+      {
+        "title": "Z-score · NumPy",
+        "prompt": "Her sütunu population std ile normalize et. Sabit feature için std=0 değerini 1 ile değiştir. Döngü kullanma.",
+        "starter": "import numpy as np\ndef standardize(x):\n    return (x - x.mean()) / x.std()\n",
+        "solution": "import numpy as np\ndef standardize(x):\n    spread = x.std(axis=0)\n    safe_spread = np.where(spread == 0, 1, spread)\n    return (x - x.mean(axis=0)) / safe_spread\n",
+        "tests": "import ast\nassert not any(isinstance(n, (ast.For, ast.While, ast.comprehension))\n               for n in ast.walk(ast.parse(student_source))), \"NumPy işlemleri kullan.\"\nx = np.array([[1., 5., -4.], [3., 5., -2.]])\ny = standardize(x)\nassert y.shape == x.shape\nnp.testing.assert_allclose(y, [[-1, 0, -1], [1, 0, 1]], atol=1e-7)\nnp.testing.assert_allclose(standardize(np.ones((3, 4))), 0)\n",
+        "hint": "mean ve std için axis=0. np.where ile ölçeği güvenli hale getir.",
+        "engine": "numpy"
+      }
+    ]
+  },
+  "2.1": {
+    "title": "Scalar, vector, matrix ve tensor shape",
+    "lead": "PyTorch’ta bir shape sözleşmesi girdinin neyi temsil ettiğini görünür kılar. Rank ve shape üzerinden batch ile feature eksenlerini ayır.",
+    "goals": [
+      "rank ve shape arasındaki ilişkiyi yaz.",
+      "Python dizisi ve tensor çıktısını karşılaştır.",
+      "torch.stack ile yeni bir eksen oluştur."
+    ],
+    "sections": [
+      [
+        "Rank, shape ve numel",
+        "Bir skalerin shape’i (), üç elemanlı bir vektörün shape’i (3,), iki satır üç sütunlu matrisin shape’i (2,3) olur. Rank, eksen sayısıdır. Tüm eksen boyutlarının çarpımı numel’ı verir. Sıfır uzunluklu eksen numel’ı sıfır yapar."
+      ],
+      [
+        "stack API sözleşmesi",
+        "torch.stack(tensors, dim=0) aynı shape’teki tensor’ları yeni bir eksende birleştirir. Her örnek (D,) ise B örneği dim=0 üzerinde stack etmek (B,D) üretir."
+      ]
+    ],
+    "question": "(4, 3, 2) shape’li bir tensor kaç eleman içerir?",
+    "answer": "24",
+    "reasoning": "4 × 3 × 2 = 24.",
+    "project": "Dört RGB pikseli iki satırlı görüntü oluşturacak şekilde grupla. HWC ve CHW şekillerindeki her ekseni adlandır. Her iki düzende numel değerini karşılaştır.",
+    "review": "B=1 ile çalışan bir modelde squeeze() hangi eksenleri kaldırır? Batch eksenini koruyan biçimi araştır.",
+    "exercises": [
+      {
+        "title": "Shape’ten eleman sayısı",
+        "prompt": "Tuple olarak verilen shape’in eleman sayısını hesapla. Scalar shape () için 1 dön.",
+        "starter": "def numel(shape):\n    raise NotImplementedError\n",
+        "solution": "def numel(shape):\n    answer = 1\n    for size in shape:\n        answer *= size\n    return answer\n",
+        "tests": "assert numel(()) == 1\nassert numel((4, 3, 2)) == 24\nassert numel((2, 0, 5)) == 0\n",
+        "hint": "Boş çarpımın başlangıç değeri 1’dir.",
+        "engine": "python"
+      },
+      {
+        "title": "İki feature vektörünü batch yap",
+        "prompt": "a ve b vektörlerini bir batch tensor’ında birleştir.",
+        "starter": "import torch\ndef make_batch(a, b):\n    raise NotImplementedError\n",
+        "solution": "import torch\ndef make_batch(a, b):\n    return torch.stack((a, b), dim=0)\n",
+        "tests": "a = torch.tensor([1, 2, 3])\nb = torch.tensor([4, 5, 6])\nout = make_batch(a, b)\nassert out.shape == (2, 3)\nassert torch.equal(out, torch.tensor([[1, 2, 3], [4, 5, 6]]))\nassert make_batch(torch.empty(0), torch.empty(0)).shape == (2,0)\n",
+        "hint": "Yeni bir batch ekseni gerekiyorsa torch.stack kullan.",
+        "engine": "torch"
+      }
+    ]
+  },
+  "4.3": {
+    "title": "Gather, scatter ve scatter_add",
+    "lead": "Modelin her örnek için farklı indekslere erişmesini sağla. Mini bir Q-value seçicisi yaz ve tekrar eden hedef indekslerin nasıl toplandığını gözlemle.",
+    "goals": [
+      "Çıktı shape’ini index üzerinden hesapla.",
+      "Satıra göre seçim yap.",
+      "Birden fazla kaynağı aynı indekste biriktir."
+    ],
+    "sections": [
+      [
+        "Gather yerel koordinatı",
+        "torch.gather(input, dim, index) çıktısının shape’i index ile aynıdır. İki boyutta dim=1 için y[i,j]=x[i,index[i,j]]. input ve index aynı rank’te olmalı. index torch.long olmalı ve negatif veya sınır dışı değer kullanmamalı. Bu işlem input ile index’i broadcast etmez."
+      ],
+      [
+        "Scatter ve yinelenen indeksler",
+        "scatter, kaynaktaki değerleri hedef koordinatlara yazar. Tekrarlı hedef koordinatlarında toplam gerekiyorsa scatter_add kullan. Örneğin [2,3,5] ve hedef [0,1,0] ile iki kovada [7,3] elde edilir."
+      ]
+    ],
+    "question": "X’in ilk satırı [10,20,30,40], indeksleri [0,2]. İkinci seçilen değer nedir?",
+    "answer": "30",
+    "reasoning": "Sıfırdan başlayan sütun indekslerinden 2, 30 değerine karşılık gelir.",
+    "project": "Her edge için kaynak node özelliğini seç, sonra hedef node’a topla. Yinelenen hedef ve hiç girdi almayan node içeren bir graf test et.",
+    "review": "İndeks tekrarlandığında gather backward sırasında gradient’in hangi kaynak elemanda biriktiğini elle hesapla.",
+    "exercises": [
+      {
+        "title": "Satıra göre aksiyon seç",
+        "prompt": "Her satır için actions dizisindeki indeksi kullan ve tek Q-value dön.",
+        "starter": "def select(rows, actions):\n    raise NotImplementedError\n",
+        "solution": "def select(rows, actions):\n    return [row[index] for row, index in zip(rows, actions)]\n",
+        "tests": "assert select([[1.2, .3, 2.1], [.5, 1.8, .7], [2.3, 1.1, .4]], [2,1,0]) == [2.1,1.8,2.3]\nassert select([], []) == []\n",
+        "hint": "zip ile row ve index eşleştir.",
+        "engine": "python"
+      },
+      {
+        "title": "Vektörize Q-value ve gradient",
+        "prompt": "q [B,A], actions [B]. gather ile [B] üret. Yinelenen indeksler farklı satırlarda ayrı kalmalı.",
+        "starter": "import torch\ndef select(q, actions):\n    raise NotImplementedError\n",
+        "solution": "import torch\ndef select(q, actions):\n    return q.gather(1, actions[:, None]).squeeze(1)\n",
+        "tests": "q = torch.arange(6., requires_grad=True)\nchosen = select(q.reshape(2,3), torch.tensor([2,2]))\nassert chosen.shape == (2,)\nassert torch.equal(chosen, torch.tensor([2.,5.]))\nchosen.sum().backward()\nassert torch.equal(q.grad, torch.tensor([0.,0.,1.,0.,0.,1.]))\n",
+        "hint": "actions rank’ini [:, None] ile 2 yap. Son ekseni squeeze(1) ile çıkar.",
+        "engine": "torch"
+      }
+    ]
+  },
+  "7.1": {
+    "title": "Computation graph ve gradient akışı",
+    "lead": "Bir skaler fonksiyonun ileri hesabını ve türevini ayrı kur. PyTorch ile aynı gradient’i doğrula.",
+    "goals": [
+      "Zincir kuralını iki basamakta uygula.",
+      "Fan-out durumunda gradyan katkılarını topla.",
+      "torch.autograd ile analitik türevi karşılaştır."
+    ],
+    "sections": [
+      [
+        "Zincir kuralı",
+        "y = (w·x+b)² için z = w·x+b ara değeridir. dy/dz = 2z ve dz/dw = x olduğundan dy/dw = 2zx. Bir düğümden iki yol çıkarsa her yolun katkısı toplanır."
+      ],
+      [
+        "Leaf tensor",
+        "requires_grad=True olan kullanıcı oluşturmalı leaf tensor’ların .grad alanı backward çağrısında güncellenir. Tekrar backward yapacaksan grafı yeniden kur ve birikimi deneyin amacına göre yönet."
+      ]
+    ],
+    "question": "w=2, x=3, b=1 için y=(w·x+b)². dy/dw kaçtır?",
+    "answer": "42",
+    "reasoning": "z=7, dy/dz=14 ve dz/dw=3.",
+    "project": "İki örnek için ortalama kare hatanın w gradient’ini çıkar. Analitik sonucu merkezi sonlu fark ile karşılaştır ve epsilon’u değiştir.",
+    "review": "Aynı leaf için bağımsız iki graf üzerinde ardışık backward çağrısında .grad değerinin nasıl değiştiğini ölç.",
+    "exercises": [
+      {
+        "title": "Elle gradient",
+        "prompt": "y ve w’ye göre türevi (y, dy_dw) çifti olarak döndür.",
+        "starter": "def forward_grad(w, x, b):\n    raise NotImplementedError\n",
+        "solution": "def forward_grad(w, x, b):\n    z = w*x + b\n    return z*z, 2*z*x\n",
+        "tests": "assert forward_grad(2, 3, 1) == (49, 42)\nassert forward_grad(-1, 2, 1) == (1, -4)\nassert forward_grad(2, 0, 4) == (16, 0)\n",
+        "hint": "Eşitliği z üzerinden iki parçaya ayır.",
+        "engine": "python"
+      },
+      {
+        "title": "Backward doğrulaması",
+        "prompt": "w’yi leaf tensor olarak oluştur. Gradient’i backward ile hesaplayıp iki float döndür.",
+        "starter": "import torch\ndef forward_grad(w, x, b):\n    raise NotImplementedError\n",
+        "solution": "import torch\ndef forward_grad(w, x, b):\n    value = torch.tensor(float(w), requires_grad=True)\n    output = (value*x + b).square()\n    output.backward()\n    return output.item(), value.grad.item()\n",
+        "tests": "import math\nfor w, x, b in [(2.,3.,1.), (-1.5,.2,2.), (.4,0.,1.)]:\n    y, grad = forward_grad(w,x,b)\n    assert math.isclose(y, (w*x+b)**2, abs_tol=1e-6)\n    assert math.isclose(grad, 2*(w*x+b)*x, abs_tol=1e-6)\n",
+        "hint": "w tensor’ına requires_grad=True ver, output.backward() çağır.",
+        "engine": "torch"
+      }
+    ]
+  }
+}

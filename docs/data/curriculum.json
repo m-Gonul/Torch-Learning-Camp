@@ -1,0 +1,1703 @@
+{
+  "stages": [
+    [
+      "I",
+      "Tensor programlama",
+      80
+    ],
+    [
+      "II",
+      "Deep learning temelleri",
+      80
+    ],
+    [
+      "III",
+      "Eğitim ve araştırma mühendisliği",
+      90
+    ],
+    [
+      "IV",
+      "Sıfırdan ağ mimarileri",
+      100
+    ],
+    [
+      "V",
+      "Modern araştırma uygulamaları",
+      100
+    ],
+    [
+      "VI",
+      "İleri PyTorch ve performans",
+      90
+    ],
+    [
+      "VII",
+      "GPU ve framework mühendisliği",
+      110
+    ],
+    [
+      "VIII",
+      "Araştırma ve üretim sistemleri",
+      100
+    ]
+  ],
+  "units": [
+    {
+      "id": 1,
+      "title": "Araştırma mühendisliği için Python",
+      "original": "Python for PyTorch Research Engineering",
+      "stage": 0,
+      "lessons": [
+        {
+          "id": "1.1",
+          "title": "Python object model, references ve mutability"
+        },
+        {
+          "id": "1.2",
+          "title": "Functions, closures, decorators ve context managers"
+        },
+        {
+          "id": "1.3",
+          "title": "Classes, composition, inheritance ve callable objects"
+        },
+        {
+          "id": "1.4",
+          "title": "Iterators, generators, comprehensions ve lazy evaluation"
+        },
+        {
+          "id": "1.5",
+          "title": "NumPy, numerical computation ve vectorization"
+        }
+      ],
+      "toy": "Sentetik dataset generator, mini batch iterator, matrix operation benchmark.",
+      "project": "MiniNumPy ML Pipeline",
+      "brief": "NumPy ile sentetik regression ve classification dataset'leri üret, batching, normalizasyon, metric calculation ve model değerlendirmesi için bağımsız bir modül yaz. Iris ve Diabetes dataset'leri üzerinde test et.",
+      "links": []
+    },
+    {
+      "id": 2,
+      "title": "Tensor temelleri",
+      "original": "Tensor Fundamentals",
+      "stage": 0,
+      "lessons": [
+        {
+          "id": "2.1",
+          "title": "Scalar, vector, matrix, tensor, rank ve shape"
+        },
+        {
+          "id": "2.2",
+          "title": "Tensor creation: `tensor`, `as_tensor`, `zeros`, `ones`, `empty`, `full`"
+        },
+        {
+          "id": "2.3",
+          "title": "`arange`, `linspace`, `eye`, random tensor creation"
+        },
+        {
+          "id": "2.4",
+          "title": "Dtypes, type promotion, casting, device ve layout"
+        },
+        {
+          "id": "2.5",
+          "title": "Tensor arithmetic, elementwise operations ve comparisons"
+        }
+      ],
+      "toy": "Sentetik sinyal oluşturucu, RGB kanal işlemleri, batch normalization ön işleme.",
+      "project": "Tensor Utility Library",
+      "brief": "Tensor oluşturma, normalization, numerical statistics ve dataset preprocessing fonksiyonlarından oluşan PyTorch tabanlı bir kütüphane geliştir. Farklı dtype ve shape'ler için kapsamlı unit testler yaz.",
+      "links": []
+    },
+    {
+      "id": 3,
+      "title": "Tensor boyutları, storage ve bellek",
+      "original": "Tensor Shape, Storage & Memory",
+      "stage": 0,
+      "lessons": [
+        {
+          "id": "3.1",
+          "title": "Shape, stride, storage ve storage offset"
+        },
+        {
+          "id": "3.2",
+          "title": "`view`, `reshape`, `flatten`, `squeeze`, `unsqueeze`"
+        },
+        {
+          "id": "3.3",
+          "title": "`transpose`, `permute`, `movedim`, `contiguous`"
+        },
+        {
+          "id": "3.4",
+          "title": "Views, copies, aliasing, cloning ve in-place operations"
+        },
+        {
+          "id": "3.5",
+          "title": "Memory formats, `as_strided`, overlapping storage ve memory layout"
+        }
+      ],
+      "toy": "Image patch extractor, tensor memory playground, manual sliding window.",
+      "project": "Tensor Inspector",
+      "brief": "Native PyTorch üzerinde tensor'ların shape, stride, storage sharing, memory format ve allocation özelliklerini analiz eden bir araç geliştir. MNIST ve sentetik tensor'larda memory kullanımını karşılaştır.",
+      "links": []
+    },
+    {
+      "id": 4,
+      "title": "İndeksleme, maskeleme ve yönlendirme",
+      "original": "Indexing, Masking & Tensor Routing",
+      "stage": 0,
+      "lessons": [
+        {
+          "id": "4.1",
+          "title": "Basic ve advanced indexing, slicing, ellipsis"
+        },
+        {
+          "id": "4.2",
+          "title": "Boolean masks, `where`, `nonzero`, `masked_fill`"
+        },
+        {
+          "id": "4.3",
+          "title": "`gather`, `scatter`, `scatter_add`, `index_select`"
+        },
+        {
+          "id": "4.4",
+          "title": "`index_add`, `scatter_reduce`, `take_along_dim`, embeddings"
+        },
+        {
+          "id": "4.5",
+          "title": "`cat`, `stack`, `split`, `chunk`, `repeat`, `expand`, padding"
+        }
+      ],
+      "toy": "Token masking, ROI extraction, batched label selection, sparse routing.",
+      "project": "Vectorized Data Processing Engine",
+      "brief": "MNIST veya CIFAR-10 subset'i üzerinde mask-based augmentation, patch extraction, balanced sample selection ve batch reconstruction yapan, mümkün olduğunca Python döngüsü kullanmayan bir pipeline geliştir.",
+      "links": []
+    },
+    {
+      "id": 5,
+      "title": "Broadcasting, lineer cebir ve tensor contractions",
+      "original": "Broadcasting, Linear Algebra & Tensor Contractions",
+      "stage": 0,
+      "lessons": [
+        {
+          "id": "5.1",
+          "title": "Broadcasting kuralları ve implicit expansion"
+        },
+        {
+          "id": "5.2",
+          "title": "Reductions: `sum`, `mean`, `var`, `std`, `amax`, `argmax`"
+        },
+        {
+          "id": "5.3",
+          "title": "`dot`, `mm`, `bmm`, `matmul`, outer products"
+        },
+        {
+          "id": "5.4",
+          "title": "`einsum`, einops, tensor contractions ve batch semantics"
+        },
+        {
+          "id": "5.5",
+          "title": "`torch.linalg`: norms, solve, inverse, eigenvalues, SVD ve QR"
+        }
+      ],
+      "toy": "Pairwise distances, batched covariance, PCA, cosine similarity, mini attention.",
+      "project": "Tensor Algorithms Library",
+      "brief": "K-means, PCA, k-NN, pairwise similarity ve batched least squares algoritmalarını PyTorch tensor operations kullanarak geliştir. Scikit-learn referanslarıyla doğruluk ve performans karşılaştırması yap.",
+      "links": []
+    },
+    {
+      "id": 6,
+      "title": "Sayısal hesaplama, olasılık ve vektörizasyon",
+      "original": "Numerical Computing, Probability & Vectorization",
+      "stage": 0,
+      "lessons": [
+        {
+          "id": "6.1",
+          "title": "Floating-point arithmetic, precision, overflow ve underflow"
+        },
+        {
+          "id": "6.2",
+          "title": "Numerically stable softmax, log-softmax, logsumexp"
+        },
+        {
+          "id": "6.3",
+          "title": "Sorting, `topk`, quantile, histogram ve `bincount`"
+        },
+        {
+          "id": "6.4",
+          "title": "`torch.distributions`, random sampling ve reparameterization"
+        },
+        {
+          "id": "6.5",
+          "title": "Advanced tensor puzzles, vectorization ve computational complexity"
+        }
+      ],
+      "toy": "Stable probability calculator, Gaussian sampler, vectorized Monte Carlo.",
+      "project": "Probabilistic Computing Toolkit",
+      "brief": "Gaussian mixture sampling, Monte Carlo integration, stable categorical probabilities ve batched likelihood calculation implementasyonları geliştir. Dtype, numerical error ve execution time karşılaştırmaları yap.",
+      "links": []
+    },
+    {
+      "id": 7,
+      "title": "Otomatik türev temelleri",
+      "original": "Automatic Differentiation Fundamentals",
+      "stage": 1,
+      "lessons": [
+        {
+          "id": "7.1",
+          "title": "Computational graph ve chain rule"
+        },
+        {
+          "id": "7.2",
+          "title": "`requires_grad`, `grad_fn`, leaf ve non-leaf tensors"
+        },
+        {
+          "id": "7.3",
+          "title": "`backward`, gradient accumulation ve graph lifecycle"
+        },
+        {
+          "id": "7.4",
+          "title": "`autograd.grad`, VJP ve JVP"
+        },
+        {
+          "id": "7.5",
+          "title": "`detach`, `no_grad`, `inference_mode`, graph retention"
+        }
+      ],
+      "toy": "Manuel gradient hesaplama, gradient flow simulator, basit polynomial regression.",
+      "project": "Micrograd+",
+      "brief": "Scalar reverse-mode autodiff engine geliştir. Toplama, çarpma, üs, exponential ve activation işlemlerinin backward kurallarını yaz. XOR problemi için küçük bir MLP eğit.",
+      "links": []
+    },
+    {
+      "id": 8,
+      "title": "İleri autograd ve türevlenebilir programlama",
+      "original": "Advanced Autograd & Differential Programming",
+      "stage": 1,
+      "lessons": [
+        {
+          "id": "8.1",
+          "title": "Jacobian, Hessian ve higher-order derivatives"
+        },
+        {
+          "id": "8.2",
+          "title": "Forward-mode ve reverse-mode autodiff"
+        },
+        {
+          "id": "8.3",
+          "title": "Custom `torch.autograd.Function`"
+        },
+        {
+          "id": "8.4",
+          "title": "`gradcheck`, `gradgradcheck`, finite differences"
+        },
+        {
+          "id": "8.5",
+          "title": "Saved tensors, hooks, custom backward ve gradient manipulation"
+        }
+      ],
+      "toy": "Custom activation gradient'i, Hessian visualization, gradient penalty.",
+      "project": "Tensor Autograd Engine",
+      "brief": "Broadcasting, reductions, matrix multiplication ve activations destekleyen tensor tabanlı bir autodiff engine yaz. PyTorch ile forward/backward parity testleri yap ve Fashion-MNIST üzerinde küçük bir MLP eğit.",
+      "links": []
+    },
+    {
+      "id": 9,
+      "title": "Modüller ve parametre yönetimi",
+      "original": "Neural Network Modules & Parameter Management",
+      "stage": 1,
+      "lessons": [
+        {
+          "id": "9.1",
+          "title": "`nn.Module`, `forward` ve module lifecycle"
+        },
+        {
+          "id": "9.2",
+          "title": "`nn.Parameter`, buffers ve parameter registration"
+        },
+        {
+          "id": "9.3",
+          "title": "`Sequential`, `ModuleList`, `ModuleDict`, parameter containers"
+        },
+        {
+          "id": "9.4",
+          "title": "`state_dict`, recursive modules, shared weights ve weight tying"
+        },
+        {
+          "id": "9.5",
+          "title": "Forward/backward hooks, parametrizations ve dynamic architectures"
+        }
+      ],
+      "toy": "Custom linear layer, shared encoder, activation recorder.",
+      "project": "Modular Neural Network Library",
+      "brief": "Linear, activation, normalization ve residual block bileşenleri oluştur. Konfigürasyondan dinamik MLP ve residual MLP üreten model factory yaz. Fashion-MNIST üzerinde eğit.",
+      "links": []
+    },
+    {
+      "id": 10,
+      "title": "Katmanlar, aktivasyonlar ve başlangıç değerleri",
+      "original": "Layers, Activations & Initialization",
+      "stage": 1,
+      "lessons": [
+        {
+          "id": "10.1",
+          "title": "Linear transformations, bias ve affine layers"
+        },
+        {
+          "id": "10.2",
+          "title": "ReLU, GELU, SiLU, sigmoid, tanh ve gated activations"
+        },
+        {
+          "id": "10.3",
+          "title": "Xavier, Kaiming, orthogonal initialization ve fan-in/fan-out"
+        },
+        {
+          "id": "10.4",
+          "title": "BatchNorm, LayerNorm, GroupNorm ve RMSNorm"
+        },
+        {
+          "id": "10.5",
+          "title": "Dropout, stochastic depth, residual connections ve gradient flow"
+        }
+      ],
+      "toy": "Activation comparison, signal propagation experiment, normalization playground.",
+      "project": "Initialization & Normalization Study",
+      "brief": "CIFAR-10 üzerinde deep MLP ve küçük CNN modellerinde farklı initialization ve normalization kombinasyonlarını karşılaştır. Activation ve gradient normlarını kaydet, convergence ve stability analizleri yap.",
+      "links": []
+    },
+    {
+      "id": 11,
+      "title": "Loss fonksiyonları ve metrikler",
+      "original": "Loss Functions & Metrics",
+      "stage": 1,
+      "lessons": [
+        {
+          "id": "11.1",
+          "title": "MSE, MAE, Huber ve regression objectives"
+        },
+        {
+          "id": "11.2",
+          "title": "Cross-entropy, NLLLoss, BCE ve logits"
+        },
+        {
+          "id": "11.3",
+          "title": "Multi-class, multi-label, class weighting ve focal loss"
+        },
+        {
+          "id": "11.4",
+          "title": "KL divergence, contrastive losses, triplet ve ranking losses"
+        },
+        {
+          "id": "11.5",
+          "title": "Custom loss design, reduction semantics ve differentiable objectives"
+        }
+      ],
+      "toy": "Imbalanced classifier, stable cross-entropy, metric learning mini-lab.",
+      "project": "Loss Benchmarking Suite",
+      "brief": "Fashion-MNIST ve yapay olarak dengesizleştirilmiş CIFAR-10 üzerinde CE, weighted CE, focal loss ve diğer uygun objectives'i karşılaştır. Accuracy, macro-F1, calibration ve gradient behavior raporu oluştur.",
+      "links": []
+    },
+    {
+      "id": 12,
+      "title": "Optimizasyon ve model eğitimi",
+      "original": "Optimization & Training Mechanics",
+      "stage": 1,
+      "lessons": [
+        {
+          "id": "12.1",
+          "title": "Gradient descent, SGD ve mini-batch dynamics"
+        },
+        {
+          "id": "12.2",
+          "title": "Momentum, Nesterov ve adaptive learning rates"
+        },
+        {
+          "id": "12.3",
+          "title": "Adam, AdamW, RMSprop ve optimizer states"
+        },
+        {
+          "id": "12.4",
+          "title": "Learning rate schedules, warmup ve parameter groups"
+        },
+        {
+          "id": "12.5",
+          "title": "Gradient clipping, regularization, optimizer debugging"
+        }
+      ],
+      "toy": "Optimizer trajectory simulator, Rosenbrock optimization, learning rate experiment.",
+      "project": "Optimizers from Scratch",
+      "brief": "SGD, Momentum, RMSprop, Adam ve AdamW'yi primitive tensor operations kullanarak implemente et. PyTorch referanslarıyla update parity testleri yaz. CIFAR-10 ve Fashion-MNIST üzerinde kontrollü optimizer benchmark gerçekleştir.",
+      "links": []
+    },
+    {
+      "id": 13,
+      "title": "Veri seti mühendisliği",
+      "original": "Dataset Engineering",
+      "stage": 2,
+      "lessons": [
+        {
+          "id": "13.1",
+          "title": "Map-style `Dataset` ve `IterableDataset`"
+        },
+        {
+          "id": "13.2",
+          "title": "TensorDataset, subsets, concatenation ve data splitting"
+        },
+        {
+          "id": "13.3",
+          "title": "Transform pipelines, augmentation ve preprocessing"
+        },
+        {
+          "id": "13.4",
+          "title": "Dataset validation, caching ve lazy loading"
+        },
+        {
+          "id": "13.5",
+          "title": "Data leakage, distribution shift ve dataset statistics"
+        }
+      ],
+      "toy": "Custom image dataset, synthetic samples, split leakage detector.",
+      "project": "Multiformat Dataset Toolkit",
+      "brief": "Görüntü, tabular ve text verilerini destekleyen modüler dataset kütüphanesi geliştir. CIFAR-10, UCI Wine ve AG News ile doğrula.",
+      "links": []
+    },
+    {
+      "id": 14,
+      "title": "DataLoader ve yüksek performanslı veri hatları",
+      "original": "DataLoader & High-Performance Data Pipelines",
+      "stage": 2,
+      "lessons": [
+        {
+          "id": "14.1",
+          "title": "Batching, samplers ve batch samplers"
+        },
+        {
+          "id": "14.2",
+          "title": "Custom `collate_fn`, padding ve variable-length batches"
+        },
+        {
+          "id": "14.3",
+          "title": "Multiprocessing, workers ve worker initialization"
+        },
+        {
+          "id": "14.4",
+          "title": "Prefetching, pinned memory ve asynchronous transfers"
+        },
+        {
+          "id": "14.5",
+          "title": "Streaming, distributed sampling ve input pipeline profiling"
+        }
+      ],
+      "toy": "Dynamic sequence padding, weighted sampling, variable-length batching.",
+      "project": "Data Pipeline Performance Study",
+      "brief": "CIFAR-10 ve AG News üzerinde worker sayısı, prefetch, batch size ve pinned memory etkilerini benchmark et. Data loading, transfer ve GPU computation darboğazlarını ayrı ayrı ölç.",
+      "links": []
+    },
+    {
+      "id": 15,
+      "title": "Eğitim döngüsü tasarımı",
+      "original": "Training Loop Engineering",
+      "stage": 2,
+      "lessons": [
+        {
+          "id": "15.1",
+          "title": "Forward, loss, backward, optimizer step ve validation"
+        },
+        {
+          "id": "15.2",
+          "title": "`train()` ve `eval()`, gradient lifecycle ve metrics"
+        },
+        {
+          "id": "15.3",
+          "title": "Gradient accumulation ve effective batch size"
+        },
+        {
+          "id": "15.4",
+          "title": "Custom training strategies, alternating optimization ve multiple optimizers"
+        },
+        {
+          "id": "15.5",
+          "title": "Callbacks, extensible trainers ve training state machines"
+        }
+      ],
+      "toy": "Custom training loop, multi-loss trainer, early stopping.",
+      "project": "ResearchTrainer v1",
+      "brief": "Lightning veya Hugging Face Trainer kullanmadan kendi modüler training framework'ünü yaz. Multiple optimizers, callbacks, gradient accumulation, logging, validation ve configurable training steps desteklesin. CIFAR-10 üzerinde doğrula.",
+      "links": []
+    },
+    {
+      "id": 16,
+      "title": "Karma hassasiyet ve eğitim kararlılığı",
+      "original": "Mixed Precision & Training Stability",
+      "stage": 2,
+      "lessons": [
+        {
+          "id": "16.1",
+          "title": "FP32, FP16, BF16, TF32 ve floating-point limits"
+        },
+        {
+          "id": "16.2",
+          "title": "`torch.autocast`, AMP ve GradScaler"
+        },
+        {
+          "id": "16.3",
+          "title": "Gradient overflow, underflow ve non-finite values"
+        },
+        {
+          "id": "16.4",
+          "title": "Stable loss, gradient clipping ve training recovery"
+        },
+        {
+          "id": "16.5",
+          "title": "Precision selection, accumulation precision ve accuracy trade-offs"
+        }
+      ],
+      "toy": "Overflow simulation, precision comparison, non-finite gradient detection.",
+      "project": "Precision-Aware Trainer",
+      "brief": "ResearchTrainer'a AMP, BF16/FP16 desteği ve numerical failure detection ekle. Küçük ResNet veya Transformer üzerinde throughput, peak memory ve validation accuracy karşılaştırması yap.",
+      "links": []
+    },
+    {
+      "id": 17,
+      "title": "Test, hata ayıklama ve doğrulama",
+      "original": "Testing, Debugging & Validation",
+      "stage": 2,
+      "lessons": [
+        {
+          "id": "17.1",
+          "title": "Unit tests, `torch.testing.assert_close` ve shape contracts"
+        },
+        {
+          "id": "17.2",
+          "title": "Gradient testing ve property-based testing"
+        },
+        {
+          "id": "17.3",
+          "title": "NaN detection, anomaly detection ve activation inspection"
+        },
+        {
+          "id": "17.4",
+          "title": "Overfit-one-batch, random-label test ve sanity checks"
+        },
+        {
+          "id": "17.5",
+          "title": "CPU/GPU parity, edge cases ve regression testing"
+        }
+      ],
+      "toy": "Bozuk training loop'u onarma, gradient disconnect bulma, yanlış loss implementasyonu tespiti.",
+      "project": "PyTorch Debugging Challenge",
+      "brief": "Bilinçli olarak hatalar eklenmiş MLP, CNN ve Transformer projelerini düzelt. Her hata için otomatik test oluştur ve küçük bir debugging araç kütüphanesi geliştir.",
+      "links": []
+    },
+    {
+      "id": 18,
+      "title": "Yeniden üretilebilir araştırma altyapısı",
+      "original": "Reproducibility & Experimental Research Infrastructure",
+      "stage": 2,
+      "lessons": [
+        {
+          "id": "18.1",
+          "title": "Seeds, generators, determinism ve reproducibility limits"
+        },
+        {
+          "id": "18.2",
+          "title": "Checkpoints, optimizer states, scheduler states ve resume"
+        },
+        {
+          "id": "18.3",
+          "title": "Configuration management, experiment directories ve logging"
+        },
+        {
+          "id": "18.4",
+          "title": "Hyperparameter sweeps, controlled ablations ve experiment tracking"
+        },
+        {
+          "id": "18.5",
+          "title": "Statistical reporting, confidence intervals ve experiment artifacts"
+        }
+      ],
+      "toy": "Deterministic experiment, checkpoint/resume test, küçük hyperparameter sweep.",
+      "project": "ResearchTrainer v2",
+      "brief": "Önceki trainer'ı config-driven, checkpointable ve test edilebilir bir araştırma framework'üne dönüştür. Birkaç farklı seed ile CIFAR-10 deneyleri gerçekleştir ve otomatik deney raporu oluştur.",
+      "links": []
+    },
+    {
+      "id": 19,
+      "title": "Evrişimli sinir ağları",
+      "original": "Convolutional Neural Networks",
+      "stage": 3,
+      "lessons": [
+        {
+          "id": "19.1",
+          "title": "1D ve 2D convolution, kernel, stride, padding ve dilation"
+        },
+        {
+          "id": "19.2",
+          "title": "`unfold`, `fold`, im2col ve convolution from scratch"
+        },
+        {
+          "id": "19.3",
+          "title": "Pooling, grouped convolution ve depthwise separable convolution"
+        },
+        {
+          "id": "19.4",
+          "title": "ResNet, residual blocks ve modern CNN bileşenleri"
+        },
+        {
+          "id": "19.5",
+          "title": "ConvNeXt, receptive field ve CNN architecture engineering"
+        }
+      ],
+      "toy": "Edge detection, convolution arithmetic, manual pooling, receptive field visualization.",
+      "project": "ResNet Replication",
+      "brief": "[Deep Residual Learning for Image Recognition](https://arxiv.org/abs/1512.03385?utm_source=chatgpt.com) çalışmasını CIFAR-10 üzerinde uygun ölçekte yeniden uygula. Plain CNN ve residual CNN modellerini karşılaştır; residual connection'ın optimizasyon üzerindeki etkisini incele.",
+      "links": [
+        {
+          "title": "Deep Residual Learning for Image Recognition",
+          "url": "https://arxiv.org/abs/1512.03385"
+        }
+      ]
+    },
+    {
+      "id": 20,
+      "title": "Yoğun tahmin ve görüntü işleme",
+      "original": "Dense Prediction & Computer Vision Systems",
+      "stage": 3,
+      "lessons": [
+        {
+          "id": "20.1",
+          "title": "Image transforms, interpolation, resize ve grid sampling"
+        },
+        {
+          "id": "20.2",
+          "title": "Transposed convolution, upsampling ve encoder–decoder"
+        },
+        {
+          "id": "20.3",
+          "title": "U-Net, skip connections ve feature pyramids"
+        },
+        {
+          "id": "20.4",
+          "title": "Bounding boxes, IoU, NMS ve detection bileşenleri"
+        },
+        {
+          "id": "20.5",
+          "title": "Segmentation losses, Dice, mIoU ve pixel-wise training"
+        }
+      ],
+      "toy": "Synthetic shape segmentation, IoU calculator, bounding box filtering.",
+      "project": "U-Net from Scratch",
+      "brief": "[U-Net](https://arxiv.org/abs/1505.04597?utm_source=chatgpt.com) mimarisini Oxford-IIIT Pet dataset'i üzerinde segmentation için geliştir. BCE/CE, Dice ve birleşik loss'ları karşılaştır.",
+      "links": [
+        {
+          "title": "U-Net",
+          "url": "https://arxiv.org/abs/1505.04597"
+        }
+      ]
+    },
+    {
+      "id": 21,
+      "title": "Dizi modelleri ve recurrent ağlar",
+      "original": "Sequence Models & Recurrent Networks",
+      "stage": 3,
+      "lessons": [
+        {
+          "id": "21.1",
+          "title": "Sequence tensors, variable lengths ve sequence batching"
+        },
+        {
+          "id": "21.2",
+          "title": "RNN from scratch ve backpropagation through time"
+        },
+        {
+          "id": "21.3",
+          "title": "LSTM ve GRU implementation"
+        },
+        {
+          "id": "21.4",
+          "title": "Packed sequences, masking ve bidirectional models"
+        },
+        {
+          "id": "21.5",
+          "title": "Temporal convolution, recurrent efficiency ve sequence prediction"
+        }
+      ],
+      "toy": "Sine wave prediction, character prediction, memory task, copy task.",
+      "project": "Sequence Modeling Benchmark",
+      "brief": "WikiText-2 veya Tiny Shakespeare üzerinde vanilla RNN, GRU ve LSTM language model'leri geliştir. Gradient behavior, perplexity, memory consumption ve tokens/second karşılaştır.",
+      "links": []
+    },
+    {
+      "id": 22,
+      "title": "Attention mekanizmaları",
+      "original": "Attention Mechanisms",
+      "stage": 3,
+      "lessons": [
+        {
+          "id": "22.1",
+          "title": "Query, key, value ve similarity-based retrieval"
+        },
+        {
+          "id": "22.2",
+          "title": "Scaled dot-product attention from scratch"
+        },
+        {
+          "id": "22.3",
+          "title": "Attention masks, causal masking ve padding masks"
+        },
+        {
+          "id": "22.4",
+          "title": "Multi-head attention, MQA ve GQA"
+        },
+        {
+          "id": "22.5",
+          "title": "Cross-attention, `scaled_dot_product_attention` ve memory complexity"
+        }
+      ],
+      "toy": "Associative retrieval, attention visualization, masked sequence prediction.",
+      "project": "Attention Library",
+      "brief": "Self-attention, cross-attention, MHA, MQA ve GQA implementasyonlarını geliştir. Built-in PyTorch attention ile output ve gradient parity testleri oluştur. Farklı sequence length ve head sayılarında benchmark yap.",
+      "links": []
+    },
+    {
+      "id": 23,
+      "title": "Transformer mimarileri",
+      "original": "Transformer Architectures",
+      "stage": 3,
+      "lessons": [
+        {
+          "id": "23.1",
+          "title": "Positional embeddings, sinusoidal encoding, RoPE ve ALiBi"
+        },
+        {
+          "id": "23.2",
+          "title": "Transformer encoder, decoder ve encoder–decoder"
+        },
+        {
+          "id": "23.3",
+          "title": "Pre-norm, post-norm, residual streams ve FFN variants"
+        },
+        {
+          "id": "23.4",
+          "title": "Vision Transformer, patch embeddings ve classification tokens"
+        },
+        {
+          "id": "23.5",
+          "title": "Transformer generation, KV cache ve efficient decoding"
+        }
+      ],
+      "toy": "Sequence reversal, tiny translation, positional embedding comparison, image patch attention.",
+      "project": "Transformer from Scratch",
+      "brief": "İki küçük model geliştir: CIFAR-10 için Vision Transformer ve TinyStories için decoder-only Transformer. Hazır `nn.Transformer` kullanmadan bileşenleri kendin implemente et.",
+      "links": [
+        {
+          "title": "Attention Is All You Need",
+          "url": "https://arxiv.org/abs/1706.03762"
+        },
+        {
+          "title": "Vision Transformer",
+          "url": "https://arxiv.org/abs/2010.11929"
+        }
+      ]
+    },
+    {
+      "id": 24,
+      "title": "State space modelleri, Mamba ve graf ağları",
+      "original": "State Space Models, Mamba & Graph Networks",
+      "stage": 3,
+      "lessons": [
+        {
+          "id": "24.1",
+          "title": "State space formulation, discretization ve recurrent computation"
+        },
+        {
+          "id": "24.2",
+          "title": "Parallel scan, associative operations ve efficient recurrence"
+        },
+        {
+          "id": "24.3",
+          "title": "Selective state space models ve Mamba block"
+        },
+        {
+          "id": "24.4",
+          "title": "Graph representation, message passing ve scatter operations"
+        },
+        {
+          "id": "24.5",
+          "title": "GCN, GAT ve graph batching from scratch"
+        }
+      ],
+      "toy": "Linear dynamical system, selective copy task, graph neighborhood aggregation.",
+      "project": "Alternative Architecture Benchmark",
+      "brief": "Sentetik long-range sequence tasks ve Cora dataset'i üzerinde küçük SSM, Transformer ve GNN implementasyonları geliştir. Mamba'nın selective mechanism'ını öğretici ölçekte yeniden oluştur; bunun tam optimize edilmiş resmi Mamba implementasyonu olmadığını sonuçlarında belirt.",
+      "links": [
+        {
+          "title": "Mamba",
+          "url": "https://arxiv.org/abs/2312.00752"
+        },
+        {
+          "title": "Graph Convolutional Networks",
+          "url": "https://arxiv.org/abs/1609.02907"
+        }
+      ]
+    },
+    {
+      "id": 25,
+      "title": "Temsil öğrenme ve özdenetimli öğrenme",
+      "original": "Representation & Self-Supervised Learning",
+      "stage": 4,
+      "lessons": [
+        {
+          "id": "25.1",
+          "title": "Embedding extraction, normalization ve similarity matrices"
+        },
+        {
+          "id": "25.2",
+          "title": "Metric learning, pair mining ve contrastive objectives"
+        },
+        {
+          "id": "25.3",
+          "title": "SimCLR, InfoNCE ve batch negatives"
+        },
+        {
+          "id": "25.4",
+          "title": "MoCo, BYOL, EMA encoders ve stop-gradient"
+        },
+        {
+          "id": "25.5",
+          "title": "VICReg, Barlow Twins, collapse detection ve linear probing"
+        }
+      ],
+      "toy": "Siamese network, embedding visualization, augmentation pair generation.",
+      "project": "Self-Supervised Learning Replication",
+      "brief": "CIFAR-10 üzerinde [SimCLR](https://arxiv.org/abs/2002.05709?utm_source=chatgpt.com) ve seçilmiş bir non-contrastive yöntemi yeniden uygula. Linear probe, k-NN evaluation ve label efficiency deneyleri gerçekleştir.",
+      "links": [
+        {
+          "title": "SimCLR",
+          "url": "https://arxiv.org/abs/2002.05709"
+        }
+      ]
+    },
+    {
+      "id": 26,
+      "title": "Autoencoder, VAE ve GAN",
+      "original": "Autoencoders, VAEs & Generative Adversarial Networks",
+      "stage": 4,
+      "lessons": [
+        {
+          "id": "26.1",
+          "title": "Autoencoders ve latent bottleneck"
+        },
+        {
+          "id": "26.2",
+          "title": "VAE, reparameterization ve ELBO implementation"
+        },
+        {
+          "id": "26.3",
+          "title": "Conditional VAE ve latent space manipulation"
+        },
+        {
+          "id": "26.4",
+          "title": "GAN, discriminator, generator ve alternating optimization"
+        },
+        {
+          "id": "26.5",
+          "title": "WGAN-GP, gradient penalties ve generative evaluation"
+        }
+      ],
+      "toy": "Denoising autoencoder, 2D latent interpolation, Gaussian mixture GAN.",
+      "project": "Generative Models Benchmark",
+      "brief": "Fashion-MNIST veya MNIST üzerinde Autoencoder, VAE ve GAN geliştir. Reconstruction, generation diversity, latent interpolation ve training stability açısından karşılaştır.",
+      "links": [
+        {
+          "title": "Auto-Encoding Variational Bayes",
+          "url": "https://arxiv.org/abs/1312.6114"
+        },
+        {
+          "title": "WGAN-GP",
+          "url": "https://arxiv.org/abs/1704.00028"
+        }
+      ]
+    },
+    {
+      "id": 27,
+      "title": "Diffusion ve flow tabanlı modeller",
+      "original": "Diffusion & Flow-Based Generative Models",
+      "stage": 4,
+      "lessons": [
+        {
+          "id": "27.1",
+          "title": "Noise schedules ve forward diffusion implementation"
+        },
+        {
+          "id": "27.2",
+          "title": "Timestep embeddings, denoising networks ve conditioning"
+        },
+        {
+          "id": "27.3",
+          "title": "DDPM training objective ve reverse sampling"
+        },
+        {
+          "id": "27.4",
+          "title": "DDIM, classifier-free guidance ve sampling strategies"
+        },
+        {
+          "id": "27.5",
+          "title": "Score matching, flow matching ve rectified flow implementation"
+        }
+      ],
+      "toy": "2D Gaussian diffusion, noise scheduler playground, conditional generation.",
+      "project": "Diffusion Research Laboratory",
+      "brief": "MNIST ve Fashion-MNIST üzerinde DDPM, DDIM sampling ve küçük bir flow matching modeli geliştir. Sampling step sayısı, noise schedule ve conditioning etkisini incele.",
+      "links": [
+        {
+          "title": "DDPM",
+          "url": "https://arxiv.org/abs/2006.11239"
+        },
+        {
+          "title": "DDIM",
+          "url": "https://arxiv.org/abs/2010.02502"
+        },
+        {
+          "title": "Flow Matching",
+          "url": "https://arxiv.org/abs/2210.02747"
+        }
+      ]
+    },
+    {
+      "id": 28,
+      "title": "Multimodal model mühendisliği",
+      "original": "Multimodal Model Engineering",
+      "stage": 4,
+      "lessons": [
+        {
+          "id": "28.1",
+          "title": "Modality-specific datasets, alignment ve multimodal batching"
+        },
+        {
+          "id": "28.2",
+          "title": "Separate encoders, projection heads ve representation normalization"
+        },
+        {
+          "id": "28.3",
+          "title": "Early fusion, late fusion, gated fusion ve cross-attention"
+        },
+        {
+          "id": "28.4",
+          "title": "CLIP-style contrastive objectives, retrieval ve distributed negatives"
+        },
+        {
+          "id": "28.5",
+          "title": "Missing modality handling, gradient imbalance ve multi-objective training"
+        }
+      ],
+      "toy": "Image-label text pairing, multimodal similarity matrix, missing-modality classifier.",
+      "project": "MiniCLIP & Multimodal Fusion",
+      "brief": "Flickr8k veya erişim koşulları doğrulanmış alternatif bir image-caption dataset'i üzerinde dual-encoder model geliştir. Image-to-text ve text-to-image retrieval ölç. Ayrı bir fusion deneyiyle modality dropout ve missing modalities etkisini karşılaştır.",
+      "links": [
+        {
+          "title": "CLIP",
+          "url": "https://arxiv.org/abs/2103.00020"
+        }
+      ]
+    },
+    {
+      "id": 29,
+      "title": "Pekiştirmeli öğrenme mühendisliği",
+      "original": "Reinforcement Learning Engineering",
+      "stage": 4,
+      "lessons": [
+        {
+          "id": "29.1",
+          "title": "Environment interaction, rollout tensors ve replay buffers"
+        },
+        {
+          "id": "29.2",
+          "title": "DQN, target networks ve experience replay"
+        },
+        {
+          "id": "29.3",
+          "title": "Policy gradients, log probabilities ve REINFORCE"
+        },
+        {
+          "id": "29.4",
+          "title": "Actor–critic, GAE, PPO ve batched rollouts"
+        },
+        {
+          "id": "29.5",
+          "title": "SAC, vectorized environments ve RL training infrastructure"
+        }
+      ],
+      "toy": "Multi-armed bandit, gridworld, batched discounted returns, policy sampling.",
+      "project": "RL Algorithms from Scratch",
+      "brief": "Gymnasium CartPole ve uygun bir continuous-control ortamında DQN ve PPO geliştir. Hazır RL algorithm implementation'ları kullanma. Learning curves, seed variance, reward normalization ve sample efficiency raporla.",
+      "links": [
+        {
+          "title": "CleanRL",
+          "url": "https://github.com/vwxyzjn/cleanrl"
+        },
+        {
+          "title": "PPO",
+          "url": "https://arxiv.org/abs/1707.06347"
+        }
+      ]
+    },
+    {
+      "id": 30,
+      "title": "Modern dil modeli mühendisliği",
+      "original": "Modern Language Model Engineering",
+      "stage": 4,
+      "lessons": [
+        {
+          "id": "30.1",
+          "title": "Unicode, BPE tokenizer ve tokenized dataset pipeline"
+        },
+        {
+          "id": "30.2",
+          "title": "Decoder-only LLM, RMSNorm, RoPE ve SwiGLU"
+        },
+        {
+          "id": "30.3",
+          "title": "Language modeling objectives, perplexity ve autoregressive generation"
+        },
+        {
+          "id": "30.4",
+          "title": "Supervised fine-tuning, LoRA, PEFT ve preference objectives"
+        },
+        {
+          "id": "30.5",
+          "title": "Resource accounting, scaling experiments ve inference evaluation"
+        }
+      ],
+      "toy": "BPE merges, token sampling, tiny GPT, miniature LoRA.",
+      "project": "Mini LLM from Scratch",
+      "brief": "Stanford CS336 yaklaşımından esinlenerek TinyStories üzerinde tokenizer, Transformer, AdamW, training loop, checkpointing, generation ve evaluation bileşenlerini kendin geliştir. RTX 5070 Ti belleğine uygun model boyutlarını deneyerek throughput ve perplexity raporu oluştur.",
+      "links": []
+    },
+    {
+      "id": 31,
+      "title": "Fonksiyonel programlama ve torch.func",
+      "original": "Functional Programming & `torch.func`",
+      "stage": 5,
+      "lessons": [
+        {
+          "id": "31.1",
+          "title": "Stateful ve stateless model operations"
+        },
+        {
+          "id": "31.2",
+          "title": "`functional_call`, parameter dictionaries ve functional models"
+        },
+        {
+          "id": "31.3",
+          "title": "`vmap`, batch transforms ve nested vectorization"
+        },
+        {
+          "id": "31.4",
+          "title": "`grad`, `jacrev`, `jacfwd`, `jvp`, `vjp` ve Hessian"
+        },
+        {
+          "id": "31.5",
+          "title": "Per-sample gradients, differentiable optimization ve meta-learning"
+        }
+      ],
+      "toy": "Batched Jacobian, ensemble inference, per-sample gradient calculator.",
+      "project": "Functional Research Toolkit",
+      "brief": "Per-sample gradient calculation, vectorized ensembling ve küçük bir MAML uygulaması geliştir. Omniglot veya uygun few-shot classification dataset'i üzerinde klasik loop ve `torch.func` implementasyonlarını karşılaştır.",
+      "links": []
+    },
+    {
+      "id": 32,
+      "title": "Benchmark, profil çıkarma ve karmaşıklık",
+      "original": "Benchmarking, Profiling & Complexity",
+      "stage": 5,
+      "lessons": [
+        {
+          "id": "32.1",
+          "title": "FLOPs, MACs, latency, throughput ve computational cost"
+        },
+        {
+          "id": "32.2",
+          "title": "`timeit`, `torch.utils.benchmark` ve GPU synchronization"
+        },
+        {
+          "id": "32.3",
+          "title": "`torch.profiler`, CPU/GPU traces ve operator profiling"
+        },
+        {
+          "id": "32.4",
+          "title": "Memory profiling, allocation tracking ve execution timelines"
+        },
+        {
+          "id": "32.5",
+          "title": "Roofline model, arithmetic intensity ve bottleneck analysis"
+        }
+      ],
+      "toy": "Loop/vectorization benchmark, matrix multiplication scaling, roofline simulator.",
+      "project": "Model Performance Observatory",
+      "brief": "MLP, ResNet ve Transformer modelleri için profiling framework oluştur. Operator bazlı runtime, peak memory, throughput ve CPU/GPU bottleneck raporları çıkar.",
+      "links": []
+    },
+    {
+      "id": 33,
+      "title": "İleri bellek yönetimi",
+      "original": "Advanced Memory Management",
+      "stage": 5,
+      "lessons": [
+        {
+          "id": "33.1",
+          "title": "Parameter, activation, gradient ve optimizer memory accounting"
+        },
+        {
+          "id": "33.2",
+          "title": "PyTorch CUDA caching allocator ve memory fragmentation"
+        },
+        {
+          "id": "33.3",
+          "title": "Activation checkpointing ve recomputation"
+        },
+        {
+          "id": "33.4",
+          "title": "Saved tensor hooks, offloading ve memory-efficient training"
+        },
+        {
+          "id": "33.5",
+          "title": "In-place operations, allocator debugging ve OOM recovery"
+        }
+      ],
+      "toy": "Tensor memory estimator, checkpoint trade-off simulator, activation lifetime analysis.",
+      "project": "Memory-Efficient Transformer",
+      "brief": "Önceki Transformer modelinin memory tüketimini ölç. Activation checkpointing, precision selection, gradient accumulation ve uygun attention backend'leri kullanarak erişilebilir batch size veya sequence length'i artır.",
+      "links": []
+    },
+    {
+      "id": 34,
+      "title": "PyTorch derleme altyapısı",
+      "original": "PyTorch Compilation Stack",
+      "stage": 5,
+      "lessons": [
+        {
+          "id": "34.1",
+          "title": "Eager execution, tracing ve graph representation"
+        },
+        {
+          "id": "34.2",
+          "title": "`torch.fx`, graph nodes, transforms ve symbolic tracing"
+        },
+        {
+          "id": "34.3",
+          "title": "`torch.compile`, TorchDynamo, guards ve graph breaks"
+        },
+        {
+          "id": "34.4",
+          "title": "AOTAutograd, TorchInductor, fusion ve generated kernels"
+        },
+        {
+          "id": "34.5",
+          "title": "Dynamic shapes, recompilation, backend selection ve debugging"
+        }
+      ],
+      "toy": "FX graph visualization, graph rewrite, eager/compiled comparison.",
+      "project": "Compiler Optimization Study",
+      "brief": "Transformer ve CNN bileşenlerini eager ve compiled execution altında karşılaştır. Graph break, dynamic shape, compile overhead, steady-state performance ve numerical parity analizleri yap.",
+      "links": []
+    },
+    {
+      "id": 35,
+      "title": "Dağıtık ve paralel eğitim",
+      "original": "Distributed & Parallel Training",
+      "stage": 5,
+      "lessons": [
+        {
+          "id": "35.1",
+          "title": "Processes, ranks, world size ve distributed initialization"
+        },
+        {
+          "id": "35.2",
+          "title": "Broadcast, reduce, all-reduce, gather ve reduce-scatter"
+        },
+        {
+          "id": "35.3",
+          "title": "DDP, gradient synchronization ve distributed sampling"
+        },
+        {
+          "id": "35.4",
+          "title": "FSDP, optimizer sharding, tensor ve pipeline parallelism"
+        },
+        {
+          "id": "35.5",
+          "title": "DeviceMesh, DTensor ve distributed checkpointing"
+        }
+      ],
+      "toy": "Collective communication simulator, gradient averaging, sharding playground.",
+      "project": "Distributed Trainer",
+      "brief": "ResearchTrainer'a DDP desteği ekle ve FSDP için uygun bir eğitim örneği oluştur. Tek GPU'lu workstation'da CPU multi-process üzerinden collective operations ve dağıtık doğruluk testlerini gerçekleştir. Gerçek multi-GPU scaling ölçümlerini erişilebilir donanım olduğunda yap.",
+      "links": []
+    },
+    {
+      "id": 36,
+      "title": "Quantization, sparsity ve verimli modeller",
+      "original": "Quantization, Sparsity & Efficient Models",
+      "stage": 5,
+      "lessons": [
+        {
+          "id": "36.1",
+          "title": "Quantization fundamentals, scales ve zero points"
+        },
+        {
+          "id": "36.2",
+          "title": "PTQ, QAT, dynamic ve static quantization"
+        },
+        {
+          "id": "36.3",
+          "title": "Weight-only quantization, INT8 ve düşük bit precision"
+        },
+        {
+          "id": "36.4",
+          "title": "Structured pruning, unstructured sparsity, COO/CSR tensors"
+        },
+        {
+          "id": "36.5",
+          "title": "Knowledge distillation, low-rank factorization ve model compression"
+        }
+      ],
+      "toy": "Fake quantization, matrix pruning, low-rank approximation.",
+      "project": "Efficient Model Benchmark",
+      "brief": "CIFAR-10 üzerinde eğitilmiş bir model ve küçük bir Transformer'ı quantization, distillation ve low-rank techniques kullanarak optimize et. Accuracy, model size, latency ve memory arasında Pareto analizi gerçekleştir. Güncel `torchao` araçlarını native backend uyumluluğuna göre kullan.",
+      "links": []
+    },
+    {
+      "id": 37,
+      "title": "Deep learning sistemleri için C++",
+      "original": "C++ for Deep Learning Systems",
+      "stage": 6,
+      "lessons": [
+        {
+          "id": "37.1",
+          "title": "C++ memory model, pointers, references ve arrays"
+        },
+        {
+          "id": "37.2",
+          "title": "RAII, object lifetime, move semantics ve smart pointers"
+        },
+        {
+          "id": "37.3",
+          "title": "Templates, numerical types ve generic tensor operations"
+        },
+        {
+          "id": "37.4",
+          "title": "Cache locality, SIMD, multithreading ve OpenMP"
+        },
+        {
+          "id": "37.5",
+          "title": "Python bindings, pybind11, compilation ve extension tooling"
+        }
+      ],
+      "toy": "Array indexing simulator, cache locality visualization, pointer offset exercises.",
+      "project": "C++ Tensor Backend",
+      "brief": "C++ ile multidimensional array storage, shape/stride metadata ve temel tensor operations geliştir. Python bindings oluşturarak NumPy ve PyTorch ile correctness ve CPU performance karşılaştırması yap.",
+      "links": []
+    },
+    {
+      "id": 38,
+      "title": "CUDA mimarisi ve programlama temelleri",
+      "original": "CUDA Architecture & Programming Fundamentals",
+      "stage": 6,
+      "lessons": [
+        {
+          "id": "38.1",
+          "title": "GPU architecture, SM, blocks, threads ve warps"
+        },
+        {
+          "id": "38.2",
+          "title": "CUDA kernels, indexing ve grid/block configuration"
+        },
+        {
+          "id": "38.3",
+          "title": "Global, shared, local ve constant memory"
+        },
+        {
+          "id": "38.4",
+          "title": "Memory coalescing, warp divergence ve synchronization"
+        },
+        {
+          "id": "38.5",
+          "title": "CUDA streams, events, asynchronous execution ve error handling"
+        }
+      ],
+      "toy": "Thread indexing visualizer, memory hierarchy simulator, warp divergence playground.",
+      "project": "CUDA Operations Library",
+      "brief": "CUDA C++ ile vector addition, elementwise activation, reduction, transpose ve prefix sum kernel'leri geliştir. Correctness, bandwidth utilization ve execution time ölç.",
+      "links": []
+    },
+    {
+      "id": 39,
+      "title": "Yüksek performanslı CUDA kernel'ları",
+      "original": "High-Performance CUDA Kernels",
+      "stage": 6,
+      "lessons": [
+        {
+          "id": "39.1",
+          "title": "Matrix multiplication, tiling ve shared-memory matmul"
+        },
+        {
+          "id": "39.2",
+          "title": "Occupancy, registers ve memory bank conflicts"
+        },
+        {
+          "id": "39.3",
+          "title": "Warp-level operations, shuffle ve efficient reductions"
+        },
+        {
+          "id": "39.4",
+          "title": "Tensor cores, mixed precision matmul ve GPU resource constraints"
+        },
+        {
+          "id": "39.5",
+          "title": "Kernel fusion, Nsight Systems ve Nsight Compute"
+        }
+      ],
+      "toy": "Tiled matmul simulator, bank conflict visualization, occupancy calculator.",
+      "project": "Optimized CUDA Matmul",
+      "brief": "Naive matrix multiplication'dan başlayarak tiled ve uygun warp-level optimizasyonlu kernel'ler geliştir. Farklı matris boyutları ve dtype'larda PyTorch/cuBLAS referansıyla karşılaştır. Referans kütüphaneden hızlı olmak zorunlu değil; performans farkını açıklayabilmek zorunlu.",
+      "links": []
+    },
+    {
+      "id": 40,
+      "title": "Triton programlama",
+      "original": "Triton Programming",
+      "stage": 6,
+      "lessons": [
+        {
+          "id": "40.1",
+          "title": "Triton programming model, program IDs ve block operations"
+        },
+        {
+          "id": "40.2",
+          "title": "Pointer arithmetic, masked loads ve stores"
+        },
+        {
+          "id": "40.3",
+          "title": "Reductions, stable softmax ve LayerNorm"
+        },
+        {
+          "id": "40.4",
+          "title": "Tiled matrix multiplication, autotuning ve configurations"
+        },
+        {
+          "id": "40.5",
+          "title": "Fused attention, custom kernels ve PyTorch integration"
+        }
+      ],
+      "toy": "Triton-style program indexing, block reduction, online softmax visualization.",
+      "project": "Triton Kernel Suite",
+      "brief": "Fused activation, softmax, RMSNorm, matrix multiplication ve öğretici bir tiled attention implementasyonu geliştir. PyTorch referanslarıyla numerical correctness, backward gerekiyorsa gradient doğruluğu ve kernel performance karşılaştırması yap.",
+      "links": [
+        {
+          "title": "Triton Tutorials",
+          "url": "https://triton-lang.org/main/getting-started/tutorials/index.html"
+        },
+        {
+          "title": "FlashAttention",
+          "url": "https://arxiv.org/abs/2205.14135"
+        }
+      ]
+    },
+    {
+      "id": 41,
+      "title": "PyTorch internals ve özel operatörler",
+      "original": "PyTorch Internals & Custom Operators",
+      "stage": 6,
+      "lessons": [
+        {
+          "id": "41.1",
+          "title": "TensorImpl, Storage, ATen ve C10 mimarisi"
+        },
+        {
+          "id": "41.2",
+          "title": "Dispatcher, dispatch keys ve operator registration"
+        },
+        {
+          "id": "41.3",
+          "title": "Python ve C++ custom operators, schemas ve device dispatch"
+        },
+        {
+          "id": "41.4",
+          "title": "Autograd registration, fake/meta tensors ve compilation compatibility"
+        },
+        {
+          "id": "41.5",
+          "title": "Custom operator testing, `opcheck`, decomposition ve extension debugging"
+        }
+      ],
+      "toy": "Dispatcher simulator, operator registry, fake tensor shape propagation.",
+      "project": "PyTorch Custom Operator Package",
+      "brief": "CPU ve CUDA implementasyonlarına sahip custom normalization veya fused activation operator geliştir. PyTorch operator registry'ye bağla; autograd, FakeTensor ve `torch.compile` uyumluluğunu uygun testlerle doğrula.",
+      "links": []
+    },
+    {
+      "id": 42,
+      "title": "Sıfırdan deep learning framework'ü",
+      "original": "Build a Deep Learning Framework",
+      "stage": 6,
+      "lessons": [
+        {
+          "id": "42.1",
+          "title": "NDArray, CPU backend ve device abstraction"
+        },
+        {
+          "id": "42.2",
+          "title": "Tensor computational graph ve autodiff engine"
+        },
+        {
+          "id": "42.3",
+          "title": "CUDA backend ve operator dispatch"
+        },
+        {
+          "id": "42.4",
+          "title": "Layers, losses, optimizers ve data loading"
+        },
+        {
+          "id": "42.5",
+          "title": "Framework integration, memory management ve performance testing"
+        }
+      ],
+      "toy": "Computation graph executor, custom tensor class, miniature module registry.",
+      "project": "MiniTorch Framework",
+      "brief": "CMU Deep Learning Systems yaklaşımını temel alarak önceki ünitelerde geliştirdiğin bileşenleri tek bir framework'te birleştir.\n\nFramework şu özelliklere sahip olmalı:\n- CPU ve CUDA tensor backend.\n- Broadcasting ve vectorized tensor operations.\n- Reverse-mode automatic differentiation.\n- Linear ve convolutional layers.\n- Activation ve normalization katmanları.\n- Optimizers, losses, Dataset ve DataLoader.\n- Module registration ve model serialization.\n- Native PyTorch ile forward/backward karşılaştırmalı testler.\nSon olarak kendi framework'ünle MNIST ve CIFAR-10 üzerinde modeller eğit.\nBu milestone, CMU'nun dönem boyunca geliştirilen Needle kütüphanesine benzer şekilde aşamalı bir sistem geliştirme projesi olacak.",
+      "links": []
+    },
+    {
+      "id": 43,
+      "title": "İleri eğitim amaçları ve optimizasyon",
+      "original": "Advanced Training Objectives & Optimization",
+      "stage": 7,
+      "lessons": [
+        {
+          "id": "43.1",
+          "title": "Multiple objectives ve gradient decomposition"
+        },
+        {
+          "id": "43.2",
+          "title": "Gradient conflict, PCGrad ve adaptive loss weighting"
+        },
+        {
+          "id": "43.3",
+          "title": "Teacher–student systems, EMA ve consistency training"
+        },
+        {
+          "id": "43.4",
+          "title": "Differentiable inner loops, bilevel optimization ve implicit gradients"
+        },
+        {
+          "id": "43.5",
+          "title": "Custom training algorithms, SAM ve second-order approximations"
+        }
+      ],
+      "toy": "Conflicting objectives, gradient cosine similarity, differentiable optimizer.",
+      "project": "Experimental Optimization Laboratory",
+      "brief": "NYUv2 veya uygun bir multi-task dataset üzerinde shared encoder ve task-specific heads geliştir. Joint training, loss weighting ve PCGrad yöntemlerini karşılaştır. Baseline ve ablation protokolü oluştur.",
+      "links": [
+        {
+          "title": "Gradient Surgery for Multi-Task Learning",
+          "url": "https://arxiv.org/abs/2001.06782"
+        }
+      ]
+    },
+    {
+      "id": 44,
+      "title": "Üretken ve foundation model eğitimi",
+      "original": "Advanced Generative & Foundation Model Training",
+      "stage": 7,
+      "lessons": [
+        {
+          "id": "44.1",
+          "title": "Parameter-efficient fine-tuning, LoRA ve adapter implementation"
+        },
+        {
+          "id": "44.2",
+          "title": "Low-rank initialization, freezing ve trainable parameter accounting"
+        },
+        {
+          "id": "44.3",
+          "title": "Continual learning, distillation ve catastrophic forgetting"
+        },
+        {
+          "id": "44.4",
+          "title": "Preference optimization, DPO ve reward-based objectives"
+        },
+        {
+          "id": "44.5",
+          "title": "Large model training strategies, scaling laws ve training budgets"
+        }
+      ],
+      "toy": "LoRA matrix decomposition, frozen layer tests, teacher–student learning.",
+      "project": "Foundation Model Adaptation Study",
+      "brief": "Donanıma uygun küçük bir açık ağırlıklı language model üzerinde full fine-tuning ile LoRA ve seçilmiş bir adapter yöntemini karşılaştır. Training memory, trainable parameters, inference cost ve held-out evaluation raporu oluştur.",
+      "links": [
+        {
+          "title": "LoRA",
+          "url": "https://arxiv.org/abs/2106.09685"
+        },
+        {
+          "title": "DPO",
+          "url": "https://arxiv.org/abs/2305.18290"
+        }
+      ]
+    },
+    {
+      "id": 45,
+      "title": "Verimli çıkarım ve üretim sistemleri",
+      "original": "Efficient Inference & Generation Systems",
+      "stage": 7,
+      "lessons": [
+        {
+          "id": "45.1",
+          "title": "Model evaluation mode, inference graphs ve batch inference"
+        },
+        {
+          "id": "45.2",
+          "title": "Autoregressive generation, greedy, top-k ve top-p sampling"
+        },
+        {
+          "id": "45.3",
+          "title": "KV caching, static/dynamic caches ve memory accounting"
+        },
+        {
+          "id": "45.4",
+          "title": "Continuous batching, speculative decoding ve serving concepts"
+        },
+        {
+          "id": "45.5",
+          "title": "Latency/throughput trade-offs ve inference profiling"
+        }
+      ],
+      "toy": "Sampling playground, KV cache simulator, request scheduling simulator.",
+      "project": "Mini LLM Inference Engine",
+      "brief": "Ünite 30'da geliştirdiğin language model için KV cache, batched decoding ve inference scheduling altyapısı oluştur. Token latency, time to first token, tokens/second ve peak memory ölç.",
+      "links": []
+    },
+    {
+      "id": 46,
+      "title": "Dışa aktarma, birlikte çalışabilirlik ve dağıtım",
+      "original": "Export, Interoperability & Deployment",
+      "stage": 7,
+      "lessons": [
+        {
+          "id": "46.1",
+          "title": "Model serialization, checkpoints, Safetensors ve güvenli yükleme"
+        },
+        {
+          "id": "46.2",
+          "title": "`torch.export`, dynamic shapes ve exported programs"
+        },
+        {
+          "id": "46.3",
+          "title": "ONNX export ve ONNX Runtime"
+        },
+        {
+          "id": "46.4",
+          "title": "Model conversion, operator compatibility ve numerical parity"
+        },
+        {
+          "id": "46.5",
+          "title": "Serving, packaging, versioning ve inference API design"
+        }
+      ],
+      "toy": "Export graph inspection, model conversion tests, numerical parity puzzle.",
+      "project": "Cross-Runtime Deployment",
+      "brief": "Bir CNN ve küçük Transformer'ı native PyTorch ve ONNX Runtime üzerinde çalıştır. Uygun platformlarda başka bir inference backend'i de ekle. Dynamic shape, numerical parity, model size ve latency karşılaştır.",
+      "links": []
+    },
+    {
+      "id": 47,
+      "title": "Makale replikasyonu metodolojisi",
+      "original": "Paper Replication Methodology",
+      "stage": 7,
+      "lessons": [
+        {
+          "id": "47.1",
+          "title": "Paper decomposition: equations, architecture ve experimental protocol"
+        },
+        {
+          "id": "47.2",
+          "title": "Reference implementations, ambiguity resolution ve baseline design"
+        },
+        {
+          "id": "47.3",
+          "title": "Reproduction testing, controlled experiments ve hyperparameter fairness"
+        },
+        {
+          "id": "47.4",
+          "title": "Ablation studies, sensitivity analysis ve statistical uncertainty"
+        },
+        {
+          "id": "47.5",
+          "title": "Research code release, documentation ve technical reporting"
+        }
+      ],
+      "toy": "Equation-to-code, eksik pseudocode tamamlama, deney tablosu yeniden üretme.",
+      "project": "Independent Paper Replication",
+      "brief": "Daha önce müfredatta implemente etmediğin bir makale seçilecek. Makalenin resmi implementasyonunu başlangıçta kullanmadan yöntemi geliştir; sonrasında referans kod ve sonuçlarla karşılaştır.",
+      "links": [
+        {
+          "title": "VICReg",
+          "url": "https://arxiv.org/abs/2105.04906"
+        },
+        {
+          "title": "I-JEPA",
+          "url": "https://arxiv.org/abs/2301.08243"
+        },
+        {
+          "title": "Diffusion Policy",
+          "url": "https://arxiv.org/abs/2303.04137"
+        },
+        {
+          "title": "Mamba",
+          "url": "https://arxiv.org/abs/2312.00752"
+        },
+        {
+          "title": "FlashAttention",
+          "url": "https://arxiv.org/abs/2205.14135"
+        },
+        {
+          "title": "DINO",
+          "url": "https://arxiv.org/abs/2104.14294"
+        },
+        {
+          "title": "Masked Autoencoders",
+          "url": "https://arxiv.org/abs/2111.06377"
+        }
+      ]
+    },
+    {
+      "id": 48,
+      "title": "Bitirme araştırma projesi",
+      "original": "Final Research Engineering Capstone",
+      "stage": 7,
+      "lessons": [
+        {
+          "id": "48.1",
+          "title": "Research problem specification ve engineering requirements"
+        },
+        {
+          "id": "48.2",
+          "title": "Architecture design ve implementation planning"
+        },
+        {
+          "id": "48.3",
+          "title": "Baseline reproduction ve framework development"
+        },
+        {
+          "id": "48.4",
+          "title": "Custom method, benchmarking ve ablation studies"
+        },
+        {
+          "id": "48.5",
+          "title": "Technical report, reproducible repository ve final evaluation"
+        }
+      ],
+      "toy": "",
+      "project": "Original Research Engineering Project",
+      "brief": "\n\nBu son projede bağımsız bir araştırma fikrini, PyTorchLab boyunca geliştirdiğin becerileri kullanarak hayata geçireceksin.\nSenin araştırma yönelimine uygun olarak aşağıdaki capstone konularından birini seçmek mantıklı olur.\nMultimodal Representation Learning Laboratory\nFarklı modality encoder'ları, fusion mechanisms, modality-specific gradients, missing-modality robustness ve contrastive objectives için modüler araştırma altyapısı.\nGenerative Modeling Research Framework\nDiffusion, flow matching, conditional generation, teacher–student training ve farklı sampling algoritmaları için ortak framework.\nEfficient Deep Learning Systems\nÖzgün bir fused operator veya kernel geliştirip PyTorch ile entegre etmek, doğruluğunu kanıtlamak ve kapsamlı performans analizi yapmak.\nWorld Model & Sequential Learning Laboratory\nTransformer, Mamba ve latent dynamics modellerinin ortak training altyapısında karşılaştırılması; prediction ve representation objectives'in geliştirilmesi.\nBu projenin başarılı sayılması için mutlaka akademik yenilik elde etmek gerekmeyecek. Ölçülebilir, yeniden üretilebilir ve bağımsız olarak geliştirildiği gösterilebilen bir araştırma sistemi ortaya çıkarmak yeterli olacak.",
+      "links": []
+    }
+  ]
+}

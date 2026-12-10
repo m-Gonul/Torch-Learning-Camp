@@ -5,7 +5,7 @@ Tensor programlamadan araştırma ve sistem mühendisliğine uzanan Türkçe PyT
 - 8 aşama, 48 ünite, 240 ders başlığı ve 48 ünite projesi.
 - 8 uygulamalı ders. Ünite 1 tamamlandı. Tensor şekilleri, gather ve autograd için ek dersler var.
 - Python ve NumPy kodu Pyodide ile tarayıcıda çalışır. PyTorch egzersizleri testleriyle birlikte Python dosyası veya Colab notebook’u olarak indirilebilir.
-- Kaynak kütüphanesi 15 Türkçe okuma rehberi ile PyTorch Tutorials’ın Temel Bilgiler ve Tensor’lar sayfalarının çevirilerini içerir.
+- Kaynak kütüphanesi 15 Türkçe okuma rehberi ile PyTorch Tutorials’ın Temel Bilgiler ve Tensor’lar sayfalarının ve micrograd rehberinin çevirilerini içerir.
 
 ## Yerelde açma
 
@@ -23,4 +23,4 @@ Depoda **Settings → Pages → Build and deployment → Deploy from a branch �
 
 ## Kaynaklar ve atıf
 
-PyTorch Tutorials çevirileri, özgün sayfaların atfı ve BSD 3-Clause lisansı ile `docs/sources` altında yer alır. Diğer kaynak rehberleri özgün çalışma planı ve egzersiz içerir. Her rehber kaynak yayına bağlantı verir.
+PyTorch Tutorials çevirileri, özgün sayfaların atfı ve BSD 3-Clause lisansı ile `docs/sources` altında yer alır. micrograd rehberinin Türkçe çevirisi ve MIT lisansı aynı dizindedir. Türkçe çalışma rehberleri özgün çalışma planı ve egzersiz içerir. Her rehber kaynak yayına bağlantı verir.

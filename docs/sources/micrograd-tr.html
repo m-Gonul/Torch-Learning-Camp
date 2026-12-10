@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>micrograd · Türkçe</title><link rel="stylesheet" href="../assets/style.css"></head>
+<body><header class="top"><a class="brand" href="../#/"><span class="brand-mark" aria-hidden="true">↯</span>TorchCamp</a></header>
+<main><article class="article"><a href="../#/kaynaklar/9">← Kaynak rehberi</a>
+<p class="eyebrow">Andrej Karpathy · Türkçe çeviri</p>
+<h1>micrograd</h1>
+<p>micrograd, küçük bir autograd motorudur. Dinamik olarak kurulan yönlü döngüsüz bir graf (DAG) üzerinde geriye yayılımı, yani ters modlu otomatik türevi uygular. Bunun üzerinde de PyTorch benzeri API&#39;ye sahip küçük bir sinir ağı kütüphanesi sunar. Motor yaklaşık 100 satır, kütüphane yaklaşık 50 satırdır. Graf skaler değerler üzerinde çalışır. Örneğin bir nöronu oluşturan toplama ve çarpma işlemlerinin her biri ayrı düğüm olarak ele alınır. Demo notebook, bu işlemlerin ikili sınıflandırma yapan derin sinir ağları kurmaya yeterli olduğunu gösterir.</p>
+<h2>Kurulum</h2>
+<pre><code class="language-bash">pip install micrograd
+</code></pre>
+<h2>Kullanım örneği</h2>
+<p>Aşağıdaki yapay örnek, desteklenen birkaç işlemi aynı hesaplama grafında kullanır.</p>
+<pre><code class="language-python">from micrograd.engine import Value
+
+a = Value(-4.0)
+b = Value(2.0)
+c = a + b
+d = a * b + b**3
+c += c + 1
+c += 1 + c + (-a)
+d += d * 2 + (b + a).relu()
+d += 3 * d + (b - a).relu()
+e = c - d
+f = e**2
+g = f / 2.0
+g += 10.0 / f
+
+print(f&#39;{g.data:.4f}&#39;)  # 24.7041, ileri geçişin sonucu
+g.backward()
+print(f&#39;{a.grad:.4f}&#39;)  # 138.8338, dg/da değeri
+print(f&#39;{b.grad:.4f}&#39;)  # 645.5773, dg/db değeri
+</code></pre>
+<h2>Bir sinir ağı eğitme</h2>
+<p><a href="https://github.com/karpathy/micrograd/blob/master/demo.ipynb">demo.ipynb</a>, bir MLP ile ikili sınıflandırmanın tam eğitim örneğini içerir. Modeli <code>micrograd.nn</code> modülünden oluştururuz, basit bir SVM max-margin loss&#39;u yazarız ve SGD ile optimize ederiz. Örnekte her biri 16 nöron içeren iki gizli katman kullanılır. <a href="https://github.com/karpathy/micrograd/blob/master/moon_mlp.png">Karar sınırı görseli</a> ay biçimli veri setindeki sonucu gösterir.</p>
+<h2>Bir GPT eğitme</h2>
+<p>Daha ileri bir örnek için <a href="https://gist.github.com/karpathy/8627fe009c40f57531cb18360106ce95">microgpt</a>, saf ve bağımlılıksız Python ile GPT-2 benzeri bir Transformer eğitir ve modelden örnekler üretir. Buradaki autograd motorunun daha verimli bir sürümünü kullanır. Her operatör için backward closure oluşturmak yerine ileri geçişte yerel gradyanları saklar. Algoritmanın tamamı tek dosyadadır. Daha ayrıntılı bir inceleme için <a href="https://karpathy.github.io/2026/02/12/microgpt/">microgpt açıklamasını</a> oku.</p>
+<h2>Grafı izleme ve görselleştirme</h2>
+<p><a href="https://github.com/karpathy/micrograd/blob/master/trace_graph.ipynb">trace_graph.ipynb</a>, Graphviz görselleri üretir. Basit bir 2B nöron için aşağıdaki örnek <code>draw_dot</code> ile <a href="https://github.com/karpathy/micrograd/blob/master/gout.svg">hesaplama grafını</a> çizer. Düğümde soldaki sayı veriyi, sağdaki sayı gradyanı gösterir.</p>
+<pre><code class="language-python">from micrograd.engine import Value
+from micrograd import nn
+
+n = nn.Neuron(2)
+x = [Value(1.0), Value(-2.0)]
+y = n(x)
+dot = draw_dot(y)  # trace_graph.ipynb içinde tanımlanır
+</code></pre>
+<h2>Testleri çalıştırma</h2>
+<p>Birim testleri, hesaplanan gradyanları doğrulamak için <a href="https://pytorch.org/">PyTorch</a> kullanır. PyTorch&#39;u kurduktan sonra micrograd reposunun kökünde şunu çalıştır.</p>
+<pre><code class="language-bash">python -m pytest
+</code></pre>
+<p>Türkçe çeviri ve uyarlama. Özgün eser <a href="https://github.com/karpathy/micrograd/blob/master/README.md">Andrej Karpathy · micrograd README</a> ve <a href="./LICENSE-micrograd.txt">MIT lisansı</a>.</p>
+
+<p><a href="./micrograd-tr.md" download>Markdown olarak indir</a> · <a href="./LICENSE-micrograd.txt">MIT lisansı</a></p>
+</article></main></body></html>

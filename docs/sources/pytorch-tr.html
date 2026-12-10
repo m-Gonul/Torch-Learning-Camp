@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PyTorch Temel Bilgiler ve Tensor’lar · Türkçe</title><link rel="stylesheet" href="../assets/style.css"></head>
+<body><header class="top"><a class="brand" href="../#/"><span class="brand-mark" aria-hidden="true">↯</span>TorchCamp</a></header>
+<main><article class="article"><a href="../#/kaynaklar/7">← Kaynak rehberi</a>
+<p class="eyebrow">PyTorch Tutorials · Türkçe çeviri</p>
+<h1>PyTorch · Temel Bilgileri Öğren</h1><p>Yazarlar: Suraj Subramanian, Seth Juarez, Cassie Breviu, Dmitry Soshnikov ve Ari Bornstein.</p>
+<p>Makine öğrenmesi iş akışlarının çoğunda verilerle çalışır, modeller kurar, model parametrelerini optimize eder ve eğitilmiş modelleri kaydederiz. Bu rehber, PyTorch ile uygulanmış eksiksiz bir makine öğrenmesi iş akışını tanıtır. Bağlantılar her kavramı daha ayrıntılı öğrenmeni sağlar.</p>
+<p>FashionMNIST üzerinde bir sinir ağı eğiteceğiz. Ağ, giriş görselinin tişört/üst, pantolon, kazak, elbise, palto, sandalet, gömlek, spor ayakkabı, çanta veya bilekte bot sınıflarından hangisine ait olduğunu tahmin edecek.</p>
+<p>Bu rehber, temel Python ve derin öğrenme kavramlarına aşina olduğunu varsayar.</p>
+<h2>Eğitim kodunu çalıştırma</h2><ul>
+<li>Bulutta. Her bölümün üstündeki “Run in Google Colab” bağlantısı, kodu hazır bir ortamda çalıştırabileceğin entegre notebook&#39;u açar.</li>
+<li>Yerelde. Önce <a href="https://pytorch.org/get-started/locally/">PyTorch ve TorchVision&#39;ı kur</a>. Notebook&#39;u indir veya kodu tercih ettiğin IDE&#39;ye kopyala.</li>
+</ul>
+<h2>Rehberi kullanma</h2><p>Başka derin öğrenme framework&#39;lerine aşinaysan PyTorch API&#39;sine hızlıca alışmak için <a href="https://docs.pytorch.org/tutorials/beginner/basics/quickstart_tutorial.html">Hızlı Başlangıç</a> ile başla. Framework&#39;lerle ilk kez çalışıyorsan adım adım dizinin ilk bölümüne, Tensor&#39;lar bölümüne geç.</p>
+<ol>
+<li><a href="#tensorlar">Tensor&#39;lar (Türkçe)</a></li>
+<li><a href="https://docs.pytorch.org/tutorials/beginner/basics/data_tutorial.html">Veri setleri ve DataLoader&#39;lar</a></li>
+<li><a href="https://docs.pytorch.org/tutorials/beginner/basics/transforms_tutorial.html">Dönüşümler</a></li>
+<li><a href="https://docs.pytorch.org/tutorials/beginner/basics/buildmodel_tutorial.html">Model kurma</a></li>
+<li><a href="https://docs.pytorch.org/tutorials/beginner/basics/autogradqs_tutorial.html">Autograd</a></li>
+<li><a href="https://docs.pytorch.org/tutorials/beginner/basics/optimization_tutorial.html">Optimizasyon</a></li>
+<li><a href="https://docs.pytorch.org/tutorials/beginner/basics/saveloadrun_tutorial.html">Model kaydetme ve yükleme</a></li>
+</ol>
+<h2 id="tensorlar">Tensor&#39;lar</h2><p>Tensor&#39;lar, dizilere ve matrislere çok benzeyen özel veri yapılarıdır. PyTorch&#39;ta bir modelin girdilerini, çıktılarını ve parametrelerini tensor&#39;larla temsil ederiz. NumPy ndarray&#39;lerine benzerler ve GPU ya da başka donanım hızlandırıcılarında çalışabilirler. Tensor ve NumPy dizileri çoğu zaman aynı bellek alanını kullanabilir, böylece kopyalama gerekmez. Tensor&#39;lar otomatik türev için de optimize edilmiştir. ndarray&#39;leri biliyorsan Tensor API sana tanıdık gelecektir.</p>
+<h3>Tensor oluşturma</h3><p>Tensor&#39;ları doğrudan veriden üretebilirsin. PyTorch bu durumda veri tipini çıkarır. NumPy dizisi üzerinden de oluşturabilir veya bunun tersini yapabilirsin.</p>
+<pre><code class="language-python">import torch
+import numpy as np
+
+data = [[1, 2], [3, 4]]
+x_data = torch.tensor(data)
+np_array = np.array(data)
+x_np = torch.from_numpy(np_array)
+</code></pre>
+<p>Başka bir tensor&#39;ı temel alan yeni tensor, açıkça değiştirmediğin özellikleri (shape ve dtype) korur.</p>
+<pre><code class="language-python">x_ones = torch.ones_like(x_data)
+print(&quot;Birlerden oluşan tensor:&quot;, x_ones)
+x_rand = torch.rand_like(x_data, dtype=torch.float)
+print(&quot;Rastgele tensor:&quot;, x_rand)
+</code></pre>
+<p>Bir shape tuple&#39;ı ile sabit veya rastgele değerler de üretebilirsin. Burada tuple, çıktı tensor&#39;ının boyutlarını belirler.</p>
+<pre><code class="language-python">shape = (2, 3)
+rand_tensor = torch.rand(shape)
+ones_tensor = torch.ones(shape)
+zeros_tensor = torch.zeros(shape)
+print(rand_tensor, ones_tensor, zeros_tensor)
+</code></pre>
+<h3>Tensor özellikleri</h3><p><code>shape</code> tensor boyutlarını, <code>dtype</code> veri tipini ve <code>device</code> tensor&#39;ın tutulduğu aygıtı gösterir.</p>
+<pre><code class="language-python">tensor = torch.rand(3, 4)
+print(f&quot;Boyut: {tensor.shape}&quot;)
+print(f&quot;Veri tipi: {tensor.dtype}&quot;)
+print(f&quot;Aygıt: {tensor.device}&quot;)
+</code></pre>
+<h3>Tensor işlemleri</h3><p>PyTorch, aritmetik, lineer cebir, transpoz, indeksleme, dilimleme ve örnekleme dahil <a href="https://docs.pytorch.org/docs/stable/torch.html">1.200&#39;den fazla tensor işlemi</a> sunar. Bu işlemler CPU ve CUDA, MPS, MTIA veya XPU gibi hızlandırıcılarda çalıştırılabilir. Colab kullanıyorsan Runtime &gt; Change runtime type &gt; GPU yoluyla bir hızlandırıcı ayırabilirsin.</p>
+<p>Varsayılan ayarlarda tensor&#39;lar CPU&#39;da oluşturulur. Hızlandırıcı uygun olduğunda tensor&#39;ı <code>.to</code> ile açıkça taşıyabilirsin. Büyük tensor&#39;ları aygıtlar arasında kopyalamak zaman ve bellek açısından maliyetli olabilir.</p>
+<pre><code class="language-python">if torch.accelerator.is_available():
+    tensor = tensor.to(torch.accelerator.current_accelerator())
+</code></pre>
+<p>NumPy benzeri indeksleme ve dilimleme ile ilk satırı, ilk sütunu ve son sütunu seçebilirsin.</p>
+<pre><code class="language-python">tensor = torch.ones(4, 4)
+print(&quot;İlk satır:&quot;, tensor[0])
+print(&quot;İlk sütun:&quot;, tensor[:, 0])
+print(&quot;Son sütun:&quot;, tensor[..., -1])
+tensor[:, 1] = 0
+print(tensor)
+</code></pre>
+<p><code>torch.cat</code>, tensor&#39;ları mevcut bir boyut boyunca birleştirir. <code>torch.stack</code> ise birleştirme için yeni bir boyut açar.</p>
+<pre><code class="language-python">t1 = torch.cat([tensor, tensor, tensor], dim=1)
+print(t1)
+</code></pre>
+<p>Aşağıdaki ilk üç sonuç, tensor ile transpozunun matris çarpımıdır. Son üç sonuç eleman bazında çarpımdır. Her grupta üç sonuç eşit olur.</p>
+<pre><code class="language-python">y1 = tensor @ tensor.T
+y2 = tensor.matmul(tensor.T)
+y3 = torch.rand_like(y1)
+torch.matmul(tensor, tensor.T, out=y3)
+
+z1 = tensor * tensor
+z2 = tensor.mul(tensor)
+z3 = torch.rand_like(tensor)
+torch.mul(tensor, tensor, out=z3)
+</code></pre>
+<p>Tek elemanlı bir tensor&#39;ı, örneğin bir toplamı, <code>item()</code> ile Python sayısına dönüştürebilirsin.</p>
+<pre><code class="language-python">agg = tensor.sum()
+agg_item = agg.item()
+print(agg_item, type(agg_item))
+</code></pre>
+<p>In-place işlemler sonucu operandın içine yazar ve adlarında <code>_</code> son eki bulunur. Örneğin <code>x.copy_(y)</code> ve <code>x.t_()</code> doğrudan x&#39;i değiştirir. Böyle işlemler bellek tasarrufu sağlayabilir. Türev hesaplamasında gereken değerleri değiştirebildikleri için autograd ile kullanırken dikkatli olmak gerekir.</p>
+<pre><code class="language-python">print(tensor)
+tensor.add_(5)
+print(tensor)
+</code></pre>
+<h3>NumPy ile bellek paylaşımı</h3><p>CPU&#39;daki bir tensor ile bir NumPy dizisi aynı bellek alanını paylaşabilir. Taraflardan biri değişince diğeri de değişir.</p>
+<pre><code class="language-python">t = torch.ones(5)
+n = t.numpy()
+print(&quot;Tensor:&quot;, t)
+print(&quot;NumPy:&quot;, n)
+t.add_(1)
+print(&quot;Tensor:&quot;, t)
+print(&quot;NumPy:&quot;, n)
+
+n = np.ones(5)
+t = torch.from_numpy(n)
+np.add(n, 1, out=n)
+print(&quot;Tensor:&quot;, t)
+print(&quot;NumPy:&quot;, n)
+</code></pre>
+<p>Türkçe çeviri ve uyarlama. Özgün metinler <a href="https://docs.pytorch.org/tutorials/beginner/basics/intro.html">Learn the Basics</a> ve <a href="https://docs.pytorch.org/tutorials/beginner/basics/tensorqs_tutorial.html">Tensors</a>. PyTorch Tutorials kaynak kodu ve lisansı ilgili depo altında bulunur.</p>
+
+<p><a href="./pytorch-tr.md" download>Markdown olarak indir</a> · <a href="./LICENSE-pytorch-tutorials.txt">BSD 3-Clause lisansı</a></p>
+</article></main></body></html>

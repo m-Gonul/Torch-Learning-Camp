@@ -1,0 +1,164 @@
+[
+  {
+    "name": "ARENA",
+    "url": "https://learn.arena.education/",
+    "type": "Uygulamalı kurs",
+    "topic": "Tensor işlemleri, transformer implementasyonu ve RL",
+    "units": "2, 4, 5, 22, 23, 29",
+    "read": "Önce Fundamentals egzersizlerinden shape ve indexing alıştırmalarını çöz. Ardından Transformer Interpretability tarafında attention pattern’lerini küçük bir modelde incele.",
+    "practice": "Aynı batch’te her örnek için hedef token skorunu önce döngüyle, sonra gather ile seç. İki uygulamayı boş batch ve yinelenen indekslerle karşılaştır.",
+    "check": "Testleri önce oku ve girdi/çıktı sözleşmesini yaz. Testin geçtiği örneklerin dışına aynı invarianta sahip en az bir örnek ekle."
+  },
+  {
+    "name": "Stanford CS336 – 2026",
+    "url": "https://cs336.stanford.edu/",
+    "type": "Üniversite dersi",
+    "topic": "Tokenizer, Transformer ve dil modeli eğitim sistemleri",
+    "units": "23, 30, 32, 35, 45",
+    "read": "Temel dil modeli bileşenleriyle başla. Tokenizer, veri akışı, forward ve training loop çalışır hâle gelince sistem optimizasyonuna geç.",
+    "practice": "Küçük bir corpus üzerinde aynı veri sırasıyla iki eğitim çalıştır. Token başına loss, adım süresi ve peak memory ölç.",
+    "check": "Model boyutu sabitken sequence length’in dikkat maliyetine etkisini ölç. Tokenizer’ı değiştirirsen token başına loss karşılaştırmasının nasıl etkilendiğini tartış."
+  },
+  {
+    "name": "Learn PyTorch – Daniel Bourke",
+    "url": "https://www.learnpytorch.io/",
+    "type": "Uygulamalı kurs",
+    "topic": "PyTorch iş akışı ve model geliştirme",
+    "units": "2, 9, 11, 15, 19, 20",
+    "read": "Fundamentals ve Workflow ile tensor, eğitim, değerlendirme ve kayıt adımlarını sırayla izle. Classification ve Computer Vision bölümlerini küçük veriyle tamamla.",
+    "practice": "Bir batch için logits ve target shape’lerini yaz. Eğitim döngüsünü tek bir batch’i overfit edebilecek şekilde çalıştır.",
+    "check": "Kayıt öncesi ve yükleme sonrası aynı girdiden gelen logits’i karşılaştır. eval modunu ve eğitim verisi normalizasyonunu sabitle."
+  },
+  {
+    "name": "CMU Deep Learning Systems",
+    "url": "https://dlsyscourse.org/",
+    "type": "Üniversite dersi",
+    "topic": "Autograd, framework internals ve tensor motoru",
+    "units": "7, 8, 37, 41, 42",
+    "read": "Otomatik türev ve hesaplama grafıyla başla. Needle ödevlerinin ilerleyişini takip ederek tensor, backend ve operator registration kavramlarını eşleştir.",
+    "practice": "Bir skaler Value nesnesiyle toplama ve çarpma yaz. Aynı parametre iki kola bağlandığında gradient katkılarının toplandığını test et.",
+    "check": "Bir matmul için referans uygulamayı ve backend seçimini ayrı test et. Forward ve backward paritesini farklı shape’lerde raporla."
+  },
+  {
+    "name": "Dive into Deep Learning",
+    "url": "https://d2l.ai/",
+    "type": "Kitap",
+    "topic": "Matematik, sezgi ve model implementasyonları",
+    "units": "5, 7, 10, 19, 21, 22",
+    "read": "Preliminaries bölümleriyle shape, lineer cebir ve hesaplamaya başla. Konvolüsyon ve attention bölümlerinde denklem ile kodu aynı örnekte takip et.",
+    "practice": "İki boyutlu cross-correlation hesabını döngüyle yaz. Daha sonra aynı kernel valid padding ile framework sonucuyla karşılaştır.",
+    "check": "Stride ve padding değiştiğinde çıktı boyutunu hesapla. Aynı batch’te kanal sırası da değişirse gereken dönüşümü yaz.",
+    "extra": [
+      "Türkçe Dive into Deep Learning",
+      "https://tr.d2l.ai/"
+    ]
+  },
+  {
+    "name": "PyTorch Documentation",
+    "url": "https://docs.pytorch.org/docs/stable/index.html",
+    "type": "Başvuru kaynağı",
+    "topic": "PyTorch API sözleşmeleri ve sürüme özgü davranış",
+    "units": "2, 3, 4, 5, 7, 31, 34",
+    "read": "Aradığın fonksiyonun signature, shape ve dtype sözleşmesini oku. API davranışını test etmek istediğin PyTorch sürümünü kaydet.",
+    "practice": "gather, index_select ve take_along_dim için aynı küçük matrisi kullan. Paylaşılan indeks ve her satıra özel indeks durumunu ayır.",
+    "check": "API’nin kabul ettiği negatif eksen, boş indeks, device ve dtype durumlarını ayrı ayrı deneyerek bir test tablosu çıkar."
+  },
+  {
+    "name": "PyTorch Tutorials",
+    "url": "https://docs.pytorch.org/tutorials/",
+    "type": "Resmî eğitim",
+    "topic": "Uygulamalı örnekler ve PyTorch özellikleri",
+    "units": "2, 7, 9, 13, 15, 34, 35",
+    "read": "Learn the Basics dizisini sırayla kullan. Quickstart sonrasında tensor, Dataset ve DataLoader sayfalarına dönüp örneği parçala.",
+    "practice": "CPU tensor ve NumPy dizisinin bellek paylaşımını iki yönde test et. Sonra dönüşümden önce kopya alan bir örneği dene.",
+    "check": "Bir model ağırlığını kaydet, yeni model nesnesine yükle ve sabit girdide parite testi kur.",
+    "extra": [
+      "Türkçe çeviri · Learn the Basics",
+      "./sources/pytorch-tr.html"
+    ]
+  },
+  {
+    "name": "Tensor Puzzles",
+    "url": "https://github.com/srush/Tensor-Puzzles",
+    "type": "Egzersiz deposu",
+    "topic": "Tensor manipulation ve döngüsüz çözümler",
+    "units": "3, 4, 5, 6",
+    "read": "Küçük şekillerle başla. Her soruda önce açık döngülü referans yaz. Vektörize adımda her ara girdinin shape’ini etiketle.",
+    "practice": "Pairwise eşitlik maskesi üret. Bir [N] ve bir [M] vektörden yayınlama ile [N,M] çıktı al. N veya M=0 durumunu dene.",
+    "check": "Birden fazla yaklaşım arasında bellek maliyetini karşılaştır. Ara matris üreten çözümün boyutu N ve M ile nasıl büyüyor?"
+  },
+  {
+    "name": "Karpathy – Zero to Hero",
+    "url": "https://karpathy.ai/zero-to-hero.html",
+    "type": "Video ve kod",
+    "topic": "Sıfırdan autograd, dil modelleri ve tokenization",
+    "units": "7, 12, 21, 23, 30",
+    "read": "Micrograd ile geriye yayılımı kur. Makemore serisinde veri, model ve eğitim döngüsü ilişkisini izleyip sonra dil modeli bölümlerine geç.",
+    "practice": "y=x*x+x grafında x iki yoldan gradient alır. Elle türet, kendi Value sınıfında test et ve PyTorch ile karşılaştır.",
+    "check": "Ağırlıkları aynı başlatarak el hesabıyla bir güncelleme yap. Model, loss ve seed’i sabitleyerek bir PyTorch adımıyla karşılaştır.",
+    "extra": [
+      "Türkçe çeviri · micrograd",
+      "./sources/micrograd-tr.html"
+    ]
+  },
+  {
+    "name": "GPU MODE",
+    "url": "https://github.com/gpu-mode/lectures",
+    "type": "Sistem dersleri",
+    "topic": "GPU yürütmesi, kernel ve performans ölçümü",
+    "units": "32, 38, 39, 40, 41",
+    "read": "Profiling ve kernel performansı oturumlarından başla. Ölçüm yöntemlerini anladıktan sonra matmul veya fused operator örneğine geç.",
+    "practice": "İki boyutta contiguous ve transposed girdide aynı reduction işlemini ölç. Warm-up ve GPU senkronizasyonunu açıkça uyguladığını doğrula.",
+    "check": "Bant genişliği ve hesaplama sınırlarını ayırmak için iş boyutunu tarayıp farklı shape ve dtype’larla sonuçları kaydet."
+  },
+  {
+    "name": "Triton Tutorials",
+    "url": "https://triton-lang.org/main/getting-started/tutorials/index.html",
+    "type": "Resmî eğitim",
+    "topic": "Triton ile custom GPU kernel geliştirme",
+    "units": "38, 39, 40, 41",
+    "read": "Vector Addition örneğinde program id, block ve mask kullanımını öğren. Sonra fused softmax veya matmul örneğine geç.",
+    "practice": "Block size’ın tam katı olmayan eleman sayısında masked load/store ile sınır kontrolünü test et. PyTorch ile numerik pariteyi ölç.",
+    "check": "Farklı block size ve dtype’lar için doğruluk ve latency tablosu üret. Küçük girdide launch overhead etkisini ayır."
+  },
+  {
+    "name": "NVIDIA CUDA Programming Guide",
+    "url": "https://docs.nvidia.com/cuda/cuda-c-programming-guide/",
+    "type": "Başvuru kılavuzu",
+    "topic": "CUDA mimarisi ve programlama modeli",
+    "units": "32, 37, 38, 39",
+    "read": "Thread hierarchy ve bellek hiyerarşisiyle başla. Global ve shared memory erişimi ile eşzamanlama örneklerini ayrı ayrı takip et.",
+    "practice": "Bir diziyi thread i başına bir eleman olacak şekilde işle. Grid boyutunu değiştirip kuyruk elemanlarında sınır kontrolünü doğrula.",
+    "check": "Ardışık ve stride’lı erişimi aynı eleman sayısında karşılaştır. Profil raporunda kernel süresi ve ölçüm koşullarını açıkla."
+  },
+  {
+    "name": "Hugging Face Learn",
+    "url": "https://huggingface.co/learn",
+    "type": "Uygulamalı kurs",
+    "topic": "Pretrained modeller, tokenizer ve veri işleme",
+    "units": "23, 28, 30, 44, 45",
+    "read": "LLM Course ile tokenizer çıktısı, special token, attention mask ve padding ilişkisini takip et. Pretrained model çağrısından sonra değerlendirme akışına geç.",
+    "practice": "İki farklı uzunluktaki girdiyi bir batch’e pad et. attention_mask değerlerini yaz ve batch/tekil çıkarım sonuçlarını karşılaştır.",
+    "check": "Veriyi böldükten sonra yalnızca train split’inde ön işleme parametrelerini öğren. Padding stratejisi değiştiğinde valid token sayısını ölç."
+  },
+  {
+    "name": "fast.ai",
+    "url": "https://course.fast.ai/",
+    "type": "Uygulamalı kurs",
+    "topic": "Derin öğrenme uygulamaları ve deney tasarımı",
+    "units": "12, 15, 18, 19, 25",
+    "read": "İlk uygulamada uçtan uca bir model eğit. Sonraki geçişte fast.ai API’sinin arkasındaki data pipeline ve train loop’u incele.",
+    "practice": "Küçük bir görüntü sınıflandırma veri setinde train ve validation bölümlerini sabitle. Augmentation’lı ve augmentation’sız koşulları karşılaştır.",
+    "check": "Sonuç farkını seed, transform ve split’e bağlı olarak kaydet. Tek bir run üzerinden genel bir sonuç çıkarma."
+  },
+  {
+    "name": "Full Stack Deep Learning",
+    "url": "https://fullstackdeeplearning.com/",
+    "type": "ML mühendisliği",
+    "topic": "Deney, dağıtım ve bakım",
+    "units": "17, 18, 32, 46, 47",
+    "read": "Model eğitimi ve vereceği kararlar için bir baseline oluştur. Daha sonra experiment tracking, deployment ve monitoring okumasını ekle.",
+    "practice": "Eğitim dosyanı konfigürasyon, dataset sürümü ve seed kaydedecek biçimde kur. İkinci çalıştırmanın sonuçlarını ilk koşuyla karşılaştır.",
+    "check": "Dağıtımda latency bütçesi, hatalı veri ve model regresyonu için kabul kriterleri yaz. Bir küçük yük testiyle bunları dene."
+  }
+]

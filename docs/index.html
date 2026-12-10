@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Tensor programlamadan araştırma mühendisliğine uygulamalı Türkçe PyTorch kampı.">
+  <meta name="color-scheme" content="dark">
+  <title>Torch Learning Camp</title>
+  <link rel="stylesheet" href="./assets/style.css">
+  <script src="./assets/app.js" type="module"></script>
+</head>
+<body>
+  <a class="skip" href="#main">İçeriğe geç</a>
+  <header class="top">
+    <a class="brand" href="#/"><span class="brand-mark" aria-hidden="true">↯</span><span>Torch<span class="brand-accent">Camp</span><small>LEARNING LAB</small></span></a>
+    <button id="menu" class="button menu" type="button" aria-controls="sidebar" aria-expanded="false">Menü</button>
+    <button id="search-open" class="search-open" type="button"><span aria-hidden="true">⌕</span> Ders veya kaynak ara <kbd>/</kbd></button>
+    <a class="repo-link" href="https://github.com/m-Gonul/Torch-Learning-Camp">GitHub <span aria-hidden="true">↗</span></a>
+  </header>
+  <div class="layout">
+    <aside id="sidebar" class="sidebar">
+      <nav aria-label="Ana menü">
+        <p class="nav-label">ÖĞREN</p>
+        <a data-nav="home" href="#/"><span aria-hidden="true">◫</span> Çalışma alanı</a>
+        <a data-nav="curriculum" href="#/mufredat"><span aria-hidden="true">≡</span> Müfredat</a>
+        <a data-nav="labs" href="#/lab"><span aria-hidden="true">&gt;_</span> Laboratuvar</a>
+        <a data-nav="projects" href="#/projeler"><span aria-hidden="true">◇</span> Projeler</a>
+        <p class="nav-label">BAŞVURU</p>
+        <a data-nav="sources" href="#/kaynaklar"><span aria-hidden="true">▤</span> Kaynaklar</a>
+        <a data-nav="method" href="#/yontem"><span aria-hidden="true">◎</span> Eğitim yöntemi</a>
+      </nav>
+      <div id="side-progress" class="side-progress"></div>
+    </aside>
+    <main id="main" tabindex="-1"><p class="loading">Öğrenme alanı yükleniyor…</p></main>
+  </div>
+  <dialog id="search-dialog">
+    <form method="dialog"><label for="global-query">Ders, ünite, proje veya kaynak ara</label><button class="button" aria-label="Aramayı kapat">Kapat</button></form>
+    <input id="global-query" type="search" autocomplete="off" placeholder="Örnek: gather, diffusion, Triton">
+    <div id="search-results"></div>
+  </dialog>
+  <noscript>Bu sitede sayfaları ve kod editörünü kullanmak için JavaScript’i etkinleştir.</noscript>
+</body>
+</html>
