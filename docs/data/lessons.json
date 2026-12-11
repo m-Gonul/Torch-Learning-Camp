@@ -19098,5 +19098,1897 @@
       }
     ],
     "review": "Paired ve unpaired özetlerde hangi örnekleme birimini kullandığını yaz."
+  },
+  "19.1": {
+    "title": "1D ve 2D convolution, kernel, stride, padding ve dilation",
+    "lead": "Bir sensör akışında yerel yükselişleri, bir görüntüde yatay kenarları tespit et. Çekirdeği elle seçip ilk pencereyi kağıtta hesapla.",
+    "goals": [
+      "NCL ve NCHW yerleşimini açıkla.",
+      "Stride, padding ve dilation ile çıktı boyutunu hesapla.",
+      "Küçük girdiyle Conv2d eşitliğini sına."
+    ],
+    "prior": [
+      "4.2",
+      "9.1",
+      "17.1"
+    ],
+    "refresh": "Padding yokken pencere başlangıçları 0, 2 ve 4 olur.",
+    "scenario": "Bir sensör akışında yerel yükselişleri, bir görüntüde yatay kenarları tespit et. Çekirdeği elle seçip ilk pencereyi kağıtta hesapla.",
+    "intuition": [
+      [
+        "Girdi 7, çekirdek 3, stride 2",
+        "Padding yokken pencere başlangıçları 0, 2 ve 4 olur."
+      ],
+      [
+        "Dilation 2",
+        "Üç tap 0, 2, 4 ofsetlerini örnekler, etkin genişlik 5 olur."
+      ]
+    ],
+    "sections": [
+      [
+        "Çapraz korelasyon",
+        "PyTorch conv çekirdeği çevirmeden yerel çarpım toplamı alır. Bir giriş kanalı ve çekirdek [1, −1] için [2, 5, 9] girdisi [−3, −4] üretir."
+      ],
+      [
+        "Çıktı boyu",
+        "Her uzamsal eksende K_etkin = d(K−1)+1 ve O = floor((I+2p−K_etkin)/s)+1. Pencere sığmıyorsa geçerli çıktı yoktur."
+      ],
+      [
+        "Kanal toplamı",
+        "Conv2d girdi [N,Cin,H,W], ağırlık [Cout,Cin/groups,Kh,Kw] alır. Bir çıktı kanalı bağlı giriş kanallarının sonuçlarını toplar ve varsa bias ekler."
+      ],
+      [
+        "Parametre sayısı",
+        "Cout×Cin/groups×Kh×Kw ve varsa Cout bias. Stride ve dilation örnekleme konumlarını etkiler. Ağırlık tensörünün boyutunu değiştirmez."
+      ]
+    ],
+    "api": [
+      {
+        "name": "torch.nn.Conv2d",
+        "signature": "Conv2d(in_channels,out_channels,kernel_size,stride=1,padding=0,dilation=1,groups=1)",
+        "contract": "NCHW üzerinde öğrenilebilir yerel filtre.",
+        "example": "import torch\nassert torch.nn.Conv2d(2,4,3,stride=2,padding=1)(torch.zeros(1,2,7,9)).shape == (1,4,4,5)",
+        "edge": "padding=\"same\" stride=1 ile desteklenir.",
+        "alternatives": "Dışarıda F.pad asimetrik sınırlar tanımlar.",
+        "url": "https://docs.pytorch.org/docs/stable/generated/torch.nn.Conv2d.html",
+        "depth": "D1–D4"
+      }
+    ],
+    "questions": [
+      {
+        "phase": "intuition",
+        "level": "E1",
+        "type": "single",
+        "prompt": "Dilation 2 ve çekirdek 3 için etkin boyut?",
+        "answer": "1",
+        "explain": "İlk ve son tap arası 4 adım, kapsanan genişlik 5.",
+        "options": [
+          "3",
+          "5",
+          "6"
+        ]
+      },
+      {
+        "phase": "guided",
+        "level": "E2",
+        "type": "single",
+        "prompt": "NCHW tensöründe C hangi eksen?",
+        "answer": "1",
+        "explain": "Batch ekseni 0, kanal ekseni 1.",
+        "options": [
+          "0",
+          "1",
+          "3"
+        ]
+      },
+      {
+        "phase": "independent",
+        "level": "E3",
+        "type": "single",
+        "prompt": "7 boyunca k=3, s=2 ve p=1 ile çıktı boyu?",
+        "answer": "1",
+        "explain": "floor((7+2−3)/2)+1=4.",
+        "options": [
+          "3",
+          "4",
+          "5"
+        ]
+      },
+      {
+        "phase": "debug",
+        "level": "E3",
+        "type": "single",
+        "prompt": "Ters çevrilen asimetrik kernel neyi değiştirir?",
+        "answer": "1",
+        "explain": "PyTorch ileri işlemi çekirdeği ters çevirmez.",
+        "options": [
+          "Batch boyunu",
+          "Çapraz korelasyon değerlerini",
+          "Dilation'ı"
+        ]
+      },
+      {
+        "phase": "mastery",
+        "level": "E4",
+        "type": "single",
+        "prompt": "Conv2d(4,8,3,groups=2,bias=False) kaç ağırlık taşır?",
+        "answer": "1",
+        "explain": "8×(4/2)×3×3=144.",
+        "options": [
+          "144×2",
+          "144",
+          "72"
+        ]
+      }
+    ],
+    "exercises": [
+      {
+        "phase": "micro",
+        "level": "E1",
+        "engine": "python",
+        "title": "Boyut ve indeks alıştırması",
+        "prompt": "Bir eksen için simetrik padding ile çıktı boyunu hesapla.",
+        "starter": "def out_len(i,k,s,p,d):\n    raise NotImplementedError\n",
+        "solution": "def out_len(i,k,s,p,d):\n    return (i+2*p-d*(k-1)-1)//s+1\n",
+        "tests": "assert out_len(7,3,2,0,1)==3\nassert out_len(9,3,2,1,2)==4\n",
+        "hints": [
+          "Önce etkin çekirdek boyunu bul."
+        ]
+      },
+      {
+        "phase": "independent",
+        "level": "E3",
+        "engine": "torch",
+        "title": "İki eksenin konvolüsyonu",
+        "prompt": "Tek örnekli, tek kanallı 2B çekirdek için stride 1 çapraz korelasyon yaz. x ve kernel 2B tensor.",
+        "starter": "import torch\ndef correlate(x,kernel):\n    raise NotImplementedError\n",
+        "solution": "import torch\ndef correlate(x,kernel):\n    h,w=kernel.shape\n    rows=x.unfold(0,h,1).unfold(1,w,1)\n    return (rows*kernel).sum(dim=(-2,-1))\n",
+        "tests": "x=torch.randn(4,6,dtype=torch.double,requires_grad=True)\nk=torch.randn(2,3,dtype=torch.double)\ny=correlate(x,k)\nassert torch.allclose(y,torch.nn.functional.conv2d(x[None,None],k[None,None])[0,0])\ny.square().sum().backward()\nassert torch.isfinite(x.grad).all()\n",
+        "hints": [
+          "Her konumun iki çekirdek ekseni üzerinden toplamını al."
+        ]
+      },
+      {
+        "phase": "debug",
+        "level": "E3",
+        "engine": "torch",
+        "title": "Hata ayıklama · İki eksenin konvolüsyonu",
+        "prompt": "Çekirdek çevirme hatasını asimetrik çekirdekle bul.",
+        "starter": "import torch\ndef correlate(x,kernel):\n    h,w=kernel.shape\n    rows=x.unfold(0,h,1).unfold(1,w,1)\n    return (rows*kernel.flip((0,1))).sum(dim=(-2,-1))\n",
+        "solution": "import torch\ndef correlate(x,kernel):\n    h,w=kernel.shape\n    rows=x.unfold(0,h,1).unfold(1,w,1)\n    return (rows*kernel).sum(dim=(-2,-1))\n",
+        "tests": "x=torch.randn(4,6,dtype=torch.double,requires_grad=True)\nk=torch.randn(2,3,dtype=torch.double)\ny=correlate(x,k)\nassert torch.allclose(y,torch.nn.functional.conv2d(x[None,None],k[None,None])[0,0])\ny.square().sum().backward()\nassert torch.isfinite(x.grad).all()\n",
+        "hints": [
+          "Her konumun iki çekirdek ekseni üzerinden toplamını al."
+        ]
+      }
+    ],
+    "project": "Kenar yanıtı defteri",
+    "tasks": [
+      "Yatay ve dikey asimetrik filtre kur.",
+      "Aynı görüntüde kenar ve merkez yanıtlarını karşılaştır.",
+      "Küçük örnekte şekil, değer ve gradient eşitliğini kaydet."
+    ],
+    "engineering": [
+      "Heap ve veri düzenini ölçerken dtype, tensor shape ve thread sayısını kaydet.",
+      "Sınır doldurma kararı uygulamanın gerçek görüntü sınırlarına uysun."
+    ],
+    "takeaways": [
+      "Her eksende etkin çekirdek ve adımı ayrı değerlendir.",
+      "Kanal, grup ve batch boyutunu testlerde ayır."
+    ],
+    "references": [
+      {
+        "title": "PyTorch Conv2d",
+        "url": "https://docs.pytorch.org/docs/stable/generated/torch.nn.Conv2d.html"
+      },
+      {
+        "title": "PyTorch Conv1d",
+        "url": "https://docs.pytorch.org/docs/stable/generated/torch.nn.Conv1d.html"
+      }
+    ],
+    "review": "Uygulamayı yardım almadan tekrar yaz. Elle hesapladığın küçük örneği, referans çıktıyı ve bir sınır durumu sınamasını birlikte kaydet."
+  },
+  "19.2": {
+    "title": "`unfold`, `fold`, im2col ve convolution from scratch",
+    "lead": "Conv2d ileri geçişini im2col ve matris çarpımıyla yeniden kur. Katman çıktısının yanında girdi ve ağırlık türevini de karşılaştır.",
+    "goals": [
+      "Görüntü pencerelerini [N,C×Kh×Kw,L] biçimine aç.",
+      "Fold örtüşme sayımını göster.",
+      "Conv2d ileri ve geri paritesini ölç."
+    ],
+    "prior": [
+      "4.3",
+      "7.2",
+      "19.1"
+    ],
+    "refresh": "Stride 1 ile dört pencere oluşur; merkez piksel dördünde de bulunur.",
+    "scenario": "Conv2d ileri geçişini im2col ve matris çarpımıyla yeniden kur. Katman çıktısının yanında girdi ve ağırlık türevini de karşılaştır.",
+    "intuition": [
+      [
+        "3×3 görüntü, 2×2 pencere",
+        "Stride 1 ile dört pencere oluşur; merkez piksel dördünde de bulunur."
+      ],
+      [
+        "Sütunlar",
+        "Her sütun tek bir çıktı konumunu temsil eder."
+      ]
+    ],
+    "sections": [
+      [
+        "im2col",
+        "F.unfold girişten pencereleri sütunlara aktarır. Ağırlığı [Cout,Cin×Kh×Kw] şekline düzleştir, [N,Cin×Kh×Kw,L] ile matmul uygula ve uzamsal boyutu geri koy."
+      ],
+      [
+        "Örtüşmeler",
+        "F.fold katkıları toplar. Fold(Unfold(x)) = x × Fold(Unfold(ones_like(x))). Sayımın sıfır olduğu yerlerde veri geri kazanılamaz."
+      ],
+      [
+        "Parite",
+        "Kare olmayan görüntü ve çekirdek, eşleşmeyen kanal sayıları ve bias testi eksen hatalarını ortaya çıkarır. Double precision ve torch.autograd.grad ile her iki yolun gradient'ini kıyasla."
+      ],
+      [
+        "Bellek",
+        "Pencere tensörü uzamsal örtüşmeleri çoğaltabilir, bu yüzden im2col iyi bir referans uygulamadır. Yerel kernel farklı algoritmalar ve bellek düzenleri seçebilir."
+      ]
+    ],
+    "api": [
+      {
+        "name": "torch.nn.functional.unfold",
+        "signature": "unfold(input,kernel_size,dilation=1,padding=0,stride=1)",
+        "contract": "NCHW’den düzleştirilmiş pencereler.",
+        "example": "import torch\nassert torch.nn.functional.unfold(torch.ones(2,3,5,7),(2,3)).shape == (2,18,20)",
+        "edge": "Pencereleri yerinde değiştirmeden önce depolama ilişkisini dikkate al.",
+        "alternatives": "Tensor.unfold ile boyut başına görünüm oluştur.",
+        "url": "https://docs.pytorch.org/docs/stable/generated/torch.nn.functional.unfold.html",
+        "depth": "D1–D4"
+      }
+    ],
+    "questions": [
+      {
+        "phase": "intuition",
+        "level": "E1",
+        "type": "single",
+        "prompt": "Unfold sütunu neyi taşır?",
+        "answer": "1",
+        "explain": "Her L konumunun karşılık gelen penceresi bulunur.",
+        "options": [
+          "Bir batch",
+          "Bir çıktı konumuna ait düzleştirilmiş pencere",
+          "Bir sınıf"
+        ]
+      },
+      {
+        "phase": "guided",
+        "level": "E2",
+        "type": "single",
+        "prompt": "Fold örtüşen pikselleri nasıl birleştirir?",
+        "answer": "1",
+        "explain": "Aynı konuma gelen tüm pencere katkıları toplanır.",
+        "options": [
+          "Maksimum",
+          "Toplam",
+          "Son değeri kopyalar"
+        ]
+      },
+      {
+        "phase": "independent",
+        "level": "E3",
+        "type": "single",
+        "prompt": "Ağırlığın matmul öncesi eksenleri nedir?",
+        "answer": "1",
+        "explain": "Her satır tek filtreyi düzleştirir.",
+        "options": [
+          "L×N",
+          "Cout×(Cin×Kh×Kw)",
+          "N×Cout"
+        ]
+      },
+      {
+        "phase": "debug",
+        "level": "E3",
+        "type": "single",
+        "prompt": "Fold sonucu girişten merkezde dört kat büyükse neden?",
+        "answer": "1",
+        "explain": "Normalize etmek için örtüşme sayımı kullanılabilir.",
+        "options": [
+          "Bias eksik",
+          "Dört pencere örtüşüyor",
+          "Konvolüsyon ters döndü"
+        ]
+      },
+      {
+        "phase": "mastery",
+        "level": "E4",
+        "type": "single",
+        "prompt": "im2col ölçümünde hangi ek kaynak izlenir?",
+        "answer": "1",
+        "explain": "Örtüşen pikseller kopyalanabilir.",
+        "options": [
+          "Dosya adı",
+          "Pencere tensörünün belleği",
+          "Sınıf etiketi"
+        ]
+      }
+    ],
+    "exercises": [
+      {
+        "phase": "micro",
+        "level": "E1",
+        "engine": "python",
+        "title": "Boyut ve indeks alıştırması",
+        "prompt": "Her 1B giriş indeksini kapsayan pencere sayısını döndür.",
+        "starter": "def coverage(i,k,s):\n    raise NotImplementedError\n",
+        "solution": "def coverage(i,k,s):\n    return [sum(start<=j<start+k for start in range(0,i-k+1,s)) for j in range(i)]\n",
+        "tests": "assert coverage(5,3,1)==[1,2,3,2,1]\nassert coverage(6,2,3)==[1,1,0,1,1,0]\n",
+        "hints": [
+          "Geçerli başlangıçların sonuncusu i−k olabilir."
+        ]
+      },
+      {
+        "phase": "independent",
+        "level": "E3",
+        "engine": "torch",
+        "title": "Matmul ile Conv2d",
+        "prompt": "Stride 1 ve padding 0 için NCHW x, OIHW w, O bias ile konvolüsyon yaz.",
+        "starter": "import torch\ndef im2col_conv(x,w,b):\n    raise NotImplementedError\n",
+        "solution": "import torch\ndef im2col_conv(x,w,b):\n    kh,kw=w.shape[-2:]\n    cols=torch.nn.functional.unfold(x,(kh,kw))\n    y=w.flatten(1)@cols+b[None,:,None]\n    return y.reshape(x.shape[0],w.shape[0],x.shape[2]-kh+1,x.shape[3]-kw+1)\n",
+        "tests": "x=torch.randn(2,3,5,7,dtype=torch.double,requires_grad=True)\nw=torch.randn(4,3,2,3,dtype=torch.double,requires_grad=True)\nb=torch.randn(4,dtype=torch.double,requires_grad=True)\ny=im2col_conv(x,w,b)\nref=torch.nn.functional.conv2d(x,w,b)\nassert torch.allclose(y,ref)\nassert all(torch.allclose(a,c) for a,c in zip(torch.autograd.grad(y.square().sum(),(x,w,b)),torch.autograd.grad(ref.square().sum(),(x,w,b))))\n",
+        "hints": [
+          "L sütunları genişlik ekseni en hızlı değişecek şekilde dizilir."
+        ]
+      },
+      {
+        "phase": "debug",
+        "level": "E3",
+        "engine": "torch",
+        "title": "Hata ayıklama · Matmul ile Conv2d",
+        "prompt": "Kare girdinin gizlediği uzamsal reshape hatasını düzelt.",
+        "starter": "import torch\ndef im2col_conv(x,w,b):\n    kh,kw=w.shape[-2:]\n    cols=torch.nn.functional.unfold(x,(kh,kw))\n    y=w.flatten(1)@cols+b[None,:,None]\n    return y.reshape(x.shape[0],w.shape[0],x.shape[3]-kw+1,x.shape[2]-kh+1)\n",
+        "solution": "import torch\ndef im2col_conv(x,w,b):\n    kh,kw=w.shape[-2:]\n    cols=torch.nn.functional.unfold(x,(kh,kw))\n    y=w.flatten(1)@cols+b[None,:,None]\n    return y.reshape(x.shape[0],w.shape[0],x.shape[2]-kh+1,x.shape[3]-kw+1)\n",
+        "tests": "x=torch.randn(2,3,5,7,dtype=torch.double,requires_grad=True)\nw=torch.randn(4,3,2,3,dtype=torch.double,requires_grad=True)\nb=torch.randn(4,dtype=torch.double,requires_grad=True)\ny=im2col_conv(x,w,b)\nref=torch.nn.functional.conv2d(x,w,b)\nassert torch.allclose(y,ref)\nassert all(torch.allclose(a,c) for a,c in zip(torch.autograd.grad(y.square().sum(),(x,w,b)),torch.autograd.grad(ref.square().sum(),(x,w,b))))\n",
+        "hints": [
+          "L sütunları genişlik ekseni en hızlı değişecek şekilde dizilir."
+        ]
+      }
+    ],
+    "project": "Referans kernel deneyi",
+    "tasks": [
+      "Pencere sayımı ısı matrisi çıkar.",
+      "Conv2d ve im2col için çıktı ve gradient toleransı tanımla.",
+      "Aynı CPU shape’lerinde median süre ve geçici tensör boyutu raporla."
+    ],
+    "engineering": [
+      "Ölçüm öncesi ısınma yap ve CPU thread sayısını sabitle.",
+      "Kapsanmayan konumları maskelemeden sayıya bölme."
+    ],
+    "takeaways": [
+      "Unfold uzamsal konumu sütuna taşır.",
+      "Fold geri yerleştirirken örtüşmeleri toplar."
+    ],
+    "references": [
+      {
+        "title": "Unfold",
+        "url": "https://docs.pytorch.org/docs/stable/generated/torch.nn.functional.unfold.html"
+      },
+      {
+        "title": "Fold",
+        "url": "https://docs.pytorch.org/docs/stable/generated/torch.nn.functional.fold.html"
+      }
+    ],
+    "review": "Uygulamayı yardım almadan tekrar yaz. Elle hesapladığın küçük örneği, referans çıktıyı ve bir sınır durumu sınamasını birlikte kaydet."
+  },
+  "19.3": {
+    "title": "Pooling, grouped convolution ve depthwise separable convolution",
+    "lead": "Mobil görüntü modelindeki yoğun katmanı depthwise ve pointwise katmanlara ayır. Parametre oranını çıkar ve gerçek süreyi ayrı ölç.",
+    "goals": [
+      "Pooling türlerinin istatistiğini karşılaştır.",
+      "Gruplu ve depthwise Conv2d kanal kurallarını uygula.",
+      "Depthwise + pointwise parametre ve gecikmesini ölç."
+    ],
+    "prior": [
+      "19.1",
+      "19.2"
+    ],
+    "refresh": "Bir penceredeki en güçlü aktivasyonu taşır.",
+    "scenario": "Mobil görüntü modelindeki yoğun katmanı depthwise ve pointwise katmanlara ayır. Parametre oranını çıkar ve gerçek süreyi ayrı ölç.",
+    "intuition": [
+      [
+        "Maksimum pooling",
+        "Bir penceredeki en güçlü aktivasyonu taşır."
+      ],
+      [
+        "Depthwise groups=Cin",
+        "Her çıktı kanalı yalnız bir giriş kanalından uzamsal bilgi görür."
+      ]
+    ],
+    "sections": [
+      [
+        "Pooling",
+        "MaxPool güçlü yanıtları seçer. AvgPool yerel ortalama alır. AdaptiveAvgPool2d(1) H ve W’yi tek hücreye indirir; girişin uzamsal boyutu değişebilir."
+      ],
+      [
+        "Gruplar",
+        "Cin ve Cout, groups ile bölünmeli. Her grup kendi giriş ve çıktı kanallarıyla çalışır; groups=Cin ve Cout=m×Cin depthwise multiplier m verir."
+      ],
+      [
+        "Ayrıştırma",
+        "Depthwise uzamsal filtreyi kanal başına uygular. Pointwise 1×1 kanalları karıştırır. m=1 ve bias yokken parametreler Cin×K² + Cin×Cout olur. Yoğun katmanda Cin×Cout×K²."
+      ],
+      [
+        "Ölçüm",
+        "Daha az parametre ve çarpım her cihazda daha kısa gecikme vermez. Küçük tensörlerde kernel çağrısı, veri yerleşimi ve bellek bant genişliği etkili olabilir."
+      ]
+    ],
+    "api": [
+      {
+        "name": "torch.nn.AdaptiveAvgPool2d",
+        "signature": "AdaptiveAvgPool2d(output_size)",
+        "contract": "Değişken H ve W için sabit uzamsal çıktı.",
+        "example": "import torch\nassert torch.nn.AdaptiveAvgPool2d(1)(torch.rand(2,8,5,7)).shape == (2,8,1,1)",
+        "edge": "Batch ve kanal eksenleri korunur.",
+        "alternatives": "Tek hücre için x.mean((-2,-1),keepdim=True).",
+        "url": "https://docs.pytorch.org/docs/stable/generated/torch.nn.AdaptiveAvgPool2d.html",
+        "depth": "D1–D4"
+      }
+    ],
+    "questions": [
+      {
+        "phase": "intuition",
+        "level": "E1",
+        "type": "single",
+        "prompt": "Adaptif global havuzda hangi eksenler tek hücre olur?",
+        "answer": "1",
+        "explain": "Her örneğin kanal yapısı saklanır.",
+        "options": [
+          "N ve C",
+          "H ve W",
+          "Yalnız N"
+        ]
+      },
+      {
+        "phase": "guided",
+        "level": "E2",
+        "type": "single",
+        "prompt": "Depthwise katmana kanal karıştırma ekleyen adım?",
+        "answer": "1",
+        "explain": "Her çıktı kanalı tüm bağlı giriş kanallarını ağırlıklandırabilir.",
+        "options": [
+          "Stride",
+          "1×1 pointwise",
+          "Dilation"
+        ]
+      },
+      {
+        "phase": "independent",
+        "level": "E3",
+        "type": "single",
+        "prompt": "Cin=6, Cout=8 iken groups=3 geçerli mi?",
+        "answer": "1",
+        "explain": "Cout da 3’e bölünmeli.",
+        "options": [
+          "Evet",
+          "Hayır",
+          "Yalnız CPU’da"
+        ]
+      },
+      {
+        "phase": "debug",
+        "level": "E3",
+        "type": "single",
+        "prompt": "Beklenmedik büyük weight shape için ilk kontrol?",
+        "answer": "1",
+        "explain": "Gruplama girdi kanal bağlantılarını sınırlar.",
+        "options": [
+          "Input dtype",
+          "groups ayarı",
+          "Yalnız bias başlangıcı"
+        ]
+      },
+      {
+        "phase": "mastery",
+        "level": "E4",
+        "type": "single",
+        "prompt": "İşlem sayısı azaldığında gecikme ne olur?",
+        "answer": "1",
+        "explain": "Kernel ve bellek maliyetleri devrededir.",
+        "options": [
+          "Mutlaka azalır",
+          "Donanım ve shape’e göre ölçülür",
+          "Daima artar"
+        ]
+      }
+    ],
+    "exercises": [
+      {
+        "phase": "micro",
+        "level": "E1",
+        "engine": "python",
+        "title": "Boyut ve indeks alıştırması",
+        "prompt": "Bias hariç yoğun ve ayrıştırılmış katmanın parametrelerini döndür.",
+        "starter": "def counts(cin,cout,k):\n    raise NotImplementedError\n",
+        "solution": "def counts(cin,cout,k):\n    return cin*cout*k*k, cin*k*k+cin*cout\n",
+        "tests": "assert counts(8,16,3)==(1152,200)\n",
+        "hints": [
+          "Depthwise aşaması Cin filtre taşır."
+        ]
+      },
+      {
+        "phase": "independent",
+        "level": "E3",
+        "engine": "torch",
+        "title": "Depthwise ve pointwise blok",
+        "prompt": "3×3 depthwise, ardından 1×1 pointwise oluştur. Bias yok, stride 1, boyutlar korunsun.",
+        "starter": "import torch\ndef separable(cin,cout):\n    raise NotImplementedError\n",
+        "solution": "import torch\ndef separable(cin,cout):\n    return torch.nn.Sequential(\n        torch.nn.Conv2d(cin,cin,3,padding=1,groups=cin,bias=False),\n        torch.nn.Conv2d(cin,cout,1,bias=False),\n    )\n",
+        "tests": "net=separable(8,16)\nassert sum(p.numel() for p in net.parameters())==200\nassert net(torch.randn(2,8,5,7)).shape==(2,16,5,7)\nx=torch.zeros(1,8,5,7)\nx[:,0]=1\nassert torch.count_nonzero(net[0](x)[:,1:])==0\n",
+        "hints": [
+          "groups=cin, ilk katmanı kanal başına bağımsız yapar."
+        ]
+      },
+      {
+        "phase": "debug",
+        "level": "E3",
+        "engine": "torch",
+        "title": "Hata ayıklama · Depthwise ve pointwise blok",
+        "prompt": "Blok şekli geçiyor ama parametre bütçesi aşılıyor. İlk katmanı düzelt.",
+        "starter": "import torch\ndef separable(cin,cout):\n    return torch.nn.Sequential(\n        torch.nn.Conv2d(cin,cin,3,padding=1,bias=False),\n        torch.nn.Conv2d(cin,cout,1,bias=False),\n    )\n",
+        "solution": "import torch\ndef separable(cin,cout):\n    return torch.nn.Sequential(\n        torch.nn.Conv2d(cin,cin,3,padding=1,groups=cin,bias=False),\n        torch.nn.Conv2d(cin,cout,1,bias=False),\n    )\n",
+        "tests": "net=separable(8,16)\nassert sum(p.numel() for p in net.parameters())==200\nassert net(torch.randn(2,8,5,7)).shape==(2,16,5,7)\nx=torch.zeros(1,8,5,7)\nx[:,0]=1\nassert torch.count_nonzero(net[0](x)[:,1:])==0\n",
+        "hints": [
+          "groups=cin, ilk katmanı kanal başına bağımsız yapar."
+        ]
+      }
+    ],
+    "project": "Mobil blok karşılaştırması",
+    "tasks": [
+      "32 ve 64 kanallı iki girdi oluştur.",
+      "Yoğun ve ayrıştırılmış katmanda ağırlık sayısı ve çıktı şekli tablosu hazırla.",
+      "CPU gecikmesini batch 1 ve batch 16 için ölç."
+    ],
+    "engineering": [
+      "Girdi verisinin cihaza transferini kernel zamanından ayrı tut.",
+      "Düşük parametre sayısı ile giriş aktivasyonu belleğini ayrı raporla."
+    ],
+    "takeaways": [
+      "Depthwise uzamsal işler, pointwise kanal karıştırır.",
+      "Gruplar giriş ve çıktı kanal sayılarını böler."
+    ],
+    "references": [
+      {
+        "title": "Gruplu konvolüsyon",
+        "url": "https://docs.pytorch.org/docs/stable/generated/torch.nn.Conv2d.html"
+      },
+      {
+        "title": "MobileNets",
+        "url": "https://arxiv.org/abs/1704.04861"
+      }
+    ],
+    "review": "Uygulamayı yardım almadan tekrar yaz. Elle hesapladığın küçük örneği, referans çıktıyı ve bir sınır durumu sınamasını birlikte kaydet."
+  },
+  "19.4": {
+    "title": "ResNet, residual blocks ve modern CNN bileşenleri",
+    "lead": "Aynı derinlikte düz CNN ile residual CNN kur. Eğitim kaybını ve ilk katman gradient normunu eşleştirilmiş deneyde izle.",
+    "goals": [
+      "Identity ve projection skip arasındaki şekil koşulunu belirle.",
+      "ResNet temel bloğunda downsampling uygula.",
+      "Düz ve residual ağ karşılaştırma protokolü kur."
+    ],
+    "prior": [
+      "9.2",
+      "11.4",
+      "19.1"
+    ],
+    "refresh": "Aktivasyon öncesi x+F(x) tam olarak x olur.",
+    "scenario": "Aynı derinlikte düz CNN ile residual CNN kur. Eğitim kaybını ve ilk katman gradient normunu eşleştirilmiş deneyde izle.",
+    "intuition": [
+      [
+        "F(x)=0 ve şekiller aynı",
+        "Aktivasyon öncesi x+F(x) tam olarak x olur."
+      ],
+      [
+        "Stride 2",
+        "Ana dal H ve W’yi azaltır, skip de aynı örneklemeye geçmelidir."
+      ]
+    ],
+    "sections": [
+      [
+        "Residual parametrizasyon",
+        "Blok H(x)=F(x)+S(x) öğrenir. Identity skip boyunca gradient’e doğrudan bir toplama terimi girer. Son aktivasyonun türevi ve diğer bloklar gerçek gradient'i belirler."
+      ],
+      [
+        "Basic block",
+        "İki 3×3 konvolüsyon, normalizasyon ve aktivasyon kullanılır. Stride 2 ilk konvolüsyonda ve aynı adımlı 1×1 projection’da uygulanabilir."
+      ],
+      [
+        "Projection",
+        "Cin=Cout ve stride=1 ise identity çalışır. Kanal veya uzamsal boyut değişirse öğrenilebilir 1×1 dalı çıkış şekline getirir."
+      ],
+      [
+        "Kontrollü deney",
+        "Model genişliği, epoch ve veri ayrımını eşleştir. Projection parametre farkını raporla. Training loss, validation accuracy ve gradient ölçeğini ayrı incele."
+      ]
+    ],
+    "api": [
+      {
+        "name": "torch.nn.Identity",
+        "signature": "Identity(*args,**kwargs)",
+        "contract": "Girdiyi değiştirmeden geçirir.",
+        "example": "import torch\nx=torch.randn(2,3)\nassert torch.nn.Identity()(x) is x",
+        "edge": "Kanal veya stride farkını gidermez.",
+        "alternatives": "1×1 Conv2d projection kullan.",
+        "url": "https://docs.pytorch.org/docs/stable/generated/torch.nn.Identity.html",
+        "depth": "D1–D4"
+      }
+    ],
+    "questions": [
+      {
+        "phase": "intuition",
+        "level": "E1",
+        "type": "single",
+        "prompt": "f=0 ve identity skip ile toplama sonucu?",
+        "answer": "1",
+        "explain": "Toplamın ikinci terimi x’tir.",
+        "options": [
+          "0",
+          "x",
+          "2x"
+        ]
+      },
+      {
+        "phase": "guided",
+        "level": "E2",
+        "type": "single",
+        "prompt": "Kanal iki katına çıkarsa skip yolu?",
+        "answer": "1",
+        "explain": "Projection kanalları eşler.",
+        "options": [
+          "Identity",
+          "1×1 projection",
+          "Flatten"
+        ]
+      },
+      {
+        "phase": "independent",
+        "level": "E3",
+        "type": "single",
+        "prompt": "Stride 2 ana dalda hangi kontrolü gerektirir?",
+        "answer": "1",
+        "explain": "Toplama eksenleri uyumlu olmalı.",
+        "options": [
+          "Bias sıfırlama",
+          "Skip çözünürlüğünü eşleştirme",
+          "Dropout zorunlu"
+        ]
+      },
+      {
+        "phase": "debug",
+        "level": "E3",
+        "type": "single",
+        "prompt": "Residual eklenince sonuç kötüleşti; ilk kontrollü adım?",
+        "answer": "1",
+        "explain": "Bir değişkeni izole et.",
+        "options": [
+          "Veriyi değiştir",
+          "Aynı seed ve split ile yalnız skip’i değiştir",
+          "Test split’te ayarla"
+        ]
+      },
+      {
+        "phase": "mastery",
+        "level": "E4",
+        "type": "single",
+        "prompt": "Identity skip gradient’e nasıl katkı verir?",
+        "answer": "1",
+        "explain": "Dalı izleyen aktivasyonlar türevi etkileyebilir.",
+        "options": [
+          "Yalnız forward’da etkili",
+          "Toplama yolundan doğrudan türev terimi",
+          "Her gradient’i 1 yapar"
+        ]
+      }
+    ],
+    "exercises": [
+      {
+        "phase": "micro",
+        "level": "E1",
+        "engine": "python",
+        "title": "Boyut ve indeks alıştırması",
+        "prompt": "Projection gereken ayarlarda True döndür.",
+        "starter": "def uses_projection(cin,cout,stride):\n    raise NotImplementedError\n",
+        "solution": "def uses_projection(cin,cout,stride):\n    return cin != cout or stride != 1\n",
+        "tests": "assert uses_projection(8,16,1)\nassert uses_projection(8,8,2)\nassert not uses_projection(8,8,1)\n",
+        "hints": [
+          "Aynı kanal sayısı tek başına yeterli değildir."
+        ]
+      },
+      {
+        "phase": "independent",
+        "level": "E3",
+        "engine": "torch",
+        "title": "Residual skip yolu",
+        "prompt": "x üzerine, stride ve kanal ihtiyacı için verilen projection katmanını koşullu uygula. main, hazır ana dal çıktısı.",
+        "starter": "import torch\ndef merge(x,main,stride,projection):\n    raise NotImplementedError\n",
+        "solution": "import torch\ndef merge(x,main,stride,projection):\n    skip=projection(x) if stride!=1 or x.shape[1]!=main.shape[1] else x\n    return torch.relu(main+skip)\n",
+        "tests": "x=torch.rand(2,4,7,9,requires_grad=True)\np=torch.nn.Conv2d(4,8,1,stride=2)\ny=merge(x,torch.zeros(2,8,4,5),2,p)\nassert torch.allclose(y,p(x).relu())\nassert torch.equal(merge(x,torch.zeros_like(x),1,None),x)\ny.sum().backward()\nassert p.weight.grad is not None\n",
+        "hints": [
+          "Skip ile ana dalın eş şekilli olması gerekir."
+        ]
+      },
+      {
+        "phase": "debug",
+        "level": "E3",
+        "engine": "torch",
+        "title": "Hata ayıklama · Residual skip yolu",
+        "prompt": "Stride 2 ve sabit kanal sayısında çalışan skip kuralını düzelt.",
+        "starter": "import torch\ndef merge(x,main,stride,projection):\n    skip=projection(x) if x.shape[1]!=main.shape[1] else x\n    return torch.relu(main+skip)\n",
+        "solution": "import torch\ndef merge(x,main,stride,projection):\n    skip=projection(x) if stride!=1 or x.shape[1]!=main.shape[1] else x\n    return torch.relu(main+skip)\n",
+        "tests": "x=torch.randn(2,4,7,9)\np=torch.nn.Conv2d(4,4,1,stride=2)\nassert torch.allclose(merge(x,torch.zeros(2,4,4,5),2,p),p(x).relu())\n",
+        "hints": [
+          "Skip ile ana dalın eş şekilli olması gerekir."
+        ]
+      }
+    ],
+    "project": "Küçük ResNet",
+    "tasks": [
+      "Basic block ve projection yolu ekle.",
+      "Düz ve residual sürümde ilk katman gradient normunu eğitimin ilk 50 adımında kaydet.",
+      "Validation sonuçlarını aynı deney bütçesinde özetle."
+    ],
+    "engineering": [
+      "BatchNorm train/eval modlarını doğru ayarla.",
+      "Tek seed sonuçlarını genel üstünlük iddiasına dönüştürme."
+    ],
+    "takeaways": [
+      "Residual blokta şekil uyumu tasarımın parçasıdır.",
+      "Training ve validation eğrilerini ayrı tut."
+    ],
+    "references": [
+      {
+        "title": "Deep Residual Learning",
+        "url": "https://arxiv.org/abs/1512.03385"
+      },
+      {
+        "title": "BatchNorm2d",
+        "url": "https://docs.pytorch.org/docs/stable/generated/torch.nn.BatchNorm2d.html"
+      }
+    ],
+    "review": "Uygulamayı yardım almadan tekrar yaz. Elle hesapladığın küçük örneği, referans çıktıyı ve bir sınır durumu sınamasını birlikte kaydet."
+  },
+  "19.5": {
+    "title": "ConvNeXt, receptive field ve CNN architecture engineering",
+    "lead": "İki CNN bloğunun teorik alıcı alanı ile tek bir çıktı hücresinin gerçek girdi duyarlılığını karşılaştır. ConvNeXt stilinde kanal normunu doğru eksene uygula.",
+    "goals": [
+      "Alıcı alanı ve iki çıktı merkezinin girdi aralığını hesapla.",
+      "ConvNeXt bloğunu bileşenlerine ayır.",
+      "NCHW ile channels-last bellek biçimini ayırt et."
+    ],
+    "prior": [
+      "19.1",
+      "19.3",
+      "19.4"
+    ],
+    "refresh": "İkinci katmanın bir hücresi girdi üzerinde en çok 5×5 konuma bağlıdır.",
+    "scenario": "İki CNN bloğunun teorik alıcı alanı ile tek bir çıktı hücresinin gerçek girdi duyarlılığını karşılaştır. ConvNeXt stilinde kanal normunu doğru eksene uygula.",
+    "intuition": [
+      [
+        "İki stride 1, 3×3 konvolüsyon",
+        "İkinci katmanın bir hücresi girdi üzerinde en çok 5×5 konuma bağlıdır."
+      ],
+      [
+        "Stride 2",
+        "Sonraki katmanın her komşu adımı girişte iki kat uzağa gider."
+      ]
+    ],
+    "sections": [
+      [
+        "Alıcı alanı",
+        "Başlangıçta r=1, j=1. Her katmanda r←r+(k−1)d×j, j←j×stride. Padding alanın merkez konumunu etkiler; kenarlarda bu teorik alanın bir bölümü doldurulmuş olabilir."
+      ],
+      [
+        "Etkin duyarlılık",
+        "Teorik alan potansiyel desteği tarif eder. Seçilmiş bir çıktı için girdi gradient haritası o girdideki duyarlılığı gösterir; ağırlık, norm ve aktivasyona bağlıdır."
+      ],
+      [
+        "ConvNeXt stili",
+        "Depthwise 7×7 uzamsal işlemden sonra kanal bazlı LayerNorm ve genişleyen lineer katmanlar, GELU, daralma ve residual toplama gelir. Layer scale ve stochastic depth çalışmaya göre eklenir."
+      ],
+      [
+        "Düzen",
+        "permute(0,2,3,1), kanal eksenini mantıksal olarak sona taşır. channels_last memory format NCHW boyut sırasını koruyup fiziksel stride’ları ayarlar. LayerNorm(C) son boyutu bekler."
+      ]
+    ],
+    "api": [
+      {
+        "name": "torch.nn.LayerNorm",
+        "signature": "LayerNorm(normalized_shape,eps=1e-5)",
+        "contract": "Son eksenler üzerinden örnek başına normalizasyon.",
+        "example": "import torch\nx=torch.randn(2,4,5,7)\nassert torch.nn.LayerNorm(4)(x.permute(0,2,3,1)).shape==(2,5,7,4)",
+        "edge": "x.shape[-1] normalized_shape ile uyumlu olmalı.",
+        "alternatives": "GroupNorm(1,C) NCHW üzerinde farklı eksen kümesini normalize eder.",
+        "url": "https://docs.pytorch.org/docs/stable/generated/torch.nn.LayerNorm.html",
+        "depth": "D1–D4"
+      }
+    ],
+    "questions": [
+      {
+        "phase": "intuition",
+        "level": "E1",
+        "type": "single",
+        "prompt": "İki 3×3 stride 1 katmanın teorik alanı?",
+        "answer": "1",
+        "explain": "Her yeni katman genişliğe iki ekler.",
+        "options": [
+          "3×3",
+          "5×5",
+          "6×6"
+        ]
+      },
+      {
+        "phase": "guided",
+        "level": "E2",
+        "type": "single",
+        "prompt": "r güncellemesindeki j hangi katmana aittir?",
+        "answer": "1",
+        "explain": "Yeni katmanın stride’ı ancak sonraki r artışına etki eder.",
+        "options": [
+          "Sonraki",
+          "Önceki katmanların kümülatif adımı",
+          "Her zaman 1"
+        ]
+      },
+      {
+        "phase": "independent",
+        "level": "E3",
+        "type": "single",
+        "prompt": "NHWC’ye geçince LayerNorm(C) neyi normalize eder?",
+        "answer": "1",
+        "explain": "C mantıksal son eksendir.",
+        "options": [
+          "H",
+          "Her konumdaki kanalları",
+          "Batch’i"
+        ]
+      },
+      {
+        "phase": "debug",
+        "level": "E3",
+        "type": "single",
+        "prompt": "channels_last belleği x.shape’i nasıl etkiler?",
+        "answer": "1",
+        "explain": "Bellek stride’ları fiziksel yerleşimi tanımlar.",
+        "options": [
+          "NCHW→NHWC",
+          "Shape korunur",
+          "Batch silinir"
+        ]
+      },
+      {
+        "phase": "mastery",
+        "level": "E4",
+        "type": "single",
+        "prompt": "Tek örneğin gradient haritası ne verir?",
+        "answer": "1",
+        "explain": "Ağırlık ve aktivasyon belirleyicidir.",
+        "options": [
+          "Tüm girdiler için alan garantisi",
+          "O örnekte çıktı duyarlılığı",
+          "Yalnız ağırlık sayısı"
+        ]
+      }
+    ],
+    "exercises": [
+      {
+        "phase": "micro",
+        "level": "E1",
+        "engine": "python",
+        "title": "Boyut ve indeks alıştırması",
+        "prompt": "(kernel,stride,dilation) dizisiyle (alan, adım) döndür.",
+        "starter": "def field(layers):\n    raise NotImplementedError\n",
+        "solution": "def field(layers):\n    r,j=1,1\n    for k,s,d in layers:\n        r+=(k-1)*d*j\n        j*=s\n    return r,j\n",
+        "tests": "assert field([(3,2,1),(3,1,2)])==(11,2)\n",
+        "hints": [
+          "Mevcut j ile r güncelle, sonra j’yi değiştir."
+        ]
+      },
+      {
+        "phase": "independent",
+        "level": "E3",
+        "engine": "torch",
+        "title": "Kanal bazlı LayerNorm",
+        "prompt": "NCHW x üzerine LayerNorm(C) uygula; sonuç yine NCHW.",
+        "starter": "import torch\ndef channel_norm(x,norm):\n    raise NotImplementedError\n",
+        "solution": "import torch\ndef channel_norm(x,norm):\n    return norm(x.permute(0,2,3,1)).permute(0,3,1,2)\n",
+        "tests": "x=torch.randn(2,4,5,7)\ny=channel_norm(x,torch.nn.LayerNorm(4))\nassert y.shape==x.shape\nassert torch.allclose(y.mean(1),torch.zeros(2,5,7),atol=1e-6)\n",
+        "hints": [
+          "Normalizasyon parametresi kanal eksenine karşılık gelmeli."
+        ]
+      },
+      {
+        "phase": "debug",
+        "level": "E3",
+        "engine": "torch",
+        "title": "Hata ayıklama · Kanal bazlı LayerNorm",
+        "prompt": "Kanal ve genişlik farklıyken açığa çıkan LayerNorm hatasını düzelt.",
+        "starter": "import torch\ndef channel_norm(x,norm):\n    return norm(x)\n",
+        "solution": "import torch\ndef channel_norm(x,norm):\n    return norm(x.permute(0,2,3,1)).permute(0,3,1,2)\n",
+        "tests": "x=torch.randn(2,4,5,7)\ny=channel_norm(x,torch.nn.LayerNorm(4))\nassert y.shape==x.shape\nassert torch.allclose(y.mean(1),torch.zeros(2,5,7),atol=1e-6)\n",
+        "hints": [
+          "Normalizasyon parametresi kanal eksenine karşılık gelmeli."
+        ]
+      }
+    ],
+    "project": "Alıcı alanı ve ConvNeXt",
+    "tasks": [
+      "Ardışık bloklar için alıcı alanını tabloya koy.",
+      "Bir çıktı hücresini toplayıp x.grad haritasını çıkar.",
+      "NCHW ve channels_last bellekle aynı ağırlıkta şekil ve sonuç paritesi ölç."
+    ],
+    "engineering": [
+      "Ölçümler için şekil, bellek biçimi ve kullanılan cihazı raporla.",
+      "Kenar ve merkez hücrelerini ayrı görselleştir."
+    ],
+    "takeaways": [
+      "Teorik alan bağlantıları, gradient haritası yerel duyarlılığı verir.",
+      "Mantıksal boyut sırası ve fiziksel düzen ayrı özelliklerdir."
+    ],
+    "references": [
+      {
+        "title": "A ConvNet for the 2020s",
+        "url": "https://arxiv.org/abs/2201.03545"
+      },
+      {
+        "title": "Channels-last kılavuzu",
+        "url": "https://docs.pytorch.org/tutorials/intermediate/memory_format_tutorial.html"
+      }
+    ],
+    "review": "Uygulamayı yardım almadan tekrar yaz. Elle hesapladığın küçük örneği, referans çıktıyı ve bir sınır durumu sınamasını birlikte kaydet."
+  },
+  "20.1": {
+    "title": "Image transforms, interpolation, resize ve grid sampling",
+    "lead": "Görüntü ve sınıf maskesini aynı geometrik dönüşümden geçir. Tam sayı etiketleri ve (x,y) koordinatlarını küçük bir örnekte takip et.",
+    "goals": [
+      "Nearest ve bilinear enterpolasyonu karşılaştır.",
+      "Grid sample koordinat yönünü ve aralığını uygula.",
+      "Görüntü/maske dönüşüm eşleşmesini test et."
+    ],
+    "prior": [
+      "5.1",
+      "13.4",
+      "19.1"
+    ],
+    "refresh": "Bilinear görüntüde geçiş tonu üretir. Sınıf indeksleri için nearest seçilir.",
+    "scenario": "Görüntü ve sınıf maskesini aynı geometrik dönüşümden geçir. Tam sayı etiketleri ve (x,y) koordinatlarını küçük bir örnekte takip et.",
+    "intuition": [
+      [
+        "İki sınıfın sınırında piksel",
+        "Bilinear görüntüde geçiş tonu üretir. Sınıf indeksleri için nearest seçilir."
+      ],
+      [
+        "Grid koordinatı (−1,−1)",
+        "align_corners=True ile sol üst piksel merkezi."
+      ]
+    ],
+    "sections": [
+      [
+        "Resize",
+        "Görüntüde sürekli değerleri bilinear ile örnekle ve küçültmede antialias seçeneğini düşün. Ayrık maskede nearest veya nearest-exact kullan ve maskeyi hedef dtype’ına geri getir."
+      ],
+      [
+        "Grid sample",
+        "Grid [N,Hout,Wout,2] son eksende (x,y) tutar. Grid, kaynak görüntüde çıktı pikselinin hangi konumdan örnekleneceğini söyler. Aralık yaklaşık [−1,1] normalleştirilir."
+      ],
+      [
+        "Köşe konvansiyonu",
+        "align_corners=True uç koordinatları köşe piksel merkezlerine eşler. False köşe piksel karelerinin dış sınırına eşler. Grid üretimi ve örnekleme aynı kararı kullanmalıdır."
+      ],
+      [
+        "Transform sözleşmesi",
+        "Rastgele crop, flip veya affine parametrelerini bir kez çek ve görsel, maske ve kutuya birlikte uygula. Renk dönüşümleri yalnız görselde uygulanır."
+      ]
+    ],
+    "api": [
+      {
+        "name": "torch.nn.functional.grid_sample",
+        "signature": "grid_sample(input,grid,mode=\"bilinear\",padding_mode=\"zeros\",align_corners=False)",
+        "contract": "Normalleştirilmiş koordinatlardan görüntü örnekler.",
+        "example": "import torch\nx=torch.arange(6.).reshape(1,1,2,3)\ng=torch.tensor([[[[1.,-1.]]]])\nassert torch.nn.functional.grid_sample(x,g,align_corners=True).item()==2",
+        "edge": "Grid son ekseni x,y sırasıyla.",
+        "alternatives": "Sabit ölçekleme için interpolate.",
+        "url": "https://docs.pytorch.org/docs/stable/generated/torch.nn.functional.grid_sample.html",
+        "depth": "D1–D4"
+      }
+    ],
+    "questions": [
+      {
+        "phase": "intuition",
+        "level": "E1",
+        "type": "single",
+        "prompt": "Maske etiketinde hangi mod güvenli?",
+        "answer": "1",
+        "explain": "Komşu sınıf indeksleri karışmaz.",
+        "options": [
+          "Bilinear",
+          "Nearest-exact",
+          "Bicubic"
+        ]
+      },
+      {
+        "phase": "guided",
+        "level": "E2",
+        "type": "single",
+        "prompt": "Grid son eksen sırası nedir?",
+        "answer": "1",
+        "explain": "x genişlik, y yükseklik.",
+        "options": [
+          "y,x",
+          "x,y",
+          "C,N"
+        ]
+      },
+      {
+        "phase": "independent",
+        "level": "E3",
+        "type": "single",
+        "prompt": "Veri küçültürken antialias neye karşı yardımcı?",
+        "answer": "1",
+        "explain": "Örneklemeden önce yüksek frekansları bastırır.",
+        "options": [
+          "Sınıf dengesizliği",
+          "Yüksek frekans katlanması",
+          "Dtype taşması"
+        ]
+      },
+      {
+        "phase": "debug",
+        "level": "E3",
+        "type": "single",
+        "prompt": "Maske ve görsel flip yönü farklı. Hangi çözüm?",
+        "answer": "1",
+        "explain": "Uzamsal dönüşüm birlikte uygulanır.",
+        "options": [
+          "Maskeyi yeniden etiketle",
+          "Rastgele flip kararını paylaş",
+          "Bilinear seç"
+        ]
+      },
+      {
+        "phase": "mastery",
+        "level": "E4",
+        "type": "single",
+        "prompt": "Affine grid üretimi ve grid_sample hangi ayarı paylaşır?",
+        "answer": "1",
+        "explain": "Koordinat konvansiyonları eşleşmelidir.",
+        "options": [
+          "Optimizer",
+          "align_corners",
+          "Batch size sabiti"
+        ]
+      }
+    ],
+    "exercises": [
+      {
+        "phase": "micro",
+        "level": "E1",
+        "engine": "python",
+        "title": "Boyut ve indeks alıştırması",
+        "prompt": "align_corners=True için indeksleri normalleştir. Tek hücreyi 0’a eşle.",
+        "starter": "def norm_corner(idx,size):\n    raise NotImplementedError\n",
+        "solution": "def norm_corner(idx,size):\n    return 0.0 if size==1 else 2*idx/(size-1)-1\n",
+        "tests": "assert norm_corner(0,5)==-1 and norm_corner(4,5)==1\nassert norm_corner(0,1)==0\n",
+        "hints": [
+          "Uç indeks size−1 değerindedir."
+        ]
+      },
+      {
+        "phase": "independent",
+        "level": "E3",
+        "engine": "torch",
+        "title": "Görüntü ve maske tekrar ölçekleme",
+        "prompt": "x [N,C,H,W], mask [N,H,W] ve size (Hout,Wout). x bilinear, mask nearest-exact.",
+        "starter": "import torch\ndef resize_pair(x,mask,size):\n    raise NotImplementedError\n",
+        "solution": "import torch\ndef resize_pair(x,mask,size):\n    image=torch.nn.functional.interpolate(x,size=size,mode=\"bilinear\",align_corners=False)\n    labels=torch.nn.functional.interpolate(mask[:,None].float(),size=size,mode=\"nearest-exact\")\n    return image,labels[:,0].to(mask.dtype)\n",
+        "tests": "x=torch.arange(6.).reshape(1,1,2,3)\nm=torch.tensor([[[0,3,3],[0,0,3]]])\ny,l=resize_pair(x,m,(5,7))\nassert y.shape==(1,1,5,7) and l.shape==(1,5,7)\nassert set(l.unique().tolist())=={0,3} and l.dtype==m.dtype\n",
+        "hints": [
+          "Ayrık sınıfların karışıp yeni indeks üretmesini engelle."
+        ]
+      },
+      {
+        "phase": "debug",
+        "level": "E3",
+        "engine": "torch",
+        "title": "Hata ayıklama · Görüntü ve maske tekrar ölçekleme",
+        "prompt": "Maskede var olmayan etiket üreten yeniden örneklemeyi düzelt.",
+        "starter": "import torch\ndef resize_pair(x,mask,size):\n    image=torch.nn.functional.interpolate(x,size=size,mode=\"bilinear\",align_corners=False)\n    labels=torch.nn.functional.interpolate(mask[:,None].float(),size=size,mode=\"bilinear\",align_corners=False)\n    return image,labels[:,0].to(mask.dtype)\n",
+        "solution": "import torch\ndef resize_pair(x,mask,size):\n    image=torch.nn.functional.interpolate(x,size=size,mode=\"bilinear\",align_corners=False)\n    labels=torch.nn.functional.interpolate(mask[:,None].float(),size=size,mode=\"nearest-exact\")\n    return image,labels[:,0].to(mask.dtype)\n",
+        "tests": "x=torch.arange(6.).reshape(1,1,2,3)\nm=torch.tensor([[[0,3,3],[0,0,3]]])\ny,l=resize_pair(x,m,(5,7))\nassert y.shape==(1,1,5,7) and l.shape==(1,5,7)\nassert set(l.unique().tolist())=={0,3} and l.dtype==m.dtype\n",
+        "hints": [
+          "Ayrık sınıfların karışıp yeni indeks üretmesini engelle."
+        ]
+      }
+    ],
+    "project": "Geometrik dönüşüm denetimi",
+    "tasks": [
+      "Köşeleri etiketlenmiş bir test ızgarası üret.",
+      "Resize, crop ve flip’i aynı parametrelerle uygula.",
+      "Sınıf kümesi ile piksel konumlarını önce ve sonra kaydet."
+    ],
+    "engineering": [
+      "GPU gradient determinizmi gerekiyorsa grid_sample kısıtlarını ilgili sürümde kontrol et.",
+      "Maske, kutu ve görüntü modlarını dönüşüm kayıtlarında sakla."
+    ],
+    "takeaways": [
+      "Piksel ve koordinat konvansiyonunu açıkla.",
+      "Geometrik dönüşüm parametrelerini eşleştir."
+    ],
+    "references": [
+      {
+        "title": "Interpolate",
+        "url": "https://docs.pytorch.org/docs/stable/generated/torch.nn.functional.interpolate.html"
+      },
+      {
+        "title": "Grid sample",
+        "url": "https://docs.pytorch.org/docs/stable/generated/torch.nn.functional.grid_sample.html"
+      }
+    ],
+    "review": "Uygulamayı yardım almadan tekrar yaz. Elle hesapladığın küçük örneği, referans çıktıyı ve bir sınır durumu sınamasını birlikte kaydet."
+  },
+  "20.2": {
+    "title": "Transposed convolution, upsampling ve encoder–decoder",
+    "lead": "Encoder’ın küçülttüğü haritayı decoder’da hedef çözünürlüğe getir. Tek ve çift kenar uzunluklarında iki upsampling yaklaşımını karşılaştır.",
+    "goals": [
+      "Transposed convolution çıktı boyunu hesapla.",
+      "Ölçekleme+conv ile transposed conv’ı kıyasla.",
+      "Tek boyutlu skip şekli uyuşmazlığını çöz."
+    ],
+    "prior": [
+      "19.2",
+      "20.1"
+    ],
+    "refresh": "5 ve 6 genişliğindeki girdiler aynı küçük boyuta inebilir.",
+    "scenario": "Encoder’ın küçülttüğü haritayı decoder’da hedef çözünürlüğe getir. Tek ve çift kenar uzunluklarında iki upsampling yaklaşımını karşılaştır.",
+    "intuition": [
+      [
+        "Stride 2 konvolüsyon",
+        "5 ve 6 genişliğindeki girdiler aynı küçük boyuta inebilir."
+      ],
+      [
+        "output_padding",
+        "Yalnız çıktı şekli seçimini etkiler; öğrenilmiş çekirdeğe yeni ağırlık eklemez."
+      ]
+    ],
+    "sections": [
+      [
+        "Transpose anlamı",
+        "Transposed convolution sabit çekirdekli ileri konvolüsyon operatörünün girişe göre adjoint’idir. Stride ile kaybolan bilgi kendiliğinden geri gelmez."
+      ],
+      [
+        "Şekil",
+        "O=(I−1)s−2p+d(k−1)+output_padding+1. Aynı ayarla farklı encoder girişleri eşleşebileceğinden output_size veya açık hedef boyut kullan."
+      ],
+      [
+        "Örtüşme",
+        "Çekirdek ve stride eşleşmiyorsa katkı sayıları uzamsal konumla değişebilir. Sabit girdi ile checkerboard deseni kontrol edilir. Resize+conv çoğu durumda boyut hedefini açık tutar."
+      ],
+      [
+        "Tasarım",
+        "Upsample’da hedefi skip.shape[-2:] seçersen tek kenar uzunluklarında ikiye katlama hatasını önlersin. Son decoder çıkışı logit biçiminde üretilebilir."
+      ]
+    ],
+    "api": [
+      {
+        "name": "torch.nn.ConvTranspose2d",
+        "signature": "ConvTranspose2d(cin,cout,kernel_size,stride=1,padding=0,output_padding=0)",
+        "contract": "Öğrenilebilir genişletme ve uzamsal filtreleme.",
+        "example": "import torch\nlayer=torch.nn.ConvTranspose2d(4,2,3,stride=2,padding=1,output_padding=1)\nassert layer(torch.zeros(1,4,5,7)).shape==(1,2,10,14)",
+        "edge": "output_padding geçerli aralıkta olmalı.",
+        "alternatives": "F.interpolate(size=...) ardından Conv2d.",
+        "url": "https://docs.pytorch.org/docs/stable/generated/torch.nn.ConvTranspose2d.html",
+        "depth": "D1–D4"
+      }
+    ],
+    "questions": [
+      {
+        "phase": "intuition",
+        "level": "E1",
+        "type": "single",
+        "prompt": "Transposed conv hangi ilişkiyi taşır?",
+        "answer": "1",
+        "explain": "İleri operatörün transpozuna karşılık gelir.",
+        "options": [
+          "Tam ters işlem",
+          "Doğrusal adjoint",
+          "Max pooling"
+        ]
+      },
+      {
+        "phase": "guided",
+        "level": "E2",
+        "type": "single",
+        "prompt": "5, k=3, s=2, p=1, d=1, op=0 için boyut?",
+        "answer": "1",
+        "explain": "8−2+2+1=9.",
+        "options": [
+          "8",
+          "9",
+          "10"
+        ]
+      },
+      {
+        "phase": "independent",
+        "level": "E3",
+        "type": "single",
+        "prompt": "Skip 7×9, düşük çözünürlük 3×4. Hangi ayar tutar?",
+        "answer": "1",
+        "explain": "H,W doğrudan hedeflenir.",
+        "options": [
+          "scale_factor=2",
+          "size=(7,9)",
+          "size=(9,7)"
+        ]
+      },
+      {
+        "phase": "debug",
+        "level": "E3",
+        "type": "single",
+        "prompt": "Sabit girdi sonrası dama deseni için hangi hipotez?",
+        "answer": "1",
+        "explain": "Komşu pikseller farklı katkı sayısı alabilir.",
+        "options": [
+          "Batch tekrarları",
+          "Düzensiz kernel örtüşmesi",
+          "Loss reduction"
+        ]
+      },
+      {
+        "phase": "mastery",
+        "level": "E4",
+        "type": "single",
+        "prompt": "output_padding hangi şeyi seçer?",
+        "answer": "1",
+        "explain": "Stride kaynaklı boyut belirsizliğini çözer.",
+        "options": [
+          "Çekirdek ağırlık sayısı",
+          "Çıktı şekli",
+          "Sınıf sayısı"
+        ]
+      }
+    ],
+    "exercises": [
+      {
+        "phase": "micro",
+        "level": "E1",
+        "engine": "python",
+        "title": "Boyut ve indeks alıştırması",
+        "prompt": "Transpose convolution çıktı uzunluğunu bul.",
+        "starter": "def transpose_len(i,k,s,p,d,op):\n    raise NotImplementedError\n",
+        "solution": "def transpose_len(i,k,s,p,d,op):\n    return (i-1)*s-2*p+d*(k-1)+op+1\n",
+        "tests": "assert transpose_len(5,3,2,1,1,0)==9\nassert transpose_len(5,3,2,1,1,1)==10\n",
+        "hints": [
+          "Formülde stride giriş konumu aralığını genişletir."
+        ]
+      },
+      {
+        "phase": "independent",
+        "level": "E3",
+        "engine": "torch",
+        "title": "Decoder hedef boyutu",
+        "prompt": "Küçük tensörü skip’in H,W boyutuna bilinear getir ve hazır conv uygula.",
+        "starter": "import torch\ndef decode(x,skip,conv):\n    raise NotImplementedError\n",
+        "solution": "import torch\ndef decode(x,skip,conv):\n    up=torch.nn.functional.interpolate(x,size=skip.shape[-2:],mode=\"bilinear\",align_corners=False)\n    return conv(up)\n",
+        "tests": "x=torch.randn(2,4,3,4,requires_grad=True)\ns=torch.zeros(2,3,7,9)\nm=torch.nn.Conv2d(4,3,3,padding=1)\ny=decode(x,s,m)\nassert y.shape==s.shape\ny.sum().backward()\nassert torch.isfinite(x.grad).all()\n",
+        "hints": [
+          "Ölçek yerine açık uzamsal hedefi geçir."
+        ]
+      },
+      {
+        "phase": "debug",
+        "level": "E3",
+        "engine": "torch",
+        "title": "Hata ayıklama · Decoder hedef boyutu",
+        "prompt": "Tek H ve W ile çıkan farkı düzelt.",
+        "starter": "import torch\ndef decode(x,skip,conv):\n    up=torch.nn.functional.interpolate(x,scale_factor=2,mode=\"bilinear\",align_corners=False)\n    return conv(up)\n",
+        "solution": "import torch\ndef decode(x,skip,conv):\n    up=torch.nn.functional.interpolate(x,size=skip.shape[-2:],mode=\"bilinear\",align_corners=False)\n    return conv(up)\n",
+        "tests": "x=torch.randn(2,4,3,4,requires_grad=True)\ns=torch.zeros(2,3,7,9)\nm=torch.nn.Conv2d(4,3,3,padding=1)\ny=decode(x,s,m)\nassert y.shape==s.shape\ny.sum().backward()\nassert torch.isfinite(x.grad).all()\n",
+        "hints": [
+          "Ölçek yerine açık uzamsal hedefi geçir."
+        ]
+      }
+    ],
+    "project": "Decoder karşılaştırması",
+    "tasks": [
+      "Tek ve çift H,W girişlerle iki upsampling yolu kur.",
+      "Sabit ve tek-darbe girdilerinde çıktı örüntüsünü çiz.",
+      "Kanal sayısı, parametre ve çıktı boyutu tablosu hazırla."
+    ],
+    "engineering": [
+      "Decoder çıktı koordinatlarını hizalamadan piksel kaybını hesaplama.",
+      "Checkerboard hipotezini gözlem ve sayımla doğrula."
+    ],
+    "takeaways": [
+      "Bir adjoint ile tam ters işlemi ayır.",
+      "Şekil hedefini decoder tasarımında açık tut."
+    ],
+    "references": [
+      {
+        "title": "ConvTranspose2d",
+        "url": "https://docs.pytorch.org/docs/stable/generated/torch.nn.ConvTranspose2d.html"
+      },
+      {
+        "title": "Deconvolution and Checkerboard Artifacts",
+        "url": "https://distill.pub/2016/deconv-checkerboard/"
+      }
+    ],
+    "review": "Uygulamayı yardım almadan tekrar yaz. Elle hesapladığın küçük örneği, referans çıktıyı ve bir sınır durumu sınamasını birlikte kaydet."
+  },
+  "20.3": {
+    "title": "U-Net, skip connections ve feature pyramids",
+    "lead": "İnce sınırları kaybeden encoder’ı yüksek çözünürlüklü skip’lerle destekle. U-Net concat ve FPN toplama sözleşmelerini kıyasla.",
+    "goals": [
+      "U-Net’in encoder, bottleneck ve decoder yollarını çiz.",
+      "Yanal bağlantıların şekil ve kanal kurallarını uygula.",
+      "Skip etkisini kontrollü ablation ile sınamayı planla."
+    ],
+    "prior": [
+      "20.1",
+      "20.2"
+    ],
+    "refresh": "Uzamsal ayrıntıyı daha yüksek çözünürlükte saklar.",
+    "scenario": "İnce sınırları kaybeden encoder’ı yüksek çözünürlüklü skip’lerle destekle. U-Net concat ve FPN toplama sözleşmelerini kıyasla.",
+    "intuition": [
+      [
+        "Encoder sığ katman",
+        "Uzamsal ayrıntıyı daha yüksek çözünürlükte saklar."
+      ],
+      [
+        "Concat",
+        "H,W eşleşir, çıkış kanal sayısı iki giriş C toplamıdır."
+      ]
+    ],
+    "sections": [
+      [
+        "U-Net",
+        "Encoder çözünürlüğü azaltıp bağlamı genişletir. Decoder’da her çözünürlükten skip birleştirilir. Orijinal valid konvolüsyon crop gerektirir; same padding/explicit resize ile arayüz farklı tasarlanabilir."
+      ],
+      [
+        "Birleşim",
+        "Concat iki tensör kanalını tutar, sonraki conv hangi özellikleri karıştıracağını öğrenir. Toplama C,H,W uyuşmasını gerektirir."
+      ],
+      [
+        "FPN",
+        "Derin anlamsal özellikleri top-down büyüt ve 1×1 lateral projection ile eş kanal sayısındaki encoder özelliğine ekle. Her piramit seviyesi farklı nesne ölçeğine hizmet eder."
+      ],
+      [
+        "Test",
+        "Tek boyutlu girişin yanı sıra encoder skip kayıt sırasını test et. Skip kapatma deneyinde parametre veya bilgi akışındaki farkı not et."
+      ]
+    ],
+    "api": [
+      {
+        "name": "torch.cat",
+        "signature": "torch.cat(tensors,dim=0)",
+        "contract": "Var olan eksende birleşim.",
+        "example": "import torch\na=torch.zeros(2,8,9,11)\nb=torch.zeros(2,4,9,11)\nassert torch.cat((a,b),dim=1).shape==(2,12,9,11)",
+        "edge": "Concat dışındaki boyutlar eşleşir.",
+        "alternatives": "FPN için projeksiyon ardından toplama.",
+        "url": "https://docs.pytorch.org/docs/stable/generated/torch.cat.html",
+        "depth": "D1–D4"
+      }
+    ],
+    "questions": [
+      {
+        "phase": "intuition",
+        "level": "E1",
+        "type": "single",
+        "prompt": "Skip’in decoder’a kattığı temel öğe?",
+        "answer": "1",
+        "explain": "Sınırlar için yerel bilgi sağlar.",
+        "options": [
+          "Optimizer state",
+          "Yüksek çözünürlüklü encoder özelliği",
+          "Etiket"
+        ]
+      },
+      {
+        "phase": "guided",
+        "level": "E2",
+        "type": "single",
+        "prompt": "Concat için hangi özellik eşleşmeli?",
+        "answer": "1",
+        "explain": "Kanal ekseninde toplu genişleme olur.",
+        "options": [
+          "Kanal",
+          "Batch ve uzamsal boyutlar",
+          "Değerlerin tamamı"
+        ]
+      },
+      {
+        "phase": "independent",
+        "level": "E3",
+        "type": "single",
+        "prompt": "FPN toplama öncesi yanal katman?",
+        "answer": "1",
+        "explain": "Kanal sayısını uyumlu hale getirir.",
+        "options": [
+          "Linear flatten",
+          "1×1 projection",
+          "Loss"
+        ]
+      },
+      {
+        "phase": "debug",
+        "level": "E3",
+        "type": "single",
+        "prompt": "Encoder ve decoder skip’leri yanlış seviyede ise?",
+        "answer": "1",
+        "explain": "Her skip doğru çözünürlükten gelmeli.",
+        "options": [
+          "Dtype değiştir",
+          "Şekil ve seviye eşlemesini test et",
+          "Loss’u artır"
+        ]
+      },
+      {
+        "phase": "mastery",
+        "level": "E4",
+        "type": "single",
+        "prompt": "Skip etkisini nasıl izole edersin?",
+        "answer": "1",
+        "explain": "Diğer deney koşullarını eşleştir.",
+        "options": [
+          "Test setine göre ayarla",
+          "Sabit veri, seed ve eğitim ayarıyla ablation",
+          "Yalnız son batch’i izle"
+        ]
+      }
+    ],
+    "exercises": [
+      {
+        "phase": "micro",
+        "level": "E1",
+        "engine": "python",
+        "title": "Boyut ve indeks alıştırması",
+        "prompt": "Kapalı sözleşmede concat veya sum kanal sayısını döndür.",
+        "starter": "def merge_widths(up,skip,mode):\n    raise NotImplementedError\n",
+        "solution": "def merge_widths(up,skip,mode):\n    if mode==\"concat\":\n        return up+skip\n    if up!=skip:\n        raise ValueError(\"channel mismatch\")\n    return up\n",
+        "tests": "assert merge_widths(8,4,\"concat\")==12\nassert merge_widths(8,8,\"sum\")==8\n",
+        "hints": [
+          "Toplama için kanal sayısını kontrol et."
+        ]
+      },
+      {
+        "phase": "independent",
+        "level": "E3",
+        "engine": "torch",
+        "title": "U-Net skip birleştirme",
+        "prompt": "Decoder haritasını nearest ile skip çözünürlüğüne getir ve kanal boyunca birleştir. Önce up, sonra skip.",
+        "starter": "import torch\ndef unet_merge(x,skip):\n    raise NotImplementedError\n",
+        "solution": "import torch\ndef unet_merge(x,skip):\n    up=torch.nn.functional.interpolate(x,size=skip.shape[-2:],mode=\"nearest\")\n    return torch.cat((up,skip),dim=1)\n",
+        "tests": "x=torch.ones(2,5,3,4)\ns=torch.zeros(2,3,7,9)\ny=unet_merge(x,s)\nassert y.shape==(2,8,7,9)\nassert (y[:,:5]==1).all() and (y[:,5:]==0).all()\n",
+        "hints": [
+          "Batch sabit kalsın; kanal 1. eksendedir."
+        ]
+      },
+      {
+        "phase": "debug",
+        "level": "E3",
+        "engine": "torch",
+        "title": "Hata ayıklama · U-Net skip birleştirme",
+        "prompt": "Concat eksenini düzelt ve skip’in doğru kanallara taşındığını test et.",
+        "starter": "import torch\ndef unet_merge(x,skip):\n    up=torch.nn.functional.interpolate(x,size=skip.shape[-2:],mode=\"nearest\")\n    return torch.cat((up,skip),dim=0)\n",
+        "solution": "import torch\ndef unet_merge(x,skip):\n    up=torch.nn.functional.interpolate(x,size=skip.shape[-2:],mode=\"nearest\")\n    return torch.cat((up,skip),dim=1)\n",
+        "tests": "x=torch.ones(2,5,3,4)\ns=torch.zeros(2,3,7,9)\ny=unet_merge(x,s)\nassert y.shape==(2,8,7,9)\nassert (y[:,:5]==1).all() and (y[:,5:]==0).all()\n",
+        "hints": [
+          "Batch sabit kalsın; kanal 1. eksendedir."
+        ]
+      }
+    ],
+    "project": "İki ölçekli U-Net",
+    "tasks": [
+      "İki encoder aşaması, bottleneck ve decoder yaz.",
+      "Concat ve 1×1 projection ile toplama sürümlerini üret.",
+      "İnce sınırları olan sentetik maskelerde iki sürümü karşılaştır."
+    ],
+    "engineering": [
+      "Tüm katmanlardan N,C,H,W kaydı al.",
+      "Validation’da boş maske örnekleri de bulunsun."
+    ],
+    "takeaways": [
+      "U-Net ve FPN’nin birleştirme seçenekleri farklı kanal sözleşmeleri taşır.",
+      "Skip sırasını modelin açık bir parçası yap."
+    ],
+    "references": [
+      {
+        "title": "U-Net",
+        "url": "https://arxiv.org/abs/1505.04597"
+      },
+      {
+        "title": "Feature Pyramid Networks",
+        "url": "https://arxiv.org/abs/1612.03144"
+      }
+    ],
+    "review": "Uygulamayı yardım almadan tekrar yaz. Elle hesapladığın küçük örneği, referans çıktıyı ve bir sınır durumu sınamasını birlikte kaydet."
+  },
+  "20.4": {
+    "title": "Bounding boxes, IoU, NMS ve detection bileşenleri",
+    "lead": "Nesne tespit modelinde aynı nesneye ait örtüşen kutuları ele. Eşikleri değiştirmeden önce koordinat, sınıf ve puan sırasını kontrol et.",
+    "goals": [
+      "xyxy ve xywh dönüşümünü açıkla.",
+      "IoU ve greedy NMS’yi elle ve kodla hesapla.",
+      "Per-class NMS ile detection metriklerini yorumla."
+    ],
+    "prior": [
+      "8.2",
+      "20.1",
+      "20.3"
+    ],
+    "refresh": "Kesişim 1, birleşim 7 ve IoU 1/7.",
+    "scenario": "Nesne tespit modelinde aynı nesneye ait örtüşen kutuları ele. Eşikleri değiştirmeden önce koordinat, sınıf ve puan sırasını kontrol et.",
+    "intuition": [
+      [
+        "A=[0,0,2,2], B=[1,1,3,3]",
+        "Kesişim 1, birleşim 7 ve IoU 1/7."
+      ],
+      [
+        "İki farklı sınıf",
+        "Sınıf başına NMS’de bu kutular birbirini elemez."
+      ]
+    ],
+    "sections": [
+      [
+        "Kutu sözleşmesi",
+        "xyxy x_min,y_min,x_max,y_max taşır. xywh sol üst, genişlik, yüksekliktir. Sürekli geometrik koordinatlarda max−min kullanılır."
+      ],
+      [
+        "IoU",
+        "Kesişim kenarları pozitif kısma kırpılır. IoU=I/(A+B−I). Sıfır alanlı kutular için protokolde reddetme veya 0 tanımlama seçilir."
+      ],
+      [
+        "Greedy NMS",
+        "Skorları azalan sıraya al, en üst kutuyu tut, eşikten büyük IoU’ya sahip kalanları bastır ve tekrarla. Skor eşitliğinde tutarlı bir sıralama seç. Genellikle sınıf başına çalıştırılır."
+      ],
+      [
+        "Değerlendirme",
+        "Precision-recall eğrisi confidence eşiğini tarar. AP bu eğriyi özetler; mAP sınıflar veya protokole göre IoU eşikleri arasında ortalama alabilir."
+      ]
+    ],
+    "api": [
+      {
+        "name": "torchvision.ops.nms",
+        "signature": "nms(boxes,scores,iou_threshold) -> LongTensor",
+        "contract": "Bir sınıftaki kutuları azalan puanla greedy seçer.",
+        "example": "",
+        "edge": "xyxy bekler. Skor eşitliğinde CPU/GPU seçimi değişebilir.",
+        "alternatives": "batched_nms sınıf indeksleriyle çalışır.",
+        "url": "https://docs.pytorch.org/vision/stable/generated/torchvision.ops.nms.html",
+        "depth": "D1–D2"
+      }
+    ],
+    "questions": [
+      {
+        "phase": "intuition",
+        "level": "E1",
+        "type": "single",
+        "prompt": "Bitişik kutuların ortak sınırı varsa IoU?",
+        "answer": "1",
+        "explain": "Sınırın alanı sıfırdır.",
+        "options": [
+          "1",
+          "0",
+          "0.5"
+        ]
+      },
+      {
+        "phase": "guided",
+        "level": "E2",
+        "type": "single",
+        "prompt": "NMS ilk hangi kutuyu tutar?",
+        "answer": "1",
+        "explain": "Skor sırası kullanılır.",
+        "options": [
+          "En büyük alan",
+          "En yüksek skor",
+          "Listenin sonu"
+        ]
+      },
+      {
+        "phase": "independent",
+        "level": "E3",
+        "type": "single",
+        "prompt": "A=B ve alan pozitifse IoU?",
+        "answer": "1",
+        "explain": "Kesişim ve birleşim alana eşittir.",
+        "options": [
+          "0.5",
+          "1",
+          "0"
+        ]
+      },
+      {
+        "phase": "debug",
+        "level": "E3",
+        "type": "single",
+        "prompt": "Farklı sınıftaki kutular birbirini bastırıyorsa?",
+        "answer": "1",
+        "explain": "Ayrı sınıfların bastırması bağımsız tutulabilir.",
+        "options": [
+          "k büyüt",
+          "Sınıf başına NMS uygula",
+          "Görselleri griye çevir"
+        ]
+      },
+      {
+        "phase": "mastery",
+        "level": "E4",
+        "type": "single",
+        "prompt": "mAP raporunda hangi ayar gerekir?",
+        "answer": "1",
+        "explain": "Farklı IoU eşikleri farklı sonuç verebilir.",
+        "options": [
+          "Yalnız batch",
+          "Eşleşme IoU eşik protokolü",
+          "Yalnız ağırlık sayısı"
+        ]
+      }
+    ],
+    "exercises": [
+      {
+        "phase": "micro",
+        "level": "E1",
+        "engine": "python",
+        "title": "Boyut ve indeks alıştırması",
+        "prompt": "Sürekli xyxy koordinatlarında alanı hesapla.",
+        "starter": "def area(box):\n    raise NotImplementedError\n",
+        "solution": "def area(box):\n    x1,y1,x2,y2=box\n    return max(0,x2-x1)*max(0,y2-y1)\n",
+        "tests": "assert area([0,0,2,2])==4\nassert area([3,1,1,2])==0\n",
+        "hints": [
+          "Negatif genişliği sıfıra kırp."
+        ]
+      },
+      {
+        "phase": "independent",
+        "level": "E3",
+        "engine": "torch",
+        "title": "Bir kutuya karşı IoU",
+        "prompt": "a [4] ve boxes [N,4], sürekli xyxy. Birleşim sıfırsa 0 döndür.",
+        "starter": "import torch\ndef iou(a,boxes):\n    raise NotImplementedError\n",
+        "solution": "import torch\ndef iou(a,boxes):\n    wh=(torch.minimum(a[2:],boxes[:,2:])-torch.maximum(a[:2],boxes[:,:2])).clamp_min(0)\n    inter=wh.prod(-1)\n    area_a=(a[2:]-a[:2]).clamp_min(0).prod()\n    area_b=(boxes[:,2:]-boxes[:,:2]).clamp_min(0).prod(-1)\n    union=area_a+area_b-inter\n    return inter/torch.where(union>0,union,torch.ones_like(union))\n",
+        "tests": "a=torch.tensor([0.,0.,2.,2.])\nb=torch.tensor([[1.,1.,3.,3.],[2.,0.,4.,2.],[0.,0.,2.,2.]])\nassert torch.allclose(iou(a,b),torch.tensor([1/7,0.,1.]))\nassert iou(torch.zeros(4),torch.zeros(1,4)).item()==0.\n",
+        "hints": [
+          "Birleşimin iki alanın toplamından kesişim çıkarılarak bulunduğunu kontrol et."
+        ]
+      },
+      {
+        "phase": "debug",
+        "level": "E3",
+        "engine": "torch",
+        "title": "Hata ayıklama · Bir kutuya karşı IoU",
+        "prompt": "Aynı iki kutu için 1 yerine 0.5 döndüren hesabı düzelt.",
+        "starter": "import torch\ndef iou(a,boxes):\n    wh=(torch.minimum(a[2:],boxes[:,2:])-torch.maximum(a[:2],boxes[:,:2])).clamp_min(0)\n    inter=wh.prod(-1)\n    area_a=(a[2:]-a[:2]).clamp_min(0).prod()\n    area_b=(boxes[:,2:]-boxes[:,:2]).clamp_min(0).prod(-1)\n    union=area_a+area_b\n    return inter/torch.where(union>0,union,torch.ones_like(union))\n",
+        "solution": "import torch\ndef iou(a,boxes):\n    wh=(torch.minimum(a[2:],boxes[:,2:])-torch.maximum(a[:2],boxes[:,:2])).clamp_min(0)\n    inter=wh.prod(-1)\n    area_a=(a[2:]-a[:2]).clamp_min(0).prod()\n    area_b=(boxes[:,2:]-boxes[:,:2]).clamp_min(0).prod(-1)\n    union=area_a+area_b-inter\n    return inter/torch.where(union>0,union,torch.ones_like(union))\n",
+        "tests": "a=torch.tensor([0.,0.,2.,2.])\nb=torch.tensor([[1.,1.,3.,3.],[2.,0.,4.,2.],[0.,0.,2.,2.]])\nassert torch.allclose(iou(a,b),torch.tensor([1/7,0.,1.]))\nassert iou(torch.zeros(4),torch.zeros(1,4)).item()==0.\n",
+        "hints": [
+          "Birleşimin iki alanın toplamından kesişim çıkarılarak bulunduğunu kontrol et."
+        ]
+      }
+    ],
+    "project": "Küçük tespit postprocess’i",
+    "tasks": [
+      "En az iki sınıf ve çakışan kutular üret.",
+      "IoU fonksiyonunu greedy döngüyle birleştir.",
+      "Farklı eşiklerde kalan id dizisini ve sınıf bazlı aday sayısını kaydet."
+    ],
+    "engineering": [
+      "Kutu koordinatlarını resize/crop ile beraber dönüştür.",
+      "Skor, IoU threshold ve AP değerlendirme protokolünü ayrı isimlendir."
+    ],
+    "takeaways": [
+      "Kutu biçimi tüm geometrik hesapların parçasıdır.",
+      "NMS tahmin seçer, ground-truth eşleşmesi ise değerlendirmede yapılır."
+    ],
+    "references": [
+      {
+        "title": "Box IoU",
+        "url": "https://docs.pytorch.org/vision/stable/generated/torchvision.ops.box_iou.html"
+      },
+      {
+        "title": "COCO değerlendirme",
+        "url": "https://cocodataset.org/#detection-eval"
+      }
+    ],
+    "review": "Uygulamayı yardım almadan tekrar yaz. Elle hesapladığın küçük örneği, referans çıktıyı ve bir sınır durumu sınamasını birlikte kaydet."
+  },
+  "20.5": {
+    "title": "Segmentation losses, Dice, mIoU ve pixel-wise training",
+    "lead": "Az ön plan pikselli bir segmentasyon veri kümesinde piksel doğruluğu ve Dice/mIoU birlikte raporla. Boş maske ve ignore_index davranışını açıkça belirle.",
+    "goals": [
+      "Binary ve multiclass logits/target biçimlerini uygula.",
+      "Soft Dice kaybı ile sınıf ortalamalı mIoU’yu ayır.",
+      "Boş sınıf ve ignore piksellerini ölçüme doğru kat."
+    ],
+    "prior": [
+      "10.2",
+      "12.3",
+      "20.3"
+    ],
+    "refresh": "Tam arka plan modeli yüzde 98 accuracy alır ama foreground IoU sıfırdır.",
+    "scenario": "Az ön plan pikselli bir segmentasyon veri kümesinde piksel doğruluğu ve Dice/mIoU birlikte raporla. Boş maske ve ignore_index davranışını açıkça belirle.",
+    "intuition": [
+      [
+        "Yüz pikselin ikisi ön plan",
+        "Tam arka plan modeli yüzde 98 accuracy alır ama foreground IoU sıfırdır."
+      ],
+      [
+        "Boş tahmin ve boş hedef",
+        "Politikayı açık seç: sınıfı hariç bırakma veya önceden tanımlı skor."
+      ]
+    ],
+    "sections": [
+      [
+        "Piksel kaybı",
+        "Binary model [N,1,H,W] logits ve aynı shape’te float hedef ile BCEWithLogitsLoss kullanır. Çok sınıflı CE [N,C,H,W] logits ve [N,H,W] long indeks ister."
+      ],
+      [
+        "Soft Dice",
+        "p=sigmoid(logits) veya softmax. Dice=(2 Σ p t+ε)/(Σ p+Σ t+ε). 1−Dice optimize edilebilir. Batch ve sınıf ortalamasına hangi eksenlerin gireceği belirtilmeli."
+      ],
+      [
+        "mIoU",
+        "Önce argmax veya sigmoid eşik ile ayrık tahmini çıkar. Birikimli confusion matrisi üzerinden sınıf c için TP/(TP+FP+FN). Union=0 olan sınıflar protokole göre dışarıda tutulabilir."
+      ],
+      [
+        "Eğitim döngüsü",
+        "Ignore piksellerini CE ve metrikte tutarlı dışla. BCE+Dice deneyinde kayıp katsayısı ve raporlanan eşik sabit tut. Overfit-one-batch ile hizalamayı doğrula."
+      ]
+    ],
+    "api": [
+      {
+        "name": "torch.nn.BCEWithLogitsLoss",
+        "signature": "BCEWithLogitsLoss(weight=None,reduction=\"mean\",pos_weight=None)",
+        "contract": "Stable sigmoid+BCE aynı çağrıda.",
+        "example": "import torch\nloss=torch.nn.BCEWithLogitsLoss()(torch.zeros(1,1,2,3),torch.ones(1,1,2,3))\nassert torch.allclose(loss,torch.tensor(2.).log())",
+        "edge": "Giriş ham logit, hedef aynı shape’te float.",
+        "alternatives": "Çok sınıflı tek etiket için CrossEntropyLoss.",
+        "url": "https://docs.pytorch.org/docs/stable/generated/torch.nn.BCEWithLogitsLoss.html",
+        "depth": "D1–D4"
+      }
+    ],
+    "questions": [
+      {
+        "phase": "intuition",
+        "level": "E1",
+        "type": "single",
+        "prompt": "Çok dengesiz maskede foreground’u ölçen metrik?",
+        "answer": "1",
+        "explain": "Ön plan TP, FP ve FN değerlerini izler.",
+        "options": [
+          "Yalnız accuracy",
+          "Foreground IoU",
+          "Batch süresi"
+        ]
+      },
+      {
+        "phase": "guided",
+        "level": "E2",
+        "type": "single",
+        "prompt": "CE’ye hangi hedef verilir?",
+        "answer": "1",
+        "explain": "[N,H,W] hedef kartı.",
+        "options": [
+          "Float logits",
+          "Long sınıf indeksleri",
+          "RGB görüntü"
+        ]
+      },
+      {
+        "phase": "independent",
+        "level": "E3",
+        "type": "single",
+        "prompt": "Dice loss’taki p nedir?",
+        "answer": "1",
+        "explain": "Soft olasılık gradient yolunu korur.",
+        "options": [
+          "Ham logit",
+          "Olasılık",
+          "Argmax indeksi"
+        ]
+      },
+      {
+        "phase": "debug",
+        "level": "E3",
+        "type": "single",
+        "prompt": "Ignore pikseller metrikte görünürse?",
+        "answer": "1",
+        "explain": "Eğitim ve değerlendirme geçerli piksel kararını paylaşır.",
+        "options": [
+          "Yalnız loss ayarı yeterli",
+          "Confusion’dan da çıkar",
+          "TP’ye ekle"
+        ]
+      },
+      {
+        "phase": "mastery",
+        "level": "E4",
+        "type": "single",
+        "prompt": "Union=0 olan sınıf için iyi rapor?",
+        "answer": "1",
+        "explain": "mIoU ortalamasının tanımı incelemeye açık olur.",
+        "options": [
+          "Her zaman 100 yaz",
+          "Boş sınıf kuralını önceden belirt",
+          "Sınıfı deneme sonrası seç"
+        ]
+      }
+    ],
+    "exercises": [
+      {
+        "phase": "micro",
+        "level": "E1",
+        "engine": "python",
+        "title": "Boyut ve indeks alıştırması",
+        "prompt": "Sınıf IoU’su ve boş sınıf için None döndür.",
+        "starter": "def hard_iou(tp,fp,fn):\n    raise NotImplementedError\n",
+        "solution": "def hard_iou(tp,fp,fn):\n    union=tp+fp+fn\n    return tp/union if union else None\n",
+        "tests": "assert hard_iou(2,1,1)==0.5\nassert hard_iou(0,0,0) is None\n",
+        "hints": [
+          "FP ve FN birleşime girer."
+        ]
+      },
+      {
+        "phase": "independent",
+        "level": "E3",
+        "engine": "torch",
+        "title": "Binary soft Dice kaybı",
+        "prompt": "Binary logits ve hedef üzerinde örnek başına Dice loss hesapla, sonra batch ortalaması. eps=1e-6.",
+        "starter": "import torch\ndef dice_loss(logits,target):\n    raise NotImplementedError\n",
+        "solution": "import torch\ndef dice_loss(logits,target):\n    p=logits.sigmoid().flatten(1)\n    t=target.flatten(1)\n    return (1-(2*(p*t).sum(1)+1e-6)/(p.sum(1)+t.sum(1)+1e-6)).mean()\n",
+        "tests": "logits=torch.tensor([[[[8.,-8.]]],[[[-8.,8.]]]],requires_grad=True)\ntarget=torch.tensor([[[[1.,0.]]],[[[0.,1.]]]])\ngood=dice_loss(logits,target)\nassert good<0.01 and dice_loss(-logits,target)>0.99\ngood.backward()\nassert torch.isfinite(logits.grad).all()\n",
+        "hints": [
+          "Çarpım kesişim, ayrı toplamlar payda."
+        ]
+      },
+      {
+        "phase": "debug",
+        "level": "E3",
+        "engine": "torch",
+        "title": "Hata ayıklama · Binary soft Dice kaybı",
+        "prompt": "Ham logits soft Dice’ı bozuyor. Olasılık adımını ekle.",
+        "starter": "import torch\ndef dice_loss(logits,target):\n    p=logits.flatten(1)\n    t=target.flatten(1)\n    return (1-(2*(p*t).sum(1)+1e-6)/(p.sum(1)+t.sum(1)+1e-6)).mean()\n",
+        "solution": "import torch\ndef dice_loss(logits,target):\n    p=logits.sigmoid().flatten(1)\n    t=target.flatten(1)\n    return (1-(2*(p*t).sum(1)+1e-6)/(p.sum(1)+t.sum(1)+1e-6)).mean()\n",
+        "tests": "logits=torch.tensor([[[[8.,-8.]]],[[[-8.,8.]]]],requires_grad=True)\ntarget=torch.tensor([[[[1.,0.]]],[[[0.,1.]]]])\ngood=dice_loss(logits,target)\nassert good<0.01 and dice_loss(-logits,target)>0.99\ngood.backward()\nassert torch.isfinite(logits.grad).all()\n",
+        "hints": [
+          "Çarpım kesişim, ayrı toplamlar payda."
+        ]
+      }
+    ],
+    "project": "U-Net segmentasyon eğitimi",
+    "tasks": [
+      "Sentetik şekillerle overfit-one-batch doğrula.",
+      "BCE, Dice ve birleşik kaybı aynı split üzerinde kıyasla.",
+      "Confusion matrisi, per-class IoU ve örnek tahminleri kaydet."
+    ],
+    "engineering": [
+      "Maskeye nearest uygula ve ignore değerini koru.",
+      "Test setinden threshold seçme.",
+      "Sınıf haritalamasını veri sürümüyle kaydet."
+    ],
+    "takeaways": [
+      "Kayıp sürekli, mIoU ayrık tahminlerden hesaplanır.",
+      "Piksel shape ve ignore işlemleri birlikte test edilir."
+    ],
+    "references": [
+      {
+        "title": "U-Net",
+        "url": "https://arxiv.org/abs/1505.04597"
+      },
+      {
+        "title": "BCEWithLogitsLoss",
+        "url": "https://docs.pytorch.org/docs/stable/generated/torch.nn.BCEWithLogitsLoss.html"
+      },
+      {
+        "title": "Oxford-IIIT Pet",
+        "url": "https://www.robots.ox.ac.uk/~vgg/data/pets/"
+      }
+    ],
+    "review": "Uygulamayı yardım almadan tekrar yaz. Elle hesapladığın küçük örneği, referans çıktıyı ve bir sınır durumu sınamasını birlikte kaydet."
   }
 }

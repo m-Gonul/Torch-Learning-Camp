@@ -505,5 +505,65 @@
         "url": "https://docs.pytorch.org/docs/stable/notes/serialization.html"
       }
     ]
+  },
+  "19": {
+    "data": "CIFAR-10 ile küçük ResNet replikasyonu. Hızlı doğrulama için bordür ve çizgilerden üretilmiş sentetik 32×32 görüntüler.",
+    "steps": [
+      "İki 3×3 BasicBlock ve projection skip yaz.",
+      "Aynı ana dalı kullanan plain ve residual model kur.",
+      "Train/validation ayrımını sabitle ve test kümesini nihai ölçüme ayır.",
+      "Seed başına eğitim/validasyon eğrisi, gradient normu ve parametre sayısı topla."
+    ],
+    "criteria": [
+      "Kare olmayan girişte stride 2 shape testleri geçer.",
+      "Conv2d referansı ile giriş ve filtre gradient’leri eşleşir.",
+      "En az üç seed ile aynı epoch ve optimizer bütçesi kullanılır.",
+      "Kütüphane sürümü ve split/hash kaydedilir."
+    ],
+    "report": [
+      "Plain ve residual için seed bazlı validasyon metriklerini ve ortalama±standart sapmayı ver.",
+      "Kıyas adaletini etkileyen projection parametre farklarını belirt.",
+      "CPU veya GPU, batch, dtype ve ısınma sayısını göster."
+    ],
+    "links": [
+      {
+        "title": "ResNet makalesi",
+        "url": "https://arxiv.org/abs/1512.03385"
+      },
+      {
+        "title": "CIFAR-10",
+        "url": "https://www.cs.toronto.edu/~kriz/cifar.html"
+      }
+    ]
+  },
+  "20": {
+    "data": "Oxford-IIIT Pet trimap maskeleri. RGB resim ve maskeyi eş dönüşümle oku. Önce sentetik daire ve sınır maskeleriyle veri hattını sına.",
+    "steps": [
+      "Train/validation/test split ve trimap etiket politikasını yaz.",
+      "Nearest mask resize ve bilinear görüntü resize uygula.",
+      "U-Net’i kendi encoder, skip ve decoder bileşenlerinle oluştur.",
+      "Binary BCE ve çok sınıflı CE deneylerini kendi hedef sözleşmelerinde, Dice eklenen sürümlerle karşılaştır."
+    ],
+    "criteria": [
+      "Tek ve çift uzamsal boyut için çıktı hedefe uyar.",
+      "Bir batch’e overfit testi geçer.",
+      "Validation için Dice, mIoU ve per-class IoU tanımlıdır.",
+      "Threshold, ignore ve boş sınıf kararları sonuçla birlikte yayınlanır."
+    ],
+    "report": [
+      "Üç veya daha fazla görselde girdi, hedef ve tahmin maskesini yan yana göster.",
+      "Aynı hedef haritalamasını kullanan kayıpları eşleştirilmiş şekilde kıyasla.",
+      "İnce sınır, küçük nesne ve boş maske örneğini hata analizine al."
+    ],
+    "links": [
+      {
+        "title": "Oxford-IIIT Pet Dataset",
+        "url": "https://www.robots.ox.ac.uk/~vgg/data/pets/"
+      },
+      {
+        "title": "U-Net makalesi",
+        "url": "https://arxiv.org/abs/1505.04597"
+      }
+    ]
   }
 }
