@@ -8,7 +8,7 @@ const start = "#/ders/1.1";
 const repo = "https://github.com/m-Gonul/Torch-Learning-Camp";
 const mode = { python: "Python · tarayıcı", numpy: "NumPy · tarayıcı", torch: "PyTorch · yerel veya Colab" };
 const steps = ["Elle tahmin", "Python döngüsü", "NumPy", "PyTorch", "Vektörizasyon"];
-let curriculum, sources, lessons, worker, timer, activeCancel;
+let curriculum, sources, research, lessons, worker, timer, activeCancel;
 let state = { done: {}, code: {}, last: "" };
 try {
   const saved = JSON.parse(localStorage.getItem("torch-camp-v1"));
@@ -45,6 +45,13 @@ function progress() {
   document.querySelector("#side-progress").innerHTML = `
     <div class="meter-label"><span>İlerlemen</span><b>${completed} / ${Object.keys(lessons).length}</b></div>
     <progress aria-label="Tamamlanan uygulamalı dersler" value="${completed}" max="${Object.keys(lessons).length}"></progress>`;
+}
+
+function referenceLinks(items) {
+  return links(items.map(item => {
+    const resource = research.find(entry => entry.url === item.url);
+    return resource ? { title: `${item.title} · Türkçe okuma notu`, url: researchRoute(resource) } : item;
+  }));
 }
 
 function home() {
@@ -227,6 +234,7 @@ function lessonPage(id) {
     <h2>Kazanımlar</h2><ul>${lesson.goals.map(goal=>`<li>${goal}</li>`).join("")}</ul>
     <h2>Temel kavramlar</h2>${lesson.sections.map(([title,body])=>`<h3>${title}</h3><p>${inline(body)}</p>`).join("")}
     ${id === "4.3" ? gather() : ""}
+    ${id === "5.1" ? broadcasting() : ""}
     <h2>Önce tahmin et</h2><form id="prediction" class="card">
       <label for="prediction-answer">${inline(lesson.question)}</label>
       <div class="controls"><input id="prediction-answer" type="text" inputmode="decimal" required><button class="button">Kontrol et</button></div>
@@ -236,13 +244,14 @@ function lessonPage(id) {
     <h2>Mini proje</h2><div class="card"><p>${lesson.project}</p></div>
     <h2>Tekrar sorusu</h2><p>${lesson.review}</p>
     <button class="button primary" id="mark">${state.done[id] ? "Tamamlandı · geri al" : "Dersi tamamlandı olarak işaretle"}</button>` : `<h2>Ünite dersleri</h2>${lessonsList(unit.lessons)}`)
-    + `<div class="section-title"><h2>İlgili içerik</h2></div><a href="#/projeler/${unit.id}">Ünite projesi →</a>${links(unit.links)}
+    + `<div class="section-title"><h2>İlgili içerik</h2></div><a href="#/projeler/${unit.id}">Ünite projesi →</a>${referenceLinks(unit.links)}
     <div class="links">${sources.filter(source=>source.units.split(", ").includes(String(unit.id))).map(source=>`<a href="#/kaynaklar/${sources.indexOf(source)+1}">${escapeHTML(source.name)} →</a>`).join("")}</div>
     <div class="actions">${nextLesson(id)}</div></div>`;
   if (!lesson) return;
   state.last = id;
   save();
   if (id === "4.3") setupGather();
+  if (id === "5.1") setupBroadcasting();
   main.querySelector("#prediction").addEventListener("submit",event => {
     event.preventDefault();
     const answer = main.querySelector("#prediction-answer").value.trim();
@@ -277,7 +286,7 @@ function projectPage(id) {
       <h2>Görev</h2><p class="project-text">${inline(unit.brief)}</p>
       ${unit.toy ? `<h2>Ders içi fikirler</h2><p>${inline(unit.toy)}</p>` : ""}
       ${unit.id === 1 ? "<h2>Kabul ölçütleri</h2><ul><li>Deterministik regression ve classification verisi üret. Seed’i çağrıda seçilebilir yap.</li><li>Train istatistikleri ile validation’ı normalize et. Sıfır varyanslı feature’ı ve eksik batch’i test et.</li><li>Iris’te accuracy ve Diabetes’ta MAE raporla. Sabit seed ile veri bölmelerini ve baseline’ı yeniden oluşturabil.</li></ul>" : ""}
-      <h2>Modül bağlantıları</h2>${lessonsList(unit.lessons)}${links(unit.links)}
+      <h2>Modül bağlantıları</h2>${lessonsList(unit.lessons)}${referenceLinks(unit.links)}
       <p><a href="#/yontem">Proje değerlendirme ölçütleri →</a></p></div>`;
     return;
   }
@@ -285,25 +294,90 @@ function projectPage(id) {
     `<div class="grid">${curriculum.units.map((item)=>`<a class="card" href="#/projeler/${item.id}"><span class="number">ÜNİTE ${pad(item.id)}</span><h3>${inline(item.project)}</h3><p>${item.title}</p></a>`).join("")}</div>`;
 }
 
-function sourcePage(id) {
-  const source = sources[Number(id)-1];
-  if (id && !source) return missing();
-  if (source) {
-    const extra = source.extra?.[1];
-    main.innerHTML = `<div class="article"><a href="#/kaynaklar">← Kaynaklar</a>
-      ${head("Türkçe çalışma rehberi",escapeHTML(source.name),source.topic)}
-      <h2>Okuma sırası</h2><p>${source.read}</p><h2>Uygulama</h2><p>${source.practice}</p>
-      <h2>Kendini sına</h2><p>${source.check}</p><h2>Müfredat bağlantıları</h2>
-      <div class="links">${source.units.split(", ").map(id=>`<a href="#/ders/${id}.1">Ünite ${id} →</a>`).join("")}</div>
-      <div class="actions"><a class="button primary" href="${escapeHTML(source.url)}">Özgün kaynağı aç ↗</a>
-      ${extra ? `<a class="button" href="${escapeHTML(extra)}">${escapeHTML(source.extra[0])} ↗</a>` : ""}</div></div>`;
-    return;
+const basicsPath = "./sources/pytorch-basics-tr.html";
+const researchRoute = (entry) => `#/kaynaklar/arastirma/${entry.id}`;
+const translatedSections = [
+  ["Giriş ve tensor’lar", "./sources/pytorch-tr.html"],
+  ["Hızlı başlangıç", `${basicsPath}#hizli-baslangic`],
+  ["Veri setleri ve DataLoader", `${basicsPath}#veri-setleri`],
+  ["Dönüşümler", `${basicsPath}#donusumler`],
+  ["Sinir ağı kurma", `${basicsPath}#sinir-agi`],
+  ["Otomatik türev", `${basicsPath}#autograd`],
+  ["Parametreleri optimize etme", `${basicsPath}#optimizasyon`],
+  ["Modeli kaydetme ve yükleme", `${basicsPath}#kaydetme`],
+  ["micrograd rehberi", "./sources/micrograd-tr.html"],
+  ["Tensor Puzzles · 21 bulmaca", "./sources/tensor-puzzles-tr.html"],
+];
+
+function unitLinks(units) {
+  return `<div class="links">${units.map(id => `<a href="#/ders/${id}.1">Ünite ${id} →</a>`).join("")}</div>`;
+}
+
+function sourceGuide(id) {
+  const source = /^\d+$/.test(id) ? sources[Number(id) - 1] : null;
+  if (!source) return missing();
+  const sections = [...source.sections, ["Okuma sırası", source.read], ["Uygulama", source.practice], ["Kendini sına", source.check]];
+  const units = source.units.split(", ");
+  main.innerHTML = `<article class="article"><a href="#/kaynaklar">← Kaynaklar</a>
+    ${head("Türkçe çalışma rehberi", escapeHTML(source.name), escapeHTML(source.topic))}
+    ${sections.map(([title, body]) => `<h2>${escapeHTML(title)}</h2><p>${inline(body)}</p>`).join("")}
+    <h2>Müfredat bağlantıları</h2>${unitLinks(units)}
+    <div class="actions">
+      ${source.extra ? `<a class="button primary" href="${escapeHTML(source.extra[1])}">${escapeHTML(source.extra[0])} →</a>` : ""}
+      <a class="button" href="${escapeHTML(source.url)}">Özgün kaynağı aç ↗</a>
+      <button class="button" id="save-guide" type="button">Markdown indir</button>
+    </div></article>`;
+  main.querySelector("#save-guide").addEventListener("click", () => {
+    const body = sections.map(([title, text]) => `## ${title}\n\n${text}`).join("\n\n");
+    download(`torch-camp-kaynak-${id}.md`, `# ${source.name}\n\n${source.topic}\n\n${body}\n\n[Özgün kaynak](${source.url})\n`);
+  });
+}
+
+function researchPage(id) {
+  const entry = research.find(item => item.id === id);
+  if (!entry) return missing();
+  main.innerHTML = `<article class="article"><a href="#/kaynaklar/arastirma">← Araştırma okumaları</a>
+    ${head("Türkçe okuma notu", escapeHTML(entry.heading), escapeHTML(entry.title))}
+    <h2>Temel fikir</h2><p>${inline(entry.summary)}</p>
+    <h2>Deney önerisi</h2><p>${inline(entry.practice)}</p>
+    <h2>Müfredat bağlantıları</h2>${unitLinks(entry.units)}
+    <div class="actions"><a class="button primary" href="${escapeHTML(entry.url)}">Özgün yayını aç ↗</a></div></article>`;
+}
+
+function sourceLibrary(initialGroup = "") {
+  main.innerHTML = head("Başvuru", "Kaynak kütüphanesi", "PyTorch çevirilerini, Türkçe çalışma rehberlerini ve araştırma notlarını sitede oku.") + `
+    <div class="controls"><input id="source-query" type="search" aria-label="Kaynaklarda ara" placeholder="Kaynak, makale veya kavram ara">
+    <select id="source-kind" aria-label="Kaynak türü">
+      <option value="">Tüm kaynaklar</option>
+      <option value="ceviriler">Çeviri ve uyarlamalar</option>
+      <option value="rehberler">Çalışma rehberleri</option>
+      <option value="arastirma">Araştırma okumaları</option>
+    </select></div><div id="source-results"></div>`;
+  const filter = main.querySelector("#source-query");
+  const kind = main.querySelector("#source-kind");
+  const output = main.querySelector("#source-results");
+  kind.value = initialGroup;
+
+  function update() {
+    const term = normalize(filter.value.trim());
+    const matches = (value) => normalize(value).includes(term);
+    const groups = [
+      ["ceviriler", "Çeviri ve uyarlamalar", translatedSections.filter(([title]) => matches(`PyTorch Tutorials çeviri ${title}`)).map(([title, url]) =>
+        `<a class="button" href="${url}">${escapeHTML(title)} →</a>`), "actions"],
+      ["rehberler", "Çalışma rehberleri", sources.map((item, index) => matches(`${item.name} ${item.type} ${item.topic} ${item.sections.flat().join(" ")}`) ?
+        `<article class="card"><p class="eyebrow">${escapeHTML(item.type)}</p><h3>${escapeHTML(item.name)}</h3><p>${escapeHTML(item.topic)}</p>
+        <div class="links"><a href="#/kaynaklar/${index+1}">Türkçe rehber →</a><a href="${escapeHTML(item.url)}">Özgün kaynak ↗</a></div></article>` : ""), "grid"],
+      ["arastirma", "Araştırma okumaları", research.filter(item => matches(`${item.title} ${item.heading} ${item.summary}`)).map(item =>
+        `<a class="card" href="${researchRoute(item)}"><h3>${escapeHTML(item.heading)}</h3><p>${escapeHTML(item.title)}</p><span class="card-foot">Türkçe okuma notu →</span></a>`), "grid"],
+    ];
+    output.innerHTML = groups.map(([value, title, items, style]) =>
+      (!kind.value || kind.value === value) && items.some(Boolean) ?
+        `<section><div class="section-title"><h2>${title}</h2></div><div class="${style}">${items.join("")}</div></section>` : ""
+    ).join("") || "<p>Eşleşen kaynak bulunamadı.</p>";
   }
-  main.innerHTML = head("Başvuru", "Kaynak kütüphanesi", "15 ana kaynak için Türkçe okuma sırası, özgün uygulama önerisi ve müfredat bağlantıları.") +
-    `<div class="actions"><a class="button primary" href="./sources/pytorch-tr.html">PyTorch · Türkçe çevirileri oku →</a><a class="button" href="./sources/micrograd-tr.html">micrograd · Türkçe →</a></div>
-    <div class="section-title"><h2>Okuma rehberleri</h2></div>
-    <div class="grid">${sources.map((item,i)=>`<article class="card"><p class="eyebrow">${item.type}</p><h3>${escapeHTML(item.name)}</h3><p>${item.topic}</p>
-    <div class="links"><a href="#/kaynaklar/${i+1}">Türkçe rehber →</a><a href="${escapeHTML(item.url)}">Özgün kaynak ↗</a></div></article>`).join("")}</div>`;
+  filter.addEventListener("input", update);
+  kind.addEventListener("change", update);
+  update();
 }
 
 const exampleMatrix = [[10,20,30,40],[50,60,70,80],[90,100,110,120]];
@@ -326,13 +400,59 @@ function setupGather() {
   update();
 }
 
+function broadcasting() {
+  const shapes = [[1, 1], [1, 2], [1, 3], [2, 1], [2, 3], [3, 1], [3, 2]];
+  return `<section class="card" id="broadcasting"><h3>Yayınlama simülatörü</h3>
+    <p>A ve B’nin boyutlarını seç. Eşit eksenler ve boyutu 1 olan eksenler birlikte toplanabilir.</p>
+    <div class="controls">${[[ "A", "2,1" ], [ "B", "1,3" ]].map(([name, initial]) =>
+      `<label>${name} boyutu <select>${shapes.map(shape =>
+        `<option value="${shape}" ${String(shape) === initial ? "selected" : ""}>(${shape.join(", ")})</option>`).join("")}</select></label>`).join("")}</div>
+    <div class="broadcast-matrices"></div>
+    <p class="broadcast-message" role="status"></p></section>`;
+}
+
+function setupBroadcasting() {
+  const panel = main.querySelector("#broadcasting");
+  const shapes = [...panel.querySelectorAll("select")];
+  const grids = panel.querySelector(".broadcast-matrices");
+  const message = panel.querySelector(".broadcast-message");
+
+  function matrix(label, rows, cols, value) {
+    const cells = Array.from({ length: rows * cols }, (_, i) =>
+      `<span>${value(Math.floor(i / cols), i % cols)}</span>`).join("");
+    return `<div><b>${label}</b><div class="matrix" style="--cols:${cols}">${cells}</div></div>`;
+  }
+
+  function update() {
+    const [[ar, ac], [br, bc]] = shapes.map(select => select.value.split(",").map(Number));
+    const a = (row, col) => 10 * (row + 1) + col;
+    const b = (row, col) => row * bc + col + 1;
+    grids.innerHTML = matrix("A", ar, ac, a) + matrix("B", br, bc, b);
+    const compatible = (left, right) => left === right || left === 1 || right === 1;
+    if (!compatible(ar, br) || !compatible(ac, bc)) {
+      message.textContent = "Boyutlar uyumsuz. Her eksende boyutlar eşit olmalı veya bir taraf 1 olmalı.";
+      return;
+    }
+    const rows = Math.max(ar, br);
+    const cols = Math.max(ac, bc);
+    grids.insertAdjacentHTML("beforeend", matrix("A + B", rows, cols, (row, col) =>
+      a(row % ar, col % ac) + b(row % br, col % bc)));
+    message.textContent = `Sonuç boyutu (${rows}, ${cols}).`;
+  }
+
+  shapes.forEach(select => select.addEventListener("change", update));
+  update();
+}
+
 function labs() {
   const playground = { title:"Python çalışma alanı",engine:"numpy",prompt:"Python ve NumPy kodunu kendi tarayıcında çalıştır.",
     starter:"import numpy as np\n\nx = np.arange(6).reshape(2, 3)\nprint(x.mean(axis=0))\n", tests:"" };
   main.innerHTML = `<div class="article">${head("Browser Lab", "Laboratuvar", "Küçük Python ve NumPy deneyleri yap. Native PyTorch egzersizlerine ders sayfasından ulaş.")}
     ${gather()}<div class="links"><a href="#/ders/4.3">Gather dersi →</a><a href="#/ders/7.1">Autograd dersi →</a></div>
+    <h2>Tensor boyutları</h2>${broadcasting()}<div class="links"><a href="#/ders/5.1">Yayınlama dersi →</a></div>
     <h2>Serbest çalışma</h2>${editor(playground,"playground")}</div>`;
   setupGather();
+  setupBroadcasting();
   setupEditor(playground,"playground");
 }
 
@@ -357,7 +477,7 @@ function render() {
   if (!curriculum) return;
   if (location.hash === "#main") { main.focus(); return; }
   activeCancel?.();
-  const [,path,id] = location.hash.split("/");
+  const [,path,id,detail] = location.hash.split("/");
   const nav = {mufredat:"curriculum", ders:"curriculum", lab:"labs", projeler:"projects", kaynaklar:"sources", yontem:"method"}[path] || "home";
   side.querySelectorAll("[data-nav]").forEach((link)=> {
     if (link.dataset.nav === nav) link.setAttribute("aria-current","page");
@@ -371,7 +491,11 @@ function render() {
     case "ders": lessonPage(id); break;
     case "lab": labs(); break;
     case "projeler": projectPage(id); break;
-    case "kaynaklar": sourcePage(id); break;
+    case "kaynaklar":
+      if (id === "arastirma" && detail) researchPage(detail);
+      else if (!id || id === "arastirma") sourceLibrary(id);
+      else sourceGuide(id);
+      break;
     case "yontem": method(); break;
     default: missing();
   }
@@ -382,11 +506,14 @@ function render() {
 function search() {
   const term = normalize(query.value.trim());
   if (!curriculum || !term) { results.innerHTML = ""; return; }
-  const items = curriculum.units.flatMap(unit=>[
+  const items = sources.map((source,i)=>[source.name,`#/kaynaklar/${i+1}`,source.topic])
+    .concat(translatedSections.map(([title, url]) => [`${title} · Türkçe`, url, "PyTorch Tutorials"]))
+    .concat(research.map(entry => [entry.heading, researchRoute(entry), entry.title]))
+    .concat(curriculum.units.flatMap(unit=>[
     [`Ünite ${unit.id} · ${unit.title}`, `#/ders/${unit.id}.1`],
     [unit.project, `#/projeler/${unit.id}`],
     ...unit.lessons.map(({id,title})=>[`${id} · ${lessons[id]?.title || title}`, `#/ders/${id}`, title])
-  ]).concat(sources.map((source,i)=>[source.name,`#/kaynaklar/${i+1}`,source.topic]));
+  ]));
   const matches = items.filter(([title,,extra])=>normalize(`${title} ${extra || ""}`).includes(term)).slice(0,24);
   results.innerHTML = matches.map(([title,href])=>`<a href="${href}">${escapeHTML(title.replaceAll("`",""))}</a>`).join("") || "<p>Sonuç bulunamadı.</p>";
 }
@@ -408,8 +535,8 @@ document.addEventListener("keydown",(event)=>{
 addEventListener("hashchange",()=>{ render(); if (location.hash !== "#main") { window.scrollTo(0,0); main.focus(); } });
 
 try {
-  [curriculum,lessons,sources] = await Promise.all([
-    json("../data/curriculum.json"),json("../data/lessons.json"),json("../data/sources.json")
+  [curriculum,lessons,sources,research] = await Promise.all([
+    json("../data/curriculum.json"),json("../data/lessons.json"),json("../data/sources.json"),json("../data/research.json")
   ]);
   render();
 } catch (error) {

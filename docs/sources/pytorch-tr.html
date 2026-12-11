@@ -1,8 +1,8 @@
 <!doctype html>
 <html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>PyTorch Temel Bilgiler ve Tensor’lar · Türkçe</title><link rel="stylesheet" href="../assets/style.css"></head>
+<title>PyTorch Temel Bilgiler ve Tensor’lar · Türkçe</title><link rel="stylesheet" href="../assets/style.css"><script type="module" src="../assets/source-reader.js"></script></head>
 <body><header class="top"><a class="brand" href="../#/"><span class="brand-mark" aria-hidden="true">↯</span>TorchCamp</a></header>
-<main><article class="article"><a href="../#/kaynaklar/7">← Kaynak rehberi</a>
+<main><article class="article source-reader"><a href="../#/kaynaklar/7">← Kaynak rehberi</a>
 <p class="eyebrow">PyTorch Tutorials · Türkçe çeviri</p>
 <h1>PyTorch · Temel Bilgileri Öğren</h1><p>Yazarlar: Suraj Subramanian, Seth Juarez, Cassie Breviu, Dmitry Soshnikov ve Ari Bornstein.</p>
 <p>Makine öğrenmesi iş akışlarının çoğunda verilerle çalışır, modeller kurar, model parametrelerini optimize eder ve eğitilmiş modelleri kaydederiz. Bu rehber, PyTorch ile uygulanmış eksiksiz bir makine öğrenmesi iş akışını tanıtır. Bağlantılar her kavramı daha ayrıntılı öğrenmeni sağlar.</p>
@@ -12,15 +12,15 @@
 <li>Bulutta. Her bölümün üstündeki “Run in Google Colab” bağlantısı, kodu hazır bir ortamda çalıştırabileceğin entegre notebook&#39;u açar.</li>
 <li>Yerelde. Önce <a href="https://pytorch.org/get-started/locally/">PyTorch ve TorchVision&#39;ı kur</a>. Notebook&#39;u indir veya kodu tercih ettiğin IDE&#39;ye kopyala.</li>
 </ul>
-<h2>Rehberi kullanma</h2><p>Başka derin öğrenme framework&#39;lerine aşinaysan PyTorch API&#39;sine hızlıca alışmak için <a href="https://docs.pytorch.org/tutorials/beginner/basics/quickstart_tutorial.html">Hızlı Başlangıç</a> ile başla. Framework&#39;lerle ilk kez çalışıyorsan adım adım dizinin ilk bölümüne, Tensor&#39;lar bölümüne geç.</p>
+<h2>Rehberi kullanma</h2><p>Başka derin öğrenme framework&#39;lerine aşinaysan PyTorch API&#39;sine hızlıca alışmak için <a href="pytorch-basics-tr.html#hizli-baslangic">Hızlı Başlangıç</a> ile başla. Framework&#39;lerle ilk kez çalışıyorsan adım adım dizinin ilk bölümüne, Tensor&#39;lar bölümüne geç.</p>
 <ol>
 <li><a href="#tensorlar">Tensor&#39;lar (Türkçe)</a></li>
-<li><a href="https://docs.pytorch.org/tutorials/beginner/basics/data_tutorial.html">Veri setleri ve DataLoader&#39;lar</a></li>
-<li><a href="https://docs.pytorch.org/tutorials/beginner/basics/transforms_tutorial.html">Dönüşümler</a></li>
-<li><a href="https://docs.pytorch.org/tutorials/beginner/basics/buildmodel_tutorial.html">Model kurma</a></li>
-<li><a href="https://docs.pytorch.org/tutorials/beginner/basics/autogradqs_tutorial.html">Autograd</a></li>
-<li><a href="https://docs.pytorch.org/tutorials/beginner/basics/optimization_tutorial.html">Optimizasyon</a></li>
-<li><a href="https://docs.pytorch.org/tutorials/beginner/basics/saveloadrun_tutorial.html">Model kaydetme ve yükleme</a></li>
+<li><a href="pytorch-basics-tr.html#veri-setleri">Veri setleri ve DataLoader&#39;lar</a></li>
+<li><a href="pytorch-basics-tr.html#donusumler">Dönüşümler</a></li>
+<li><a href="pytorch-basics-tr.html#sinir-agi">Model kurma</a></li>
+<li><a href="pytorch-basics-tr.html#autograd">Autograd</a></li>
+<li><a href="pytorch-basics-tr.html#optimizasyon">Optimizasyon</a></li>
+<li><a href="pytorch-basics-tr.html#kaydetme">Model kaydetme ve yükleme</a></li>
 </ol>
 <h2 id="tensorlar">Tensor&#39;lar</h2><p>Tensor&#39;lar, dizilere ve matrislere çok benzeyen özel veri yapılarıdır. PyTorch&#39;ta bir modelin girdilerini, çıktılarını ve parametrelerini tensor&#39;larla temsil ederiz. NumPy ndarray&#39;lerine benzerler ve GPU ya da başka donanım hızlandırıcılarında çalışabilirler. Tensor ve NumPy dizileri çoğu zaman aynı bellek alanını kullanabilir, böylece kopyalama gerekmez. Tensor&#39;lar otomatik türev için de optimize edilmiştir. ndarray&#39;leri biliyorsan Tensor API sana tanıdık gelecektir.</p>
 <h3>Tensor oluşturma</h3><p>Tensor&#39;ları doğrudan veriden üretebilirsin. PyTorch bu durumda veri tipini çıkarır. NumPy dizisi üzerinden de oluşturabilir veya bunun tersini yapabilirsin.</p>

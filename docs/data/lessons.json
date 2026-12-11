@@ -263,6 +263,178 @@
       }
     ]
   },
+  "2.2": {
+    "title": "Tensor oluşturma ve bellek paylaşımı",
+    "lead": "Sıfır, bir, sabit veya mevcut veriye bağlı bir tensor oluştur. NumPy dizisinden dönüştürürken hangi işlemin veri kopyaladığını gözlemle.",
+    "goals": [
+      "Amacına uygun oluşturma fonksiyonunu seç.",
+      "NumPy dizisiyle tensor arasındaki bellek paylaşımını sına."
+    ],
+    "sections": [
+      [
+        "Sabit ve başlatılmamış değerler",
+        "`torch.zeros`, `ones` ve `full` belirli başlangıç değerleri üretir. `empty` bir alan ayırır fakat değerleri başlatmaz. Okumadan önce her elemana değer yaz."
+      ],
+      [
+        "Mevcut veriden oluşturma",
+        "`torch.tensor` veriyi kopyalar. `torch.as_tensor`, uygun dtype ve device ile bellek paylaşabilir. Uyumlu bir CPU NumPy dizisinde `torch.from_numpy` aynı belleğe bakar. Dönüştürdükten sonra bir tarafı değiştirerek ilişkiyi doğrula."
+      ]
+    ],
+    "question": "`torch.full((2, 3), 7)` içindeki değerlerin toplamı kaçtır?",
+    "answer": "42",
+    "reasoning": "Altı elemanın her biri 7 olduğu için toplam 42’dir.",
+    "project": "Bir görüntü batch’i için sıfırlarla başlangıç tamponu, birlerle maske ve 255 ile dolu bir test girdisi oluştur. Shape ile dtype’ı üretim anında belirt.",
+    "review": "Kaynak dizinin sonradan değiştirilmesi hangi durumda tensor’ı değiştirir?",
+    "exercises": [
+      {
+        "title": "Sabit değerli matris",
+        "prompt": "Verilen satır ve sütun sayısında, v ile dolu bir NumPy dizisi döndür.",
+        "hint": "Şekli bir tuple olarak np.full’a ver.",
+        "engine": "numpy",
+        "starter": "import numpy as np\n\ndef filled(rows, cols, v):\n    raise NotImplementedError\n",
+        "solution": "import numpy as np\n\ndef filled(rows, cols, v):\n    return np.full((rows, cols), v)\n",
+        "tests": "assert filled(2, 3, 7).tolist() == [[7, 7, 7], [7, 7, 7]]\nassert filled(0, 2, -1).shape == (0, 2)\nassert filled(1, 1, 0.5).item() == 0.5\n"
+      },
+      {
+        "title": "Paylaşılan görünüm ve kopya",
+        "prompt": "a NumPy dizisinden (paylaşan, kopyalayan) iki CPU tensor’ı döndür.",
+        "hint": "Önce torch.from_numpy(a), sonra torch.tensor(a) dene.",
+        "engine": "torch",
+        "starter": "import torch\n\ndef convert(a):\n    raise NotImplementedError\n",
+        "solution": "import torch\n\ndef convert(a):\n    return torch.from_numpy(a), torch.tensor(a)\n",
+        "tests": "import numpy as np\na = np.array([2, 3], dtype=np.int64)\nshared, copied = convert(a)\na[0] = 9\nassert shared.tolist() == [9, 3]\nassert copied.tolist() == [2, 3]\nshared[1] = 11\nassert a.tolist() == [9, 11]\n"
+      }
+    ]
+  },
+  "2.3": {
+    "title": "Aralıklar, birim matris ve rastgele tensor’lar",
+    "lead": "Sabit adımlı dizilerle eşit aralıklı örnekleri ayır. Birim matris ve tekrarlanabilir rastgele değerler oluştur.",
+    "goals": [
+      "arange ve linspace’in bitiş noktalarını açıkla.",
+      "Bir generator ile deterministik örnek üret."
+    ],
+    "sections": [
+      [
+        "Adım veya örnek sayısı",
+        "`arange(start, end, step)` sabit adımla ilerler ve end değerini dahil etmez. `linspace(start, end, steps)` belirtilen sayıda değer üretir ve steps en az 2 ise iki ucu içerir. Kayan noktalı adımlar yuvarlama etkisi gösterebilir."
+      ],
+      [
+        "Matris ve rassallık",
+        "`torch.eye(n)` ana köşegeni 1 olan kare matris üretir. `torch.rand` [0,1) aralığında, `torch.randn` standart normal dağılımdan değerler örnekler. Bir `torch.Generator` kullanarak rassallık durumunu ayrı tutabilirsin."
+      ]
+    ],
+    "question": "`torch.arange(2, 10, 2)` kaç eleman üretir?",
+    "answer": "4",
+    "reasoning": "Çıktı 2, 4, 6 ve 8’dir. 10 aralığın dışında kalır.",
+    "project": "0 ile 1 arasında 11 nokta üret, x² değerlerini hesapla ve aynı nokta sayısında normal dağılımdan üretilecek değerlere ait ortalama ve standart sapmayla karşılaştır.",
+    "review": "Bitiş noktasını içeren tam 11 nokta istediğinde hangi fonksiyonu seçersin?",
+    "exercises": [
+      {
+        "title": "Kapalı aralığı örnekle",
+        "prompt": "Başlangıç ve bitiş dahil count adet eşit aralıklı değer üret. count=1 ise yalnızca başlangıcı döndür.",
+        "hint": "np.linspace örnek sayısı alır.",
+        "engine": "numpy",
+        "starter": "import numpy as np\n\ndef grid(start, stop, count):\n    raise NotImplementedError\n",
+        "solution": "import numpy as np\n\ndef grid(start, stop, count):\n    return np.linspace(start, stop, count)\n",
+        "tests": "np.testing.assert_allclose(grid(-1, 1, 5), [-1, -.5, 0, .5, 1])\nnp.testing.assert_allclose(grid(3, -1, 3), [3, 1, -1])\nnp.testing.assert_allclose(grid(2, 9, 1), [2])\n"
+      },
+      {
+        "title": "Yerel generator ile tekrar üret",
+        "prompt": "Seed’i kullanarak CPU’da istenen boyutta uniform [0,1) tensor oluştur. Global üreteci değiştirme.",
+        "hint": "torch.Generator().manual_seed(seed) nesnesini generator argümanına ver.",
+        "engine": "torch",
+        "starter": "import torch\n\ndef sample(shape, seed):\n    raise NotImplementedError\n",
+        "solution": "import torch\n\ndef sample(shape, seed):\n    generator = torch.Generator().manual_seed(seed)\n    return torch.rand(shape, generator=generator)\n",
+        "tests": "initial_state = torch.random.get_rng_state()\nfirst = sample((2, 3), 11)\nassert first.shape == (2, 3)\nassert torch.all((first >= 0) & (first < 1))\nassert torch.equal(first, sample((2, 3), 11))\nassert not torch.equal(first, sample((2, 3), 12))\nassert torch.equal(initial_state, torch.random.get_rng_state())\n"
+      }
+    ]
+  },
+  "2.4": {
+    "title": "Veri tipleri, dönüşüm ve aygıt",
+    "lead": "Tensor’un değer biçimi, aygıtı ve düzeni hangi işlemlerin geçerli olduğunu ve sonucun hassasiyetini belirler.",
+    "goals": [
+      "Dtype dönüşümü ile aygıt taşımasını ayır.",
+      "Bir dtype yükseltmeyi ve kayan noktadan tamsayıya dönüşümü doğrula."
+    ],
+    "sections": [
+      [
+        "Veri tipini seçme",
+        "`int64` etiket ve indisleri, `float32` model girdisi ve parametrelerini, `bool` maskeleri temsil edebilir. Bir işlem farklı dtype’ları ortak tipe yükseltebilir. Örneğin float32 ve float64 iki tensor’un toplamı float64 olur."
+      ],
+      [
+        "Dönüştürme ve taşıma",
+        "`x.to(dtype=..., device=...)` hedef özelliklerle bir tensor döndürür. Kayan noktadan tamsayıya dönüşüm kesirli kısmı sıfıra doğru atar. Farklı aygıtlardaki tensor’ların birlikte kullanılacağı işlemler için girdileri önce aynı aygıta taşı."
+      ]
+    ],
+    "question": "`torch.tensor([-2.9]).to(torch.int64).item()` hangi tamsayıyı verir?",
+    "answer": "-2",
+    "reasoning": "Dönüşüm kesirli bileşeni atar. Sonuç sıfıra doğru kırpılır.",
+    "project": "Bir sınıflandırma batch’inin float32 girdilerini ve int64 etiketlerini CPU üzerinde hazırla. CUDA varsa iki tensor’u ve modeli aynı aygıta taşı ve tiplerin korunduğunu doğrula.",
+    "review": "Bir boolean maske ile seçilen değerlerin dtype’ı hangisi tarafından belirlenir?",
+    "exercises": [
+      {
+        "title": "Kesirleri sıfıra doğru kırp",
+        "prompt": "Kayan noktalı girdiyi int64 NumPy dizisine dönüştür.",
+        "hint": "`np.asarray(values, dtype=np.int64)` dtype’ı belirler.",
+        "engine": "numpy",
+        "starter": "import numpy as np\n\ndef as_integer(values):\n    raise NotImplementedError\n",
+        "solution": "import numpy as np\n\ndef as_integer(values):\n    return np.asarray(values, dtype=np.int64)\n",
+        "tests": "values = as_integer([-2.9, -.5, 1.9, 3.0])\nassert values.dtype == np.int64\nassert values.tolist() == [-2, 0, 1, 3]\n"
+      },
+      {
+        "title": "Girdi ve etiketleri hazırla",
+        "prompt": "X’i float32, y’yi int64 yap. İkisini de verilen aygıta taşı ve yeni çifti döndür.",
+        "hint": "`to` sonucu döndürülmelidir. Her iki argümanı anahtar sözcükle ver.",
+        "engine": "torch",
+        "starter": "import torch\n\ndef prepare(X, y, device):\n    raise NotImplementedError\n",
+        "solution": "import torch\n\ndef prepare(X, y, device):\n    return X.to(device=device, dtype=torch.float32), y.to(device=device, dtype=torch.int64)\n",
+        "tests": "X = torch.tensor([[1, 2]], dtype=torch.int16)\ny = torch.tensor([3], dtype=torch.int32)\ninputs, labels = prepare(X, y, \"cpu\")\nassert inputs.dtype == torch.float32\nassert labels.dtype == torch.int64\nassert inputs.device == labels.device == torch.device(\"cpu\")\nassert inputs.tolist() == [[1., 2.]]\nassert labels.tolist() == [3]\nassert X.dtype == torch.int16 and y.dtype == torch.int32\n"
+      }
+    ]
+  },
+  "2.5": {
+    "title": "Eleman bazında aritmetik ve karşılaştırma",
+    "lead": "Toplama, çarpma ve karşılaştırmanın hangi elemanlara uygulandığını gör. Eşik maskesini sayısal sonuca dönüştür.",
+    "goals": [
+      "Eleman bazında işlem ve matris çarpımı arasındaki farkı hesapla.",
+      "Karşılaştırma çıktısını boolean maske olarak kullan."
+    ],
+    "sections": [
+      [
+        "Eleman bazında hesap",
+        "`a + b` ve `a * b` uyuşan konumlardaki değerleri işler. `a @ b` matris çarpımında ortak eksen üzerinde çarpımları toplar. Aynı 2×2 girdilerle bu iki çarpım farklı sonuçlar verir."
+      ],
+      [
+        "Maskeyle seçim",
+        "`x >= threshold` her konuma bir boolean değer koyar. `torch.where(mask, x, 0)` doğru hücrelerde x, diğerlerinde 0 seçer. Maskede birden çok koşulu birleştirmek için parantezlerle `&` veya `|` kullan."
+      ]
+    ],
+    "question": "[2, 3] ve [4, 5] vektörlerinin eleman bazında çarpımının son elemanı nedir?",
+    "answer": "15",
+    "reasoning": "İkinci konumdaki iki değer çarpılır. 3 × 5 = 15.",
+    "project": "Bir sensör vektöründeki belirli aralığın dışına çıkan değerleri ayrı bir maskede say. Aynı maske ile bu hücreleri sıfıra çevir.",
+    "review": "[[1, 2], [3, 4]] matrisinin kendisiyle eleman bazında ve matris çarpımındaki ilk elemanları elle hesapla.",
+    "exercises": [
+      {
+        "title": "Piksel çifti çarpımı",
+        "prompt": "Aynı uzunluktaki a ve b listelerinin konum konum çarpımını liste olarak döndür.",
+        "hint": "zip, aynı konumdaki iki elemanı çift olarak verir.",
+        "engine": "python",
+        "starter": "def multiply(a, b):\n    raise NotImplementedError\n",
+        "solution": "def multiply(a, b):\n    return [left * right for left, right in zip(a, b)]\n",
+        "tests": "assert multiply([2, 3], [4, 5]) == [8, 15]\nassert multiply([], []) == []\nassert multiply([0, -3], [2, -5]) == [0, 15]\n"
+      },
+      {
+        "title": "Eşiğin üzerindeki değerleri koru",
+        "prompt": "x içindeki eşik ve üzeri değerleri koru. Diğerlerini aynı dtype ve device üzerinde sıfır yap.",
+        "hint": "torch.where koşul, doğru değer ve yanlış değer alır.",
+        "engine": "torch",
+        "starter": "import torch\n\ndef threshold_values(x, threshold):\n    raise NotImplementedError\n",
+        "solution": "import torch\n\ndef threshold_values(x, threshold):\n    return torch.where(x >= threshold, x, 0)\n",
+        "tests": "x = torch.tensor([[-2.0, 1.0], [3.0, 0.5]], dtype=torch.float64)\nactual = threshold_values(x, 1.0)\ntorch.testing.assert_close(actual, torch.tensor([[0., 1.], [3., 0.]], dtype=torch.float64))\nassert threshold_values(torch.zeros(0), 1.0).shape == (0,)\n"
+      }
+    ]
+  },
   "4.3": {
     "title": "Gather, scatter ve scatter_add",
     "lead": "Modelin her örnek için farklı indekslere erişmesini sağla. Mini bir Q-value seçicisi yaz ve tekrar eden hedef indekslerin nasıl toplandığını gözlemle.",
@@ -304,6 +476,59 @@
         "tests": "q = torch.arange(6., requires_grad=True)\nchosen = select(q.reshape(2,3), torch.tensor([2,2]))\nassert chosen.shape == (2,)\nassert torch.equal(chosen, torch.tensor([2.,5.]))\nchosen.sum().backward()\nassert torch.equal(q.grad, torch.tensor([0.,0.,1.,0.,0.,1.]))\n",
         "hint": "actions rank’ini [:, None] ile 2 yap. Son ekseni squeeze(1) ile çıkar.",
         "engine": "torch"
+      }
+    ]
+  },
+  "5.1": {
+    "title": "Yayınlama ve son eksenden hizalama",
+    "lead": "İki tensor’un şekillerini sağdan hizala. Boyutu 1 olan eksenlerin sonuca nasıl yayıldığını elle ve kodla doğrula.",
+    "goals": [
+      "Yayınlama kuralını son eksenden başlayarak uygula.",
+      "Uyumsuz şekilleri kodu çalıştırmadan belirle.",
+      "Aynı hesabı döngü, NumPy ve PyTorch ile karşılaştır."
+    ],
+    "sections": [
+      [
+        "Şekil kuralı",
+        "Boyutları sağdan hizala. Eksik sol eksenleri 1 say. Her eşleşen eksende iki boyut ya eşit olmalı ya da biri 1 olmalı. Bir boyut 1 ise sonuç o eksende diğer boyutu alır. Örneğin (2,1) ve (3,) için sonuç (2,3)."
+      ],
+      [
+        "Döngüden vektörize ifadeye",
+        "Bir sütun ve bir satır toplanırken her sütun elemanı her satır elemanıyla birleştirilir. `a[:, None] + b[None, :]` formu yeni eksenleri açıkça gösterir. Bir boyutu 1 olan tensor’u genişletmek için fiziksel olarak kopyalamak gerekmez."
+      ]
+    ],
+    "question": "[10, 20] sütunu ile [1, 2, 3] satırının yayınlama toplamında son satırın son değeri nedir?",
+    "answer": "23",
+    "reasoning": "İkinci satırın değeri 20 ve üçüncü sütunun değeri 3’tür.",
+    "project": "Bir batch’teki satırlara örnek başına offset ve sütunlara özellik başına offset ekle. Çıktı elemanlarını üç farklı shape için elle seçip test et.",
+    "review": "(4,3) ve (4,) şekillerinin toplamı neden hata verir? İkinci girdiyi örnek eksenine hizala.",
+    "exercises": [
+      {
+        "title": "İç içe döngüyle dış toplam",
+        "prompt": "a’nın her elemanını b’nin her elemanıyla topla. Sonuçta a’nın uzunluğu kadar satır olsun.",
+        "hint": "Dış döngü satır, iç döngü sütun değerini seçer.",
+        "engine": "python",
+        "starter": "def outer_add(a, b):\n    raise NotImplementedError\n",
+        "solution": "def outer_add(a, b):\n    result = []\n    for row in a:\n        result.append([row + column for column in b])\n    return result\n",
+        "tests": "assert outer_add([10, 20], [1, 2, 3]) == [[11, 12, 13], [21, 22, 23]]\nassert outer_add([1, 2], []) == [[], []]\nassert outer_add([], [1]) == []\n"
+      },
+      {
+        "title": "NumPy ile yayınla",
+        "prompt": "Bir boyutlu NumPy dizilerinden aynı dış toplam matrisini oluştur.",
+        "hint": "Sütun için `a[:, None]` kullan. b’nin son ekseni kendiliğinden hizalanır.",
+        "engine": "numpy",
+        "starter": "import numpy as np\n\ndef outer_add(a, b):\n    raise NotImplementedError\n",
+        "solution": "import numpy as np\n\ndef outer_add(a, b):\n    return a[:, None] + b[None, :]\n",
+        "tests": "np.testing.assert_array_equal(outer_add(np.array([10, 20]), np.array([1, 2, 3])), [[11, 12, 13], [21, 22, 23]])\nassert outer_add(np.array([]), np.array([1])).shape == (0, 1)\n"
+      },
+      {
+        "title": "PyTorch ile değerleri ve gradyanı doğrula",
+        "prompt": "PyTorch tensor’larında yayınlama ile dış toplamı vektörize et. Tensor’ları graf üzerinde tut.",
+        "hint": "`unsqueeze` ile a’ya son, b’ye ilk ekseni ekle.",
+        "engine": "torch",
+        "starter": "import torch\n\ndef outer_add(a, b):\n    raise NotImplementedError\n",
+        "solution": "import torch\n\ndef outer_add(a, b):\n    return a.unsqueeze(1) + b.unsqueeze(0)\n",
+        "tests": "a = torch.tensor([10., 20.], requires_grad=True)\nb = torch.tensor([1., 2., 3.], requires_grad=True)\nresult = outer_add(a, b)\ntorch.testing.assert_close(result, torch.tensor([[11., 12., 13.], [21., 22., 23.]]))\nresult.sum().backward()\ntorch.testing.assert_close(a.grad, torch.tensor([3., 3.]))\ntorch.testing.assert_close(b.grad, torch.tensor([2., 2., 2.]))\n"
       }
     ]
   },

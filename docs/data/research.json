@@ -1,0 +1,268 @@
+[
+  {
+    "id": "1512.03385",
+    "title": "Deep Residual Learning for Image Recognition",
+    "url": "https://arxiv.org/abs/1512.03385",
+    "units": [
+      19
+    ],
+    "heading": "ResNet · Artık bağlantılarla görüntü tanıma",
+    "summary": "Blok, doğrudan bir dönüşüm öğrenmek yerine girdi x’e eklenen bir F(x) artık dönüşümü öğrenir. Boyutlar veya kanal sayıları değiştiğinde kısa yol projeksiyonla eşleştirilebilir. Derin ağlarda artık bağlantının etkisini eğitim kaybı üzerinden incele.",
+    "practice": "CIFAR-10’da aynı derinlikte, benzer parametre sayısına sahip düz ağ ve artık ağı aynı veri dönüşümleriyle eğit. Eğitim kaybını ve test doğruluğunu ayrı çiz."
+  },
+  {
+    "id": "1505.04597",
+    "title": "U-Net",
+    "url": "https://arxiv.org/abs/1505.04597",
+    "units": [
+      20
+    ],
+    "heading": "U-Net · Çözünürlüğü geri kazanan segmentasyon",
+    "summary": "Kodlayıcı bağlamı genişletirken çözünürlüğü düşürür. Kod çözücü çözünürlüğü artırır ve aynı ölçekteki kodlayıcı özelliklerini atlama bağlantısından birleştirir. Böylece sınıf bilgisi ve piksel konumu beraber kullanılır.",
+    "practice": "Oxford-IIIT Pet maskelerinin etiketlerini kontrol et. Aynı ağla çapraz entropi ve Dice kayıplarını karşılaştır, kenar hatalarını görsellerle incele."
+  },
+  {
+    "id": "1706.03762",
+    "title": "Attention Is All You Need",
+    "url": "https://arxiv.org/abs/1706.03762",
+    "units": [
+      23
+    ],
+    "heading": "Transformer · Ölçeklenmiş nokta çarpımıyla dikkat",
+    "summary": "Sorgu-anahtar çarpımını √dₖ ile ölçekle. Son eksende softmax uygulayıp değerlerin ağırlıklı toplamını al. Birden çok baş farklı projeksiyonlarda bu hesabı yürütür. Nedensel maske bir konumun geleceği görmesini engeller.",
+    "practice": "Bir decoder bloğunun çıktısında aynı öneke sahip iki diziyi karşılaştır. Gelecekteki token’ları değiştirdiğinde ortak önekteki logits aynı kalmalı."
+  },
+  {
+    "id": "2010.11929",
+    "title": "Vision Transformer",
+    "url": "https://arxiv.org/abs/2010.11929",
+    "units": [
+      23
+    ],
+    "heading": "Vision Transformer · Bir görüntüyü yama dizisi olarak okuma",
+    "summary": "Görüntüyü sabit boyutlu yamalara ayır, her yamayı bir vektöre yansıt ve konumsal bilgi ekle. Orijinal yaklaşım sınıflandırma için bir sınıf token’ının temsilini kullanır. Yama küçüldükçe token sayısı artar ve tam dikkatin maliyeti büyür.",
+    "practice": "Aynı küçük görüntüde iki yama boyutu dene. Dizi boyutunu, parametre sayısını ve adım süresini kaydet."
+  },
+  {
+    "id": "2312.00752",
+    "title": "Mamba",
+    "url": "https://arxiv.org/abs/2312.00752",
+    "units": [
+      24,
+      47
+    ],
+    "heading": "Mamba · Girdiye bağlı seçici durum uzayı",
+    "summary": "Durum uzayı modelinde geçmişin etkisi bir iç durum üzerinden aktarılır. Mamba bazı durum parametrelerini girdiye bağlı seçerek hangi bilginin taşınacağını konuma göre ayarlar. Seçici tarama, tekrarlı hesabı paralel eğitim için uygun biçimde düzenler.",
+    "practice": "Küçük bir seçici yinelemeyi döngüyle yaz. Sabit ve girdiye bağlı güncelleme katsayılarını anahtar-değer hatırlama görevinde karşılaştır."
+  },
+  {
+    "id": "1609.02907",
+    "title": "Graph Convolutional Networks",
+    "url": "https://arxiv.org/abs/1609.02907",
+    "units": [
+      24
+    ],
+    "heading": "GCN · Graf komşularından özellik toplama",
+    "summary": "Kendine bağ eklenmiş komşuluk matrisini derecelerle normalize et. Her katmanda komşu temsilleri toplanır, öğrenilebilir dönüşüm ve aktivasyon uygulanır. Düğümlerin sırası değişse bile sonuç aynı permütasyonu izlemelidir.",
+    "practice": "Üç düğümlü bir graf için tek adımı elle hesapla. Düğümleri yeniden sırala ve sonuçların aynı biçimde permüte olduğunu test et."
+  },
+  {
+    "id": "2002.05709",
+    "title": "SimCLR",
+    "url": "https://arxiv.org/abs/2002.05709",
+    "units": [
+      25
+    ],
+    "heading": "SimCLR · İki görünümle karşıt öğrenme",
+    "summary": "Her örnek için iki rastgele dönüşüm üret. Aynı örneğin temsillerini projeksiyon uzayında yaklaştır, batch içindeki diğer örnekleri negatif çift olarak kullan. Veri dönüşümü, projeksiyon başı ve sıcaklık deneyin önemli parçalarıdır.",
+    "practice": "Renk dönüşümünü tek başına değiştir. Omurgayı dondurup aynı doğrusal sınıflandırıcı ve sınırlı etiketle iki koşulu ölç."
+  },
+  {
+    "id": "1312.6114",
+    "title": "Auto-Encoding Variational Bayes",
+    "url": "https://arxiv.org/abs/1312.6114",
+    "units": [
+      26
+    ],
+    "heading": "VAE · Yeniden parametreleme ile olasılıksal kodlama",
+    "summary": "Kodlayıcı gizli değişken için ortalama ve varyans tahmin eder. z = μ + σ·ε biçimi rassallığı ε’ya taşır ve μ ile σ üzerinden türev alınmasını sağlar. Eğitimde yeniden oluşturma terimi ile öncül dağılıma olan KL uzaklığı birlikte kullanılır.",
+    "practice": "İki boyutlu gizli uzayda küçük bir VAE eğit. Yeniden oluşturma ve KL terimlerini ayrı izle, öncülden örneklenen görüntüleri raporla."
+  },
+  {
+    "id": "1704.00028",
+    "title": "WGAN-GP",
+    "url": "https://arxiv.org/abs/1704.00028",
+    "units": [
+      26
+    ],
+    "heading": "WGAN-GP · Gradyan cezasıyla critic eğitimi",
+    "summary": "Critic gerçek ve model örneklerini skorlar. WGAN-GP, gerçek ile üretilmiş örnekler arasında seçilen noktalarda girdi gradyan normu için ceza ekler. Amaç, ağırlık kırpma yerine daha kararlı bir Lipschitz kısıtı yaklaşımı kullanmaktır.",
+    "practice": "İki boyutlu bir dağılımda critic skorunu görselleştir. Ağırlık kırpma ve gradyan cezasını aynı üretici ve adım bütçesiyle karşılaştır."
+  },
+  {
+    "id": "2006.11239",
+    "title": "DDPM",
+    "url": "https://arxiv.org/abs/2006.11239",
+    "units": [
+      27
+    ],
+    "heading": "DDPM · Gürültüyü adım adım geri alma",
+    "summary": "İleri süreç örneğe belirli bir takvimle Gauss gürültüsü ekler. Ağ gürültülü örnek ve zaman adımından eklenen gürültüyü tahmin edebilir. Örneklemede gürültüden başlayıp öğrenilmiş ters adımlar uygulanır.",
+    "practice": "İki boyutlu oyuncak veride farklı t değerlerinin gürültü seviyesini çiz. Eğitim kaybıyla üretilen örneklerin kapsadığı dağılımı ayrı değerlendir."
+  },
+  {
+    "id": "2010.02502",
+    "title": "DDIM",
+    "url": "https://arxiv.org/abs/2010.02502",
+    "units": [
+      27
+    ],
+    "heading": "DDIM · Daha az adımla difüzyon örnekleme",
+    "summary": "DDIM, DDPM’nin öğrenilmiş gürültü tahmincisini farklı bir örnekleme sürecinde kullanabilir. Uygun ayarlarda ters adım deterministiktir. Adım sayısı ile örnek süresi ve kalitesi arasında deneysel bir denge vardır.",
+    "practice": "Aynı checkpoint ve başlangıç gürültüsüyle 10, 25 ve 50 adım dene. Kalite metriğini ve tahminci çağrısı başına süreyi raporla."
+  },
+  {
+    "id": "2210.02747",
+    "title": "Flow Matching",
+    "url": "https://arxiv.org/abs/2210.02747",
+    "units": [
+      27
+    ],
+    "heading": "Flow Matching · Bir vektör alanıyla dağılım taşıma",
+    "summary": "Bir olasılık yolu seç ve modelin zamana bağlı hız alanını hedef hızla eşleştir. Örnek üretirken başlangıç dağılımından başlayıp bu alanın ODE’sini çöz. Eğitimde ODE’yi her iterasyonda çözmeye gerek kalmaz.",
+    "practice": "İki basit 2B dağılım arasında doğrusal koşullu yollar oluştur. Euler adım sayısının örnek kalitesi ve çalışma süresine etkisini karşılaştır."
+  },
+  {
+    "id": "2103.00020",
+    "title": "CLIP",
+    "url": "https://arxiv.org/abs/2103.00020",
+    "units": [
+      28
+    ],
+    "heading": "CLIP · Görüntü ve metni aynı uzayda eşleme",
+    "summary": "Bir görüntü kodlayıcı ve bir metin kodlayıcı ortak bir temsil uzayı öğrenir. Eşleşmiş çiftin benzerliği batch’teki diğer çiftlere göre artırılır. Zero-shot sınıflandırmada sınıf betimlemeleri metin kodlayıcıdan geçirilerek görüntüyle karşılaştırılır.",
+    "practice": "Aynı etiketler için iki şablon kullan. Metin şablonuna göre doğruluğun ve karışıklık matrisinin nasıl değiştiğini ölç."
+  },
+  {
+    "id": "1707.06347",
+    "title": "PPO",
+    "url": "https://arxiv.org/abs/1707.06347",
+    "units": [
+      29
+    ],
+    "heading": "PPO · Politika güncellemesini sınırlama",
+    "summary": "Yeni ve eski politikanın seçilen eyleme verdiği olasılıkların oranı advantage ile çarpılır. PPO’nun kırpılmış amacı, oran belirli aralığın ötesine gittiğinde aşırı değişiklikten elde edilen yararı sınırlar.",
+    "practice": "CartPole’da sabit rollout bütçesiyle iki clip aralığı seç. Ortalama dönüş, yaklaşık KL ve clip fraction değerlerini birden çok seed ile karşılaştır."
+  },
+  {
+    "id": "2205.14135",
+    "title": "FlashAttention",
+    "url": "https://arxiv.org/abs/2205.14135",
+    "units": [
+      40,
+      47
+    ],
+    "heading": "FlashAttention · Dikkat hesabında bellek trafiği",
+    "summary": "Sorgu, anahtar ve değerler bloklar hâlinde işlenir. Çevrimiçi softmax ara maksimum ve normalizasyon toplamını güncelleyerek tam dikkat matrisinin yüksek bant genişlikli belleğe yazılmasını önler. Hesap tam dikkate karşılık gelir, kayan nokta sırası değişebilir.",
+    "practice": "Küçük bir CPU örneğinde bloklu softmax’ı doğrudan softmax ile karşılaştır. GPU’da aynı dtype ve maskeyle bellek ve süreyi ölç."
+  },
+  {
+    "id": "2001.06782",
+    "title": "Gradient Surgery for Multi-Task Learning",
+    "url": "https://arxiv.org/abs/2001.06782",
+    "units": [
+      43
+    ],
+    "heading": "PCGrad · Çatışan görev gradyanları",
+    "summary": "İki görevin gradyanlarının nokta çarpımı negatif olduğunda bir görev gradyanının çatışan bileşeni diğerine dik düzleme yansıtılır. Paylaşılan parametrelerin güncellemesi düzenlenmiş katkılardan oluşur.",
+    "practice": "İki boyutlu zıt gradyanlar ve birbirine yardımcı gradyanlar üzerinde projeksiyonu test et. Görev başına kayıpları ve gradyan kosinüsünü izle."
+  },
+  {
+    "id": "2106.09685",
+    "title": "LoRA",
+    "url": "https://arxiv.org/abs/2106.09685",
+    "units": [
+      44
+    ],
+    "heading": "LoRA · Düşük rank ile ince ayar",
+    "summary": "Büyük ağırlık W sabit tutulur. Öğrenilebilir küçük A ve B matrisleri çarpılarak düşük rank’lı ΔW güncellemesi oluşturulur. Ağırlık güncellemesini katmana birleştirmek çıkarımdaki ek işlemi kaldırabilir.",
+    "practice": "Aynı veriyle iki rank değeri dene. Eğitilebilir parametre sayısını, doğrulama skorunu ve birleştirilmiş katmanın çıktı paritesini ölç."
+  },
+  {
+    "id": "2305.18290",
+    "title": "DPO",
+    "url": "https://arxiv.org/abs/2305.18290",
+    "units": [
+      44
+    ],
+    "heading": "DPO · Tercih çiftlerinden doğrudan öğrenme",
+    "summary": "Her istem için tercih edilen ve edilmeyen yanıt bulunur. Öğrenilen politikanın bu iki yanıtın göreli log olasılığına etkisi sabit referans modelle karşılaştırılır. Eğitim hedefi tercih edilen yanıta verilen göreli ağırlığı artırır.",
+    "practice": "Küçük bir tercih veri setinde yanıt token’larının log olasılıklarını elle bir örnekte doğrula. Ayrı çiftlerde tercih başarısını ve yanıt uzunluklarını izle."
+  },
+  {
+    "id": "2105.04906",
+    "title": "VICReg",
+    "url": "https://arxiv.org/abs/2105.04906",
+    "units": [
+      47
+    ],
+    "heading": "VICReg · Temsil çökmesini varyansla önleme",
+    "summary": "İki görünümün temsilleri yakın tutulur. Varyans terimi her özelliğin batch içinde yeterli çeşitlilik taşımasını sağlar, kovaryans cezası özelliklerin fazlaca örtüşmesini azaltır.",
+    "practice": "Üç terimi ayrı kaydet. Varyans terimi kapatıldığında özellik standart sapmaları ve doğrusal probe başarısının ne yaptığını ölç."
+  },
+  {
+    "id": "2301.08243",
+    "title": "I-JEPA",
+    "url": "https://arxiv.org/abs/2301.08243",
+    "units": [
+      47
+    ],
+    "heading": "I-JEPA · Görsel parçaları temsil uzayında tahmin etme",
+    "summary": "Bağlam bloklarından, ayrılmış hedef bölgelerin temsilini tahmin eden bir model kurulur. Hedef piksel değerleri yerine bir kodlayıcının temsilleridir. Hedef blok ve bağlam geometrisi öğrenilecek ilişkileri etkiler.",
+    "practice": "Aynı eğitim bütçesiyle iki hedef blok boyutu seç. Kaybı ve dondurulmuş omurganın sınıflandırma başarısını birlikte raporla."
+  },
+  {
+    "id": "2303.04137",
+    "title": "Diffusion Policy",
+    "url": "https://arxiv.org/abs/2303.04137",
+    "units": [
+      47
+    ],
+    "heading": "Diffusion Policy · Eylem dizileri üretme",
+    "summary": "Politika gözlemle koşullanan bir difüzyon modeliyle bir eylem dizisi üretir. Dizinin bir bölümü uygulanır, yeni gözlem geldikçe yeniden planlanır. Yöntem aynı durumdan birden fazla geçerli hareket biçimini temsil edebilir.",
+    "practice": "Basit bir 2B hareket görevinde eylem ufkunu ve yeniden planlama sıklığını değiştir. Başarı oranı, gecikme ve yörünge çeşitliliğini ölç."
+  },
+  {
+    "id": "2104.14294",
+    "title": "DINO",
+    "url": "https://arxiv.org/abs/2104.14294",
+    "units": [
+      47
+    ],
+    "heading": "DINO · Etiketsiz kendinden damıtma",
+    "summary": "Öğrenci ağ, farklı kırpımlar için öğretmenin dağılımına yaklaşır. Öğretmen, öğrenci ağırlıklarının hareketli ortalamasıyla güncellenir. Merkezleme ve sıcaklık ayarı temsillerin çökmesini önlemeye yardımcı olur.",
+    "practice": "Öğretmen sıcaklığını tek değişken olarak seç. Temsil entropisini, yakın komşu doğruluğunu ve eğitim kaybını birlikte kaydet."
+  },
+  {
+    "id": "2111.06377",
+    "title": "Masked Autoencoders",
+    "url": "https://arxiv.org/abs/2111.06377",
+    "units": [
+      47
+    ],
+    "heading": "Masked Autoencoders · Maskeli görüntü yamalarını onarma",
+    "summary": "Kodlayıcı yalnızca görünür yamaları işler. Daha hafif kod çözücü, maskeli konumların piksel yamalarını tahmin eder. Yüksek maske oranı, öğrenmek için çevredeki yapının kullanılmasını teşvik eder.",
+    "practice": "İki maske oranını eşit epoch ve model boyutuyla karşılaştır. Yeniden oluşturma kaybını ve dondurulmuş kodlayıcının başarısını ayrı değerlendir."
+  },
+  {
+    "id": "cleanrl",
+    "title": "CleanRL",
+    "url": "https://github.com/vwxyzjn/cleanrl",
+    "units": [
+      29
+    ],
+    "heading": "CleanRL · Tek dosyada RL eğitim akışı",
+    "summary": "Bir algoritmanın ortam etkileşimi, veri saklama, güncelleme ve metriklerini aynı dosyada izle. PPO’da rollout sırasında saklanan eski log olasılığı, eğitim tekrarlarında yeni log olasılığı ile karşılaştırılır.",
+    "practice": "Küçük bir ortamda script yapısını takip et. Sonlanan ve süre sınırına ulaşan bölümleri ayırıp bootstrap hedeflerinin nasıl değiştiğini sına."
+  }
+]

@@ -15,15 +15,15 @@ Bu rehber, temel Python ve derin öğrenme kavramlarına aşina olduğunu varsay
 
 ## Rehberi kullanma
 
-Başka derin öğrenme framework'lerine aşinaysan PyTorch API'sine hızlıca alışmak için [Hızlı Başlangıç](https://docs.pytorch.org/tutorials/beginner/basics/quickstart_tutorial.html) ile başla. Framework'lerle ilk kez çalışıyorsan adım adım dizinin ilk bölümüne, Tensor'lar bölümüne geç.
+Başka derin öğrenme framework'lerine aşinaysan PyTorch API'sine hızlıca alışmak için [Hızlı Başlangıç](pytorch-basics-tr.html#hizli-baslangic) ile başla. Framework'lerle ilk kez çalışıyorsan adım adım dizinin ilk bölümüne, Tensor'lar bölümüne geç.
 
 1. [Tensor'lar (Türkçe)](#tensorlar)
-2. [Veri setleri ve DataLoader'lar](https://docs.pytorch.org/tutorials/beginner/basics/data_tutorial.html)
-3. [Dönüşümler](https://docs.pytorch.org/tutorials/beginner/basics/transforms_tutorial.html)
-4. [Model kurma](https://docs.pytorch.org/tutorials/beginner/basics/buildmodel_tutorial.html)
-5. [Autograd](https://docs.pytorch.org/tutorials/beginner/basics/autogradqs_tutorial.html)
-6. [Optimizasyon](https://docs.pytorch.org/tutorials/beginner/basics/optimization_tutorial.html)
-7. [Model kaydetme ve yükleme](https://docs.pytorch.org/tutorials/beginner/basics/saveloadrun_tutorial.html)
+2. [Veri setleri ve DataLoader'lar](pytorch-basics-tr.html#veri-setleri)
+3. [Dönüşümler](pytorch-basics-tr.html#donusumler)
+4. [Model kurma](pytorch-basics-tr.html#sinir-agi)
+5. [Autograd](pytorch-basics-tr.html#autograd)
+6. [Optimizasyon](pytorch-basics-tr.html#optimizasyon)
+7. [Model kaydetme ve yükleme](pytorch-basics-tr.html#kaydetme)
 
 ## Tensor'lar
 

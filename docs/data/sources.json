@@ -7,7 +7,17 @@
     "units": "2, 4, 5, 22, 23, 29",
     "read": "Önce Fundamentals egzersizlerinden shape ve indexing alıştırmalarını çöz. Ardından Transformer Interpretability tarafında attention pattern’lerini küçük bir modelde incele.",
     "practice": "Aynı batch’te her örnek için hedef token skorunu önce döngüyle, sonra gather ile seç. İki uygulamayı boş batch ve yinelenen indekslerle karşılaştır.",
-    "check": "Testleri önce oku ve girdi/çıktı sözleşmesini yaz. Testin geçtiği örneklerin dışına aynı invarianta sahip en az bir örnek ekle."
+    "check": "Testleri önce oku ve girdi/çıktı sözleşmesini yaz. Testin geçtiği örneklerin dışına aynı invarianta sahip en az bir örnek ekle.",
+    "sections": [
+      [
+        "Tensor alıştırmalarını sözleşmeyle çöz",
+        "Bir örnek için logits matrisi [B,V] ve hedef indisleri [B] olsun. Önce her satırdan tek değeri döngüyle al. Ardından indisleri [B,1] yapıp `gather(1, index)` uygula ve son boyutu kaldır. Aynı indis tüm satırlarda kullanılacaksa daha basit bir sütun dilimi yeterli olabilir. Tekrarlı indisler aynı değerleri birden fazla kez seçebilir."
+      ],
+      [
+        "Dikkat ağırlıklarını yorumla",
+        "Bir dikkat başında sorgu ve anahtarlar [B,H,T,D] biçimindeyse çarpım [B,H,T,T] verir. Son eksende softmax, her sorgu için anahtarlar üzerinde bir dağılım üretir. Nedensel dil modelinde gelecekteki anahtarları softmax öncesinde maskele. Bir satırın toplamını, geleceğe düşen ağırlığı ve maskesiz sürümün farkını ölç."
+      ]
+    ]
   },
   {
     "name": "Stanford CS336 – 2026",
@@ -17,7 +27,17 @@
     "units": "23, 30, 32, 35, 45",
     "read": "Temel dil modeli bileşenleriyle başla. Tokenizer, veri akışı, forward ve training loop çalışır hâle gelince sistem optimizasyonuna geç.",
     "practice": "Küçük bir corpus üzerinde aynı veri sırasıyla iki eğitim çalıştır. Token başına loss, adım süresi ve peak memory ölç.",
-    "check": "Model boyutu sabitken sequence length’in dikkat maliyetine etkisini ölç. Tokenizer’ı değiştirirsen token başına loss karşılaştırmasının nasıl etkilendiğini tartış."
+    "check": "Model boyutu sabitken sequence length’in dikkat maliyetine etkisini ölç. Tokenizer’ı değiştirirsen token başına loss karşılaştırmasının nasıl etkilendiğini tartış.",
+    "sections": [
+      [
+        "Bir dil modelinin verisini tanımla",
+        "BPE eğitiminde önce komşu sembol çiftlerinin sıklığı sayılır, ardından sık çiftler yinelemeli olarak birleştirilir. Model eğitiminde tokenizer’dan gelen bir diziyi girdide ve hedefte bir konum kaydır. Örneğin [7, 9, 4, 2] dizisinden X=[7, 9, 4], y=[9, 4, 2] elde edilir. Her logit vektörü sıradaki token’ın sözlükteki skorlarını verir."
+      ],
+      [
+        "Ölçekleme deneyini kur",
+        "Model parametresi, işlenen token sayısı, adım süresi ve peak bellek kullanımını ayrı kaydet. Farklı tokenlaştırmalarda token başına kayıp aynı ölçü birimini ifade etmeyebilir. Aynı tokenizer ve veri bölmesiyle karşılaştır veya byte başına kayıp gibi ortak bir ölçüm tanımla. Derleme ve ısınma adımlarını zamanlamadan ayır."
+      ]
+    ]
   },
   {
     "name": "Learn PyTorch – Daniel Bourke",
@@ -27,7 +47,17 @@
     "units": "2, 9, 11, 15, 19, 20",
     "read": "Fundamentals ve Workflow ile tensor, eğitim, değerlendirme ve kayıt adımlarını sırayla izle. Classification ve Computer Vision bölümlerini küçük veriyle tamamla.",
     "practice": "Bir batch için logits ve target shape’lerini yaz. Eğitim döngüsünü tek bir batch’i overfit edebilecek şekilde çalıştır.",
-    "check": "Kayıt öncesi ve yükleme sonrası aynı girdiden gelen logits’i karşılaştır. eval modunu ve eğitim verisi normalizasyonunu sabitle."
+    "check": "Kayıt öncesi ve yükleme sonrası aynı girdiden gelen logits’i karşılaştır. eval modunu ve eğitim verisi normalizasyonunu sabitle.",
+    "sections": [
+      [
+        "Eğitim iş akışının biçimlerini doğrula",
+        "Bir görüntü sınıflandırıcısında X çoğu zaman [N,C,H,W], ham skorlar [N,K], etiketler ise uzun tamsayı ve [N] biçimindedir. `CrossEntropyLoss` bu ham skorlarla çalışır. Kayıp hesaplanıp `backward()` çağrıldıktan sonra optimizer parametreleri değiştirir. Tek batch’i tekrar tekrar eğitmek veri ve eğitim kodunu birlikte sınayan hızlı bir kontroldür."
+      ],
+      [
+        "Kaydet ve aynı tahmini yeniden üret",
+        "Model yapısını kodda tanımla, ağırlıkları `state_dict()` ile kaydet. Aynı modeli yeniden oluşturup durumu yükle. İki model de `eval()` modundayken sabit bir girdi üzerinde `torch.testing.assert_close` çağır. Modelle birlikte sınıf sırası, normalizasyon ve giriş boyutunu da kaydet."
+      ]
+    ]
   },
   {
     "name": "CMU Deep Learning Systems",
@@ -37,7 +67,17 @@
     "units": "7, 8, 37, 41, 42",
     "read": "Otomatik türev ve hesaplama grafıyla başla. Needle ödevlerinin ilerleyişini takip ederek tensor, backend ve operator registration kavramlarını eşleştir.",
     "practice": "Bir skaler Value nesnesiyle toplama ve çarpma yaz. Aynı parametre iki kola bağlandığında gradient katkılarının toplandığını test et.",
-    "check": "Bir matmul için referans uygulamayı ve backend seçimini ayrı test et. Forward ve backward paritesini farklı shape’lerde raporla."
+    "check": "Bir matmul için referans uygulamayı ve backend seçimini ayrı test et. Forward ve backward paritesini farklı shape’lerde raporla.",
+    "sections": [
+      [
+        "Türev motorunu küçük bir grafla kur",
+        "Bir Value nesnesi sayıyı, ebeveynlerini ve yerel geri geçiş fonksiyonunu saklar. `y = x*x + x` için x=3 iken çıktı 12, türev 7’dir. Aynı x düğümüne farklı yollardan ulaşıldığı için geri dönüşler `+=` ile toplanmalıdır. Düğümleri topolojik sıraya koy ve çıktıdan geriye dolaş."
+      ],
+      [
+        "Tensor motoruna geç",
+        "Skaler motordan sonra tensorda shape, stride ve aygıt bilgilerini ayrı tut. Yayınlamayla genişletilmiş bir girdinin gradyanı, genişletilen eksenler boyunca toplanarak özgün biçime indirilir. Örneğin [2,3] + [3] işleminde ikinci terim iki satırdan katkı alır. Aynı testi NumPy ileri geçişi ve PyTorch geri geçişiyle karşılaştır."
+      ]
+    ]
   },
   {
     "name": "Dive into Deep Learning",
@@ -49,8 +89,18 @@
     "practice": "İki boyutlu cross-correlation hesabını döngüyle yaz. Daha sonra aynı kernel valid padding ile framework sonucuyla karşılaştır.",
     "check": "Stride ve padding değiştiğinde çıktı boyutunu hesapla. Aynı batch’te kanal sırası da değişirse gereken dönüşümü yaz.",
     "extra": [
-      "Türkçe Dive into Deep Learning",
-      "https://tr.d2l.ai/"
+      "Dive into Deep Learning · Türkçe kitap deposu",
+      "https://github.com/d2l-ai/d2l-tr"
+    ],
+    "sections": [
+      [
+        "Çarpım şeklinden konvolüsyona",
+        "Bir matris satırını diğer matrisin sütunuyla iç çarpıma soktuğunda ortak eksen toplanır. İki boyutlu çapraz korelasyonda aynı iç çarpım pencere konumlarının her biri için yapılır. Stride 1, padding 0 için 4×4 giriş ve 3×3 çekirdek 2×2 çıktı üretir. Önce dört pencereyi elle yaz."
+      ],
+      [
+        "Gradyanın neyi değiştirdiğini izle",
+        "Cebirsel türevi küçük bir değerle doğrula. f(x)=x² için merkezî fark (f(x+ε)−f(x−ε))/(2ε) yaklaşık 2x verir. Çok küçük ε, kayan nokta yuvarlaması yüzünden karşılaştırmayı bozabilir. Aynı ağırlık için elle türevi, sayısal türevi ve autograd sonucunu yan yana yaz."
+      ]
     ]
   },
   {
@@ -61,7 +111,17 @@
     "units": "2, 3, 4, 5, 7, 31, 34",
     "read": "Aradığın fonksiyonun signature, shape ve dtype sözleşmesini oku. API davranışını test etmek istediğin PyTorch sürümünü kaydet.",
     "practice": "gather, index_select ve take_along_dim için aynı küçük matrisi kullan. Paylaşılan indeks ve her satıra özel indeks durumunu ayır.",
-    "check": "API’nin kabul ettiği negatif eksen, boş indeks, device ve dtype durumlarını ayrı ayrı deneyerek bir test tablosu çıkar."
+    "check": "API’nin kabul ettiği negatif eksen, boş indeks, device ve dtype durumlarını ayrı ayrı deneyerek bir test tablosu çıkar.",
+    "sections": [
+      [
+        "API sayfasından sözleşme çıkar",
+        "Bir fonksiyonu kullanmadan önce girdinin dtype ve device koşulunu, eksen argümanını ve çıktı şeklini yaz. `gather` çıktısı indeksin şeklindedir. `index_select` seçilen eksende aynı bir boyutlu indeks listesini bütün dilimlere uygular. Bu ayrım satır başına farklı sınıf skoru seçerken önemlidir."
+      ],
+      [
+        "Sürüm davranışını doğrula",
+        "Hata mesajı ararken kullandığın `torch.__version__` değerini raporla. Pozitif ve negatif eksenleri, boş seçimleri, tamsayı ile kayan nokta indislerini, aygıt eşleşmesini ve gradient davranışını ayrı girdilerle sına. Küçük bir karşılaştırma matrisi sonucu yeniden üretilebilir kılar."
+      ]
+    ]
   },
   {
     "name": "PyTorch Tutorials",
@@ -73,8 +133,18 @@
     "practice": "CPU tensor ve NumPy dizisinin bellek paylaşımını iki yönde test et. Sonra dönüşümden önce kopya alan bir örneği dene.",
     "check": "Bir model ağırlığını kaydet, yeni model nesnesine yükle ve sabit girdide parite testi kur.",
     "extra": [
-      "Türkçe çeviri · Learn the Basics",
+      "Temel Bilgiler dizisi · Türkçe",
       "./sources/pytorch-tr.html"
+    ],
+    "sections": [
+      [
+        "Altı adımlı sınıflandırma",
+        "Görselleri gerekli dtype’a ve aralığa dönüştür, batch oluştur, bir modül tanımla, eğitim parametrelerini optimize et, ayrı veride performansı ölç ve ağırlıkları yükleyerek tahmini doğrula. `model.eval()` katman davranışını, `torch.no_grad()` türev kaydını değiştirir. Çıkarımda ikisini birlikte kullan."
+      ],
+      [
+        "İlk PyTorch deneyi",
+        "İki elemanlı bir CPU tensor’ını `numpy()` ile diziye çevir. Bir tarafta in-place güncelleme yap ve diğer taraftaki değeri incele. Bağımsız bellek gerektiğinde açıkça kopyala. Aynı deneyi eğitilmiş bir modelin tek batch logitlerini karşılaştıran bir testle genişlet."
+      ]
     ]
   },
   {
@@ -85,7 +155,21 @@
     "units": "3, 4, 5, 6",
     "read": "Küçük şekillerle başla. Her soruda önce açık döngülü referans yaz. Vektörize adımda her ara girdinin shape’ini etiketle.",
     "practice": "Pairwise eşitlik maskesi üret. Bir [N] ve bir [M] vektörden yayınlama ile [N,M] çıktı al. N veya M=0 durumunu dene.",
-    "check": "Birden fazla yaklaşım arasında bellek maliyetini karşılaştır. Ara matris üreten çözümün boyutu N ve M ile nasıl büyüyor?"
+    "check": "Birden fazla yaklaşım arasında bellek maliyetini karşılaştır. Ara matris üreten çözümün boyutu N ve M ile nasıl büyüyor?",
+    "sections": [
+      [
+        "Bir tensor bulmacasını küçült",
+        "Her sorunun beklenen şeklini küçük bir örnekle yaz. [N] ile [M] eşitlik matrisi için birinci girdiyi [N,1], ikinciyi [1,M] boyutuna getir. PyTorch yayınlama ile [N,M] karşılaştırma üretir. N=2, M=3 seçip hangi hücrelerin doğru olduğunu önce elle hesapla."
+      ],
+      [
+        "Vektörizasyonun bellek maliyetini ölç",
+        "Vektörize kodun kısa olması daha az ara bellek kullandığı anlamına gelmez. Örneğin [N,1,D] ve [1,M,D] farkı [N,M,D] büyüklüğünde ara sonuç oluşturabilir. Kareli Öklid uzaklığı için norm toplamları ve bir matris çarpımıyla [N,M] doğrudan kurulabilir. Sayısal toleransı ve tekrar eden vektörleri test et."
+      ]
+    ],
+    "extra": [
+      "21 Tensor Puzzles bulmacası · Türkçe",
+      "./sources/tensor-puzzles-tr.html"
+    ]
   },
   {
     "name": "Karpathy – Zero to Hero",
@@ -99,6 +183,16 @@
     "extra": [
       "Türkçe çeviri · micrograd",
       "./sources/micrograd-tr.html"
+    ],
+    "sections": [
+      [
+        "Skaler geriye yayılım",
+        "x=2, w=−3, b=1 iken z=xw+b=−5. y=z² için dy/dz=−10 ve dy/dw=−20. Geri yayılımda her düğüm kendi yerel türevini gelen katkıyla çarpar. Yaprak düğüm birden fazla kola bağlıysa katkılar toplanır. Aynı grafı bir skaler motor ve PyTorch’la kur."
+      ],
+      [
+        "Karakter dil modeline geç",
+        "Bigram modelinde her karakterden sonra hangi karakterin geldiğini say. Satırları normalize ederek sonraki karakter dağılımını elde et. Seyrek satırlarda örnek bir yumuşatma uygula. Sonra aynı probleme öğrenilebilir bir ağırlık matrisiyle yaklaş ve held-out log kayıplarını karşılaştır."
+      ]
     ]
   },
   {
@@ -109,7 +203,17 @@
     "units": "32, 38, 39, 40, 41",
     "read": "Profiling ve kernel performansı oturumlarından başla. Ölçüm yöntemlerini anladıktan sonra matmul veya fused operator örneğine geç.",
     "practice": "İki boyutta contiguous ve transposed girdide aynı reduction işlemini ölç. Warm-up ve GPU senkronizasyonunu açıkça uyguladığını doğrula.",
-    "check": "Bant genişliği ve hesaplama sınırlarını ayırmak için iş boyutunu tarayıp farklı shape ve dtype’larla sonuçları kaydet."
+    "check": "Bant genişliği ve hesaplama sınırlarını ayırmak için iş boyutunu tarayıp farklı shape ve dtype’larla sonuçları kaydet.",
+    "sections": [
+      [
+        "GPU zamanını doğru ölç",
+        "CUDA başlatmaları genellikle asenkrondur. CPU duvar saatini senkronizasyon yapmadan okursan kernel süresi yerine komut gönderme süresini ölçebilirsin. Önce birkaç ısınma çalıştırması yap, CUDA event’leri veya uygun bir benchmark aracıyla ölç. Cihaz, dtype, veri şekli, tekrar sayısı ve ölçülen birimi yaz."
+      ],
+      [
+        "Bellek bant genişliği ve aritmetik",
+        "Vektör toplamada her eleman için iki giriş okunur, bir çıkış yazılır ve tek toplama yapılır. Bu nedenle süreyi çoğu durumda bellek trafiği belirler. Aynı işlemi zincir hâlinde ve birleştirilmiş bir kernel ile çalıştırıp belleğe gidip gelen ara sonuçların etkisini ölç."
+      ]
+    ]
   },
   {
     "name": "Triton Tutorials",
@@ -119,7 +223,17 @@
     "units": "38, 39, 40, 41",
     "read": "Vector Addition örneğinde program id, block ve mask kullanımını öğren. Sonra fused softmax veya matmul örneğine geç.",
     "practice": "Block size’ın tam katı olmayan eleman sayısında masked load/store ile sınır kontrolünü test et. PyTorch ile numerik pariteyi ölç.",
-    "check": "Farklı block size ve dtype’lar için doğruluk ve latency tablosu üret. Küçük girdide launch overhead etkisini ayır."
+    "check": "Farklı block size ve dtype’lar için doğruluk ve latency tablosu üret. Küçük girdide launch overhead etkisini ayır.",
+    "sections": [
+      [
+        "Maskeli vektör toplama",
+        "Triton’da bir program, bir grup bitişik elemanı işleyebilir. `tl.program_id(0)` ile blok başlangıcını, `tl.arange` ile blok içi indisleri üret. Eleman sayısı blok boyutuna tam bölünmüyorsa `offsets < n` maskesiyle taşan elemanların okunmasını ve yazılmasını önle."
+      ],
+      [
+        "Küçükten füzyona",
+        "Torch referansıyla önce tam blok, sonra eksik son blok ve bir eleman için doğruluğu kontrol et. Bir satır softmax’ında taşmayı önlemek için önce satır maksimumunu çıkar. Girdi satırı bir programın donanım sınırlarına sığdığında ara üstel değerler ve normalizasyon tek kernel’de birleştirilebilir."
+      ]
+    ]
   },
   {
     "name": "NVIDIA CUDA Programming Guide",
@@ -129,7 +243,17 @@
     "units": "32, 37, 38, 39",
     "read": "Thread hierarchy ve bellek hiyerarşisiyle başla. Global ve shared memory erişimi ile eşzamanlama örneklerini ayrı ayrı takip et.",
     "practice": "Bir diziyi thread i başına bir eleman olacak şekilde işle. Grid boyutunu değiştirip kuyruk elemanlarında sınır kontrolünü doğrula.",
-    "check": "Ardışık ve stride’lı erişimi aynı eleman sayısında karşılaştır. Profil raporunda kernel süresi ve ölçüm koşullarını açıkla."
+    "check": "Ardışık ve stride’lı erişimi aynı eleman sayısında karşılaştır. Profil raporunda kernel süresi ve ölçüm koşullarını açıkla.",
+    "sections": [
+      [
+        "Kernel çalışma modelini oku",
+        "Bir CUDA grid bloklardan, her blok thread’lerden oluşur. Bir boyutlu global indis `blockIdx.x * blockDim.x + threadIdx.x` ile hesaplanır. Sınır koruması küçük ve düzensiz boyutlar için gerekir. Blok içi thread’ler shared memory kullanabilir ve blok bariyeriyle eşzamanlanabilir."
+      ],
+      [
+        "Yerleşim ve bellek erişimi",
+        "Komşu thread’ler komşu adreslere eriştiğinde istekler daha verimli biçimde birleştirilebilir. Bir matris transpozunda doğrudan yazılım, okuma ve yazmadan yalnızca birini bitişik yapabilir. Shared memory’de tile kullanarak ikisini de iyileştirmeyi dene. Bank çakışması ve senkronizasyon maliyetini ölçümde izle."
+      ]
+    ]
   },
   {
     "name": "Hugging Face Learn",
@@ -139,7 +263,17 @@
     "units": "23, 28, 30, 44, 45",
     "read": "LLM Course ile tokenizer çıktısı, special token, attention mask ve padding ilişkisini takip et. Pretrained model çağrısından sonra değerlendirme akışına geç.",
     "practice": "İki farklı uzunluktaki girdiyi bir batch’e pad et. attention_mask değerlerini yaz ve batch/tekil çıkarım sonuçlarını karşılaştır.",
-    "check": "Veriyi böldükten sonra yalnızca train split’inde ön işleme parametrelerini öğren. Padding stratejisi değiştiğinde valid token sayısını ölç."
+    "check": "Veriyi böldükten sonra yalnızca train split’inde ön işleme parametrelerini öğren. Padding stratejisi değiştiğinde valid token sayısını ölç.",
+    "sections": [
+      [
+        "Tokenizer ve model birbirine bağlıdır",
+        "Tokenizer, metni modelin sözlüğündeki kimliklere çevirir. Batch padding işlemi dizileri ortak uzunluğa getirir. Attention mask, padding konumlarını işaretler. Aynı metinde token dizisinin uzunluğu ile karakter sayısı genellikle farklıdır. Modelle üretilen tokenizer yapılandırmasını beraber kullan."
+      ],
+      [
+        "Çıkarımı küçük bir örnekle incele",
+        "Önceden eğitilmiş bir modelden logits al ve ilgili konumun en büyük skorunu incele. Bir örneği tek başına ve pad edilmiş batch içinde işleyip geçerli konumdaki sonucu toleransla karşılaştır. Sınıflandırmada etiket eşlemesini model yapılandırmasından, metin üretiminde kesme ve pad kurallarını tokenizer’dan doğrula."
+      ]
+    ]
   },
   {
     "name": "fast.ai",
@@ -149,7 +283,17 @@
     "units": "12, 15, 18, 19, 25",
     "read": "İlk uygulamada uçtan uca bir model eğit. Sonraki geçişte fast.ai API’sinin arkasındaki data pipeline ve train loop’u incele.",
     "practice": "Küçük bir görüntü sınıflandırma veri setinde train ve validation bölümlerini sabitle. Augmentation’lı ve augmentation’sız koşulları karşılaştır.",
-    "check": "Sonuç farkını seed, transform ve split’e bağlı olarak kaydet. Tek bir run üzerinden genel bir sonuç çıkarma."
+    "check": "Sonuç farkını seed, transform ve split’e bağlı olarak kaydet. Tek bir run üzerinden genel bir sonuç çıkarma.",
+    "sections": [
+      [
+        "Önce çalışan bir başlangıç modeli",
+        "Problem türünü ve başarı ölçütünü sabitle. Veri setini önce gözle incele, basit bir model kur ve doğrulama kümesinde ölç. Sınıf dengesizliğinde accuracy tek başına yetersiz kalabilir. Karışıklık matrisinden sık hata türlerini çıkar ve sonraki deneyi bir hipotezle başlat."
+      ],
+      [
+        "Transfer öğrenmesinde iki deney",
+        "Aynı veri bölmesiyle önce önceden eğitilmiş omurgayı dondurup yalnızca son katmanı eğit. Ardından tüm ağı düşük öğrenme oranıyla ince ayarla. Eğitim süresi, doğrulama skoru ve rastgele başlangıç değişimini kaydet. Augmentation yalnızca eğitim tarafında uygulanmalıdır."
+      ]
+    ]
   },
   {
     "name": "Full Stack Deep Learning",
@@ -159,6 +303,16 @@
     "units": "17, 18, 32, 46, 47",
     "read": "Model eğitimi ve vereceği kararlar için bir baseline oluştur. Daha sonra experiment tracking, deployment ve monitoring okumasını ekle.",
     "practice": "Eğitim dosyanı konfigürasyon, dataset sürümü ve seed kaydedecek biçimde kur. İkinci çalıştırmanın sonuçlarını ilk koşuyla karşılaştır.",
-    "check": "Dağıtımda latency bütçesi, hatalı veri ve model regresyonu için kabul kriterleri yaz. Bir küçük yük testiyle bunları dene."
+    "check": "Dağıtımda latency bütçesi, hatalı veri ve model regresyonu için kabul kriterleri yaz. Bir küçük yük testiyle bunları dene.",
+    "sections": [
+      [
+        "Deney ile ürünü tesadüften ayır",
+        "Bir deney için veri sürümü, kod revizyonu, ortam ve model ayarlarını sakla. Değişen tek değişkeni ve ölçülecek metriği yaz. Kaydedilen model aynı ön işlemeyi yeniden kullanmalı. Tutarlı giriş ve çıkış sözleşmesi deployment öncesinde küçük bir entegrasyon testiyle doğrulanabilir."
+      ],
+      [
+        "Serving performansını ölç",
+        "Tek bir istek ve eşzamanlı bir grup istek için gecikme ve throughput farklı bilgi verir. Isınma, batch boyutu, p50 ve p95 gecikme ile hata oranını birlikte raporla. Yeni modelin cevaplarını sabit bir referans kümesinde eski sürümle karşılaştır ve sürüm bilgisini çıkışa bağlayabil."
+      ]
+    ]
   }
 ]

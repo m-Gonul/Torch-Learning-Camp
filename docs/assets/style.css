@@ -89,7 +89,7 @@ a.card:hover { border-color:#6c586e; background:var(--panel-raised); }
 .page-head { margin-bottom:24px; }
 .page-head h1 { margin:.15em 0 .25em; }
 .controls { display:flex; flex-wrap:wrap; gap:10px; margin:15px 0; }
-.controls input { min-width:min(100%,240px); }
+.controls input:not([type="checkbox"]):not([type="range"]) { min-width:min(100%,240px); }
 input,select,textarea { color:var(--text); background:#15161e; border:1px solid var(--edge); border-radius:6px; padding:8px 11px; }
 input[type="range"] { accent-color:var(--orange); max-width:100%; }
 details { border:1px solid var(--edge); border-radius:8px; background:var(--panel); padding:10px 14px; margin-bottom:9px; }
@@ -107,6 +107,9 @@ details > summary + * { margin-top:12px; }
 .article { max-width:850px; }
 .article h2 { margin-top:1.25em; }
 .article ul,.article ol { padding-left:24px; }
+.source-reader h2 { scroll-margin-top:90px; }
+.source-reader pre code { color:inherit; }
+.source-reader .section-download { margin:0 0 1em; }
 .steps { display:flex; flex-wrap:wrap; gap:7px; margin:16px 0; }
 .steps span { background:#272533; border-radius:5px; padding:4px 9px; color:var(--purple); font:12px/1.55 var(--mono); }
 .editor textarea { display:block; width:100%; min-height:175px; resize:vertical; line-height:1.55; font-size:.9rem; tab-size:4; }
@@ -121,6 +124,8 @@ pre { background:#12131a; border:1px solid var(--edge); border-radius:7px; paddi
 .matrix { display:inline-grid; gap:4px; grid-template-columns:repeat(var(--cols,4),minmax(25px,1fr)); margin:5px 0 12px; }
 .matrix span { display:grid; place-items:center; padding:4px 7px; border:1px solid var(--edge); background:#242434; border-radius:4px; font:13px var(--mono); }
 .matrix .selected { color:#20131a; background:var(--orange); border-color:var(--orange); font-weight:bold; }
+.broadcast-matrices { display:flex; flex-wrap:wrap; gap:8px 20px; }
+.broadcast-matrices b { display:block; color:var(--orange-text); font-family:var(--mono); }
 dialog { padding:18px; width:min(570px,94vw); border:1px solid var(--edge); border-radius:12px; background:var(--panel); color:var(--text); }
 dialog::backdrop { background:#000a; }
 dialog form { display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:12px; }

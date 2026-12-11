@@ -1,0 +1,372 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Tensor Puzzles · Torch Learning Camp</title>
+  <link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<header class="top"><a class="brand" href="../#/"><span class="brand-mark" aria-hidden="true">↯</span>TorchCamp</a></header>
+<main>
+<article class="article source-reader">
+  <a href="../#/kaynaklar/8">← Kaynak rehberi</a>
+  <p class="eyebrow">Tensor Puzzles · Türkçe uyarlama</p>
+<h1 id="tensor-puzzles-21-tensor-bulmacası">Tensor Puzzles · 21 tensor bulmacası</h1>
+<p>Sasha Rush ve Marcos Treviso’nun alıştırmalarının Türkçe uyarlaması. PyTorch veya NumPy öğrenirken her işlem için hazır bir fonksiyon aramak kolaydır. Tensor işlemlerinin ve yayınlamanın temel kurallarıyla bu işlemlerin çoğunu kendin kurabilirsin. Her bulmaca, küçük ve sınanabilir bir girdi üzerinde bir kütüphane işlemini yeniden yazmanı ister.</p>
+<p><a href="https://colab.research.google.com/github/srush/Tensor-Puzzles/blob/main/Tensor%20Puzzlers.ipynb">Özgün notebook’u Colab’da aç</a> · <a href="https://youtu.be/Hafo7hIl8MU">Özgün çözüm videosu</a></p>
+<p>Önce notebook’un kurulum hücrelerini çalıştır. Alıştırma kodunu notebook’ta ilgili hücreye yapıştırabilir veya Türkçe metni burada okuyup doğrudan notebook’taki hücreyi düzenleyebilirsin. <code>*_spec</code> fonksiyonları beklenen davranışı döngüyle tarif eder. Kendi kodunu <code>raise NotImplementedError</code> satırının yerine yaz, sonra <code>run_test(test_…)</code> çağrısını çalıştır.</p>
+<h2 id="kurallar">Kurallar</h2>
+<ol type="1">
+<li>Yayınlamayı kullan. Örneğin [4] ve [5,1] biçimindeki iki tensor’un toplamı [5,4] biçimindedir.</li>
+<li>Her çözümü en fazla 79 karakterlik bir satıra sığdırmayı dene.</li>
+<li><code>@</code>, aritmetik, karşılaştırma, <code>.shape</code>, indeksleme ve önceki bulmacalarda tanımladığın fonksiyonları kullanabilirsin.</li>
+<li>Hazır <code>view</code>, <code>sum</code>, <code>take</code>, <code>squeeze</code> ve <code>tensor</code> çağrıları bulmaca çözümlerinde kapsam dışıdır.</li>
+<li>Başlangıç yardımcıları <code>arange</code> ve <code>where</code> ile döngü ve koşulun küçük tensor karşılıklarını kur.</li>
+</ol>
+<pre class="python"><code>def arange(i: int):
+    &quot;0 ile i arasındaki indisleri üret. i çıktıya dahil değildir.&quot;
+    return torch.tensor(range(i))
+
+def where(q, a, b):
+    &quot;q doğruysa a, yanlışsa b seç.&quot;
+    return (q * a) + (~q) * b</code></pre>
+<p>Yayınlama örneği. <code>arange(3)[:, None]</code> bir [3,1] sütunu, <code>arange(2)</code> bir [2] vektörü oluşturur. Toplam her satır değeriyle her sütun değerini birleştirir.</p>
+<ul>
+<li><a href="#bulmaca-1">1. ones</a></li>
+<li><a href="#bulmaca-2">2. sum</a></li>
+<li><a href="#bulmaca-3">3. outer</a></li>
+<li><a href="#bulmaca-4">4. diag</a></li>
+<li><a href="#bulmaca-5">5. eye</a></li>
+<li><a href="#bulmaca-6">6. triu</a></li>
+<li><a href="#bulmaca-7">7. cumsum</a></li>
+<li><a href="#bulmaca-8">8. diff</a></li>
+<li><a href="#bulmaca-9">9. vstack</a></li>
+<li><a href="#bulmaca-10">10. roll</a></li>
+<li><a href="#bulmaca-11">11. flip</a></li>
+<li><a href="#bulmaca-12">12. compress</a></li>
+<li><a href="#bulmaca-13">13. pad_to</a></li>
+<li><a href="#bulmaca-14">14. sequence_mask</a></li>
+<li><a href="#bulmaca-15">15. bincount</a></li>
+<li><a href="#bulmaca-16">16. scatter_add</a></li>
+<li><a href="#bulmaca-17">17. flatten</a></li>
+<li><a href="#bulmaca-18">18. linspace</a></li>
+<li><a href="#bulmaca-19">19. heaviside</a></li>
+<li><a href="#bulmaca-20">20. repeat (1d)</a></li>
+<li><a href="#bulmaca-21">21. bucketize</a></li>
+</ul>
+<h2 id="bulmaca-1">Bulmaca 1 · <code>ones</code></h2>
+<p>Bütün elemanları 1 olan bir vektör oluştur.</p>
+<p><a href="https://numpy.org/doc/stable/reference/generated/numpy.ones.html">ones</a> API başvurusu.</p>
+<pre class="python"><code>def ones_spec(out):
+    for i in range(len(out)):
+        out[i] = 1
+
+def ones(i: int) -&gt; TT[&quot;i&quot;]:
+    raise NotImplementedError
+
+test_ones = make_test(&quot;one&quot;, ones, ones_spec, add_sizes=[&quot;i&quot;])</code></pre>
+<h2 id="bulmaca-2">Bulmaca 2 · <code>sum</code></h2>
+<p>Bir vektördeki elemanların toplamını hesapla. Sonucu tek elemanlı bir vektör olarak döndür.</p>
+<p><a href="https://numpy.org/doc/stable/reference/generated/numpy.sum.html">sum</a> API başvurusu.</p>
+<pre class="python"><code>def sum_spec(a, out):
+    out[0] = 0
+    for i in range(len(a)):
+        out[0] += a[i]
+
+def sum(a: TT[&quot;i&quot;]) -&gt; TT[1]:
+    raise NotImplementedError
+
+
+test_sum = make_test(&quot;sum&quot;, sum, sum_spec)</code></pre>
+<h2 id="bulmaca-3">Bulmaca 3 · <code>outer</code></h2>
+<p>İki vektörün dış çarpımını hesapla. Çıktının her hücresi ilgili iki elemanın çarpımıdır.</p>
+<p><a href="https://numpy.org/doc/stable/reference/generated/numpy.outer.html">outer</a> API başvurusu.</p>
+<pre class="python"><code>def outer_spec(a, b, out):
+    for i in range(len(out)):
+        for j in range(len(out[0])):
+            out[i][j] = a[i] * b[j]
+
+def outer(a: TT[&quot;i&quot;], b: TT[&quot;j&quot;]) -&gt; TT[&quot;i&quot;, &quot;j&quot;]:
+    raise NotImplementedError
+
+test_outer = make_test(&quot;outer&quot;, outer, outer_spec)</code></pre>
+<h2 id="bulmaca-4">Bulmaca 4 · <code>diag</code></h2>
+<p>Kare matrisin ana köşegenini bir vektör olarak çıkar.</p>
+<p><a href="https://numpy.org/doc/stable/reference/generated/numpy.diag.html">diag</a> API başvurusu.</p>
+<pre class="python"><code>def diag_spec(a, out):
+    for i in range(len(a)):
+        out[i] = a[i][i]
+
+def diag(a: TT[&quot;i&quot;, &quot;i&quot;]) -&gt; TT[&quot;i&quot;]:
+    raise NotImplementedError
+
+
+test_diag = make_test(&quot;diag&quot;, diag, diag_spec)</code></pre>
+<h2 id="bulmaca-5">Bulmaca 5 · <code>eye</code></h2>
+<p>Birim matris oluştur. Ana köşegen 1, diğer elemanlar 0 olmalı.</p>
+<p><a href="https://numpy.org/doc/stable/reference/generated/numpy.eye.html">eye</a> API başvurusu.</p>
+<pre class="python"><code>def eye_spec(out):
+    for i in range(len(out)):
+        out[i][i] = 1
+
+def eye(j: int) -&gt; TT[&quot;j&quot;, &quot;j&quot;]:
+    raise NotImplementedError
+
+test_eye = make_test(&quot;eye&quot;, eye, eye_spec, add_sizes=[&quot;j&quot;])</code></pre>
+<h2 id="bulmaca-6">Bulmaca 6 · <code>triu</code></h2>
+<p>Üst üçgen matrisi oluştur. Ana köşegenin altında 0, üzerinde ve köşegende 1 olmalı.</p>
+<p><a href="https://numpy.org/doc/stable/reference/generated/numpy.triu.html">triu</a> API başvurusu.</p>
+<pre class="python"><code>def triu_spec(out):
+    for i in range(len(out)):
+        for j in range(len(out)):
+            if i &lt;= j:
+                out[i][j] = 1
+            else:
+                out[i][j] = 0
+
+def triu(j: int) -&gt; TT[&quot;j&quot;, &quot;j&quot;]:
+    raise NotImplementedError
+
+
+test_triu = make_test(&quot;triu&quot;, triu, triu_spec, add_sizes=[&quot;j&quot;])</code></pre>
+<h2 id="bulmaca-7">Bulmaca 7 · <code>cumsum</code></h2>
+<p>Vektörün birikimli toplamını hesapla.</p>
+<p><a href="https://numpy.org/doc/stable/reference/generated/numpy.cumsum.html">cumsum</a> API başvurusu.</p>
+<pre class="python"><code>def cumsum_spec(a, out):
+    total = 0
+    for i in range(len(out)):
+        out[i] = total + a[i]
+        total += a[i]
+
+def cumsum(a: TT[&quot;i&quot;]) -&gt; TT[&quot;i&quot;]:
+    raise NotImplementedError
+
+test_cumsum = make_test(&quot;cumsum&quot;, cumsum, cumsum_spec)</code></pre>
+<h2 id="bulmaca-8">Bulmaca 8 · <code>diff</code></h2>
+<p>İlk elemanı koru. Kalan her konuma mevcut eleman ile önceki elemanın farkını yaz.</p>
+<p><a href="https://numpy.org/doc/stable/reference/generated/numpy.diff.html">diff</a> API başvurusu.</p>
+<pre class="python"><code>def diff_spec(a, out):
+    out[0] = a[0]
+    for i in range(1, len(out)):
+        out[i] = a[i] - a[i - 1]
+
+def diff(a: TT[&quot;i&quot;], i: int) -&gt; TT[&quot;i&quot;]:
+    raise NotImplementedError
+
+test_diff = make_test(&quot;diff&quot;, diff, diff_spec, add_sizes=[&quot;i&quot;])</code></pre>
+<h2 id="bulmaca-9">Bulmaca 9 · <code>vstack</code></h2>
+<p>İki vektörü satır olarak üst üste koyarak matris oluştur.</p>
+<p><a href="https://numpy.org/doc/stable/reference/generated/numpy.vstack.html">vstack</a> API başvurusu.</p>
+<pre class="python"><code>def vstack_spec(a, b, out):
+    for i in range(len(out[0])):
+        out[0][i] = a[i]
+        out[1][i] = b[i]
+
+def vstack(a: TT[&quot;i&quot;], b: TT[&quot;i&quot;]) -&gt; TT[2, &quot;i&quot;]:
+    raise NotImplementedError
+
+
+test_vstack = make_test(&quot;vstack&quot;, vstack, vstack_spec)</code></pre>
+<h2 id="bulmaca-10">Bulmaca 10 · <code>roll</code></h2>
+<p>Vektörü bir konum sola kaydır. İlk elemanı sona taşı.</p>
+<p><a href="https://numpy.org/doc/stable/reference/generated/numpy.roll.html">roll</a> API başvurusu.</p>
+<pre class="python"><code>def roll_spec(a, out):
+    for i in range(len(out)):
+        if i + 1 &lt; len(out):
+            out[i] = a[i + 1]
+        else:
+            out[i] = a[i + 1 - len(out)]
+
+def roll(a: TT[&quot;i&quot;], i: int) -&gt; TT[&quot;i&quot;]:
+    raise NotImplementedError
+
+
+test_roll = make_test(&quot;roll&quot;, roll, roll_spec, add_sizes=[&quot;i&quot;])</code></pre>
+<h2 id="bulmaca-11">Bulmaca 11 · <code>flip</code></h2>
+<p>Vektörün eleman sırasını tersine çevir.</p>
+<p><a href="https://numpy.org/doc/stable/reference/generated/numpy.flip.html">flip</a> API başvurusu.</p>
+<pre class="python"><code>def flip_spec(a, out):
+    for i in range(len(out)):
+        out[i] = a[len(out) - i - 1]
+
+def flip(a: TT[&quot;i&quot;], i: int) -&gt; TT[&quot;i&quot;]:
+    raise NotImplementedError
+
+
+test_flip = make_test(&quot;flip&quot;, flip, flip_spec, add_sizes=[&quot;i&quot;])</code></pre>
+<h2 id="bulmaca-12">Bulmaca 12 · <code>compress</code></h2>
+<p>Maskenin seçtiği elemanları sol tarafta, özgün sıralarında topla. Kalan konumları sıfır olarak bırak.</p>
+<p><a href="https://numpy.org/doc/stable/reference/generated/numpy.compress.html">compress</a> API başvurusu.</p>
+<pre class="python"><code>def compress_spec(g, v, out):
+    j = 0
+    for i in range(len(g)):
+        if g[i]:
+            out[j] = v[i]
+            j += 1
+
+def compress(g: TT[&quot;i&quot;, bool], v: TT[&quot;i&quot;], i:int) -&gt; TT[&quot;i&quot;]:
+    raise NotImplementedError
+
+
+test_compress = make_test(&quot;compress&quot;, compress, compress_spec, add_sizes=[&quot;i&quot;])</code></pre>
+<h2 id="bulmaca-13">Bulmaca 13 · <code>pad_to</code></h2>
+<p>Hedef boyuta ulaşmak için vektörü kısalt veya sonuna 0 ekle.</p>
+<pre class="python"><code>def pad_to_spec(a, out):
+    for i in range(min(len(out), len(a))):
+        out[i] = a[i]
+
+
+def pad_to(a: TT[&quot;i&quot;], i: int, j: int) -&gt; TT[&quot;j&quot;]:
+    raise NotImplementedError
+
+
+test_pad_to = make_test(&quot;pad_to&quot;, pad_to, pad_to_spec, add_sizes=[&quot;i&quot;, &quot;j&quot;])</code></pre>
+<h2 id="bulmaca-14">Bulmaca 14 · <code>sequence_mask</code></h2>
+<p>Her dizinin geçerli önekini koru. Dizinin kalan konumlarına sıfır yaz.</p>
+<p><a href="https://www.tensorflow.org/api_docs/python/tf/sequence_mask">sequence_mask</a> API başvurusu.</p>
+<pre class="python"><code>def sequence_mask_spec(values, length, out):
+    for i in range(len(out)):
+        for j in range(len(out[0])):
+            if j &lt; length[i]:
+                out[i][j] = values[i][j]
+            else:
+                out[i][j] = 0
+
+def sequence_mask(values: TT[&quot;i&quot;, &quot;j&quot;], length: TT[&quot;i&quot;, int]) -&gt; TT[&quot;i&quot;, &quot;j&quot;]:
+    raise NotImplementedError
+
+
+def constraint_set_length(d):
+    d[&quot;length&quot;] = d[&quot;length&quot;] % d[&quot;values&quot;].shape[1]
+    return d
+
+
+test_sequence = make_test(&quot;sequence_mask&quot;,
+    sequence_mask, sequence_mask_spec, constraint=constraint_set_length
+)</code></pre>
+<h2 id="bulmaca-15">Bulmaca 15 · <code>bincount</code></h2>
+<p>Her tamsayının girdide kaç kez göründüğünü say.</p>
+<p><a href="https://numpy.org/doc/stable/reference/generated/numpy.bincount.html">bincount</a> API başvurusu.</p>
+<pre class="python"><code>def bincount_spec(a, out):
+    for i in range(len(a)):
+        out[a[i]] += 1
+
+def bincount(a: TT[&quot;i&quot;], j: int) -&gt; TT[&quot;j&quot;]:
+    raise NotImplementedError
+
+
+def constraint_set_max(d):
+    d[&quot;a&quot;] = d[&quot;a&quot;] % d[&quot;return&quot;].shape[0]
+    return d
+
+
+test_bincount = make_test(&quot;bincount&quot;,
+    bincount, bincount_spec, add_sizes=[&quot;j&quot;], constraint=constraint_set_max
+)</code></pre>
+<h2 id="bulmaca-16">Bulmaca 16 · <code>scatter_add</code></h2>
+<p>Aynı çıktı konumuna yönlendirilen değerleri topla.</p>
+<p><a href="https://pytorch-scatter.readthedocs.io/en/1.3.0/functions/add.html">scatter_add</a> API başvurusu.</p>
+<pre class="python"><code>def scatter_add_spec(values, link, out):
+    for j in range(len(values)):
+        out[link[j]] += values[j]
+
+def scatter_add(values: TT[&quot;i&quot;], link: TT[&quot;i&quot;], j: int) -&gt; TT[&quot;j&quot;]:
+    raise NotImplementedError
+
+
+def constraint_set_max(d):
+    d[&quot;link&quot;] = d[&quot;link&quot;] % d[&quot;return&quot;].shape[0]
+    return d
+
+
+test_scatter_add = make_test(&quot;scatter_add&quot;,
+    scatter_add, scatter_add_spec, add_sizes=[&quot;j&quot;], constraint=constraint_set_max
+)</code></pre>
+<h2 id="bulmaca-17">Bulmaca 17 · <code>flatten</code></h2>
+<p>Bir matrisi satır sırasını koruyarak tek boyutlu bir vektöre dönüştür.</p>
+<p><a href="https://numpy.org/doc/stable/reference/generated/numpy.ndarray.flatten.html">flatten</a> API başvurusu.</p>
+<pre class="python"><code>def flatten_spec(a, out):
+    k = 0
+    for i in range(len(a)):
+        for j in range(len(a[0])):
+            out[k] = a[i][j]
+            k += 1
+
+def flatten(a: TT[&quot;i&quot;, &quot;j&quot;], i:int, j:int) -&gt; TT[&quot;i * j&quot;]:
+    raise NotImplementedError
+
+test_flatten = make_test(&quot;flatten&quot;, flatten, flatten_spec, add_sizes=[&quot;i&quot;, &quot;j&quot;])</code></pre>
+<h2 id="bulmaca-18">Bulmaca 18 · <code>linspace</code></h2>
+<p>Başlangıç ve bitiş arasında eşit aralıklı değerler oluştur.</p>
+<p><a href="https://numpy.org/doc/stable/reference/generated/numpy.linspace.html">linspace</a> API başvurusu.</p>
+<pre class="python"><code>def linspace_spec(i, j, out):
+    for k in range(len(out)):
+        out[k] = float(i + (j - i) * k / max(1, len(out) - 1))
+
+def linspace(i: TT[1], j: TT[1], n: int) -&gt; TT[&quot;n&quot;, float]:
+    raise NotImplementedError
+
+test_linspace = make_test(&quot;linspace&quot;, linspace, linspace_spec, add_sizes=[&quot;n&quot;])</code></pre>
+<h2 id="bulmaca-19">Bulmaca 19 · <code>heaviside</code></h2>
+<p>Heaviside basamak fonksiyonunu uygula. Sıfırdaki değer ayrı bir argümanla verilir.</p>
+<p><a href="https://numpy.org/doc/stable/reference/generated/numpy.heaviside.html">heaviside</a> API başvurusu.</p>
+<pre class="python"><code>def heaviside_spec(a, b, out):
+    for k in range(len(out)):
+        if a[k] == 0:
+            out[k] = b[k]
+        else:
+            out[k] = int(a[k] &gt; 0)
+
+def heaviside(a: TT[&quot;i&quot;], b: TT[&quot;i&quot;]) -&gt; TT[&quot;i&quot;]:
+    raise NotImplementedError
+
+test_heaviside = make_test(&quot;heaviside&quot;, heaviside, heaviside_spec)</code></pre>
+<h2 id="bulmaca-20">Bulmaca 20 · <code>repeat (1d)</code></h2>
+<p>Bir boyutlu vektörü istenen sayıda satıra kopyalayarak bir matris oluştur.</p>
+<p><a href="https://pytorch.org/docs/stable/generated/torch.Tensor.repeat.html">repeat</a> API başvurusu.</p>
+<pre class="python"><code>def repeat_spec(a, d, out):
+    for i in range(d[0]):
+        for k in range(len(a)):
+            out[i][k] = a[k]
+
+def constraint_set(d):
+    d[&quot;d&quot;][0] = d[&quot;return&quot;].shape[0]
+    return d
+
+
+def repeat(a: TT[&quot;i&quot;], d: TT[1]) -&gt; TT[&quot;d&quot;, &quot;i&quot;]:
+    raise NotImplementedError
+
+test_repeat = make_test(&quot;repeat&quot;, repeat, repeat_spec, constraint=constraint_set)</code></pre>
+<h2 id="bulmaca-21">Bulmaca 21 · <code>bucketize</code></h2>
+<p>Her değer için kendisinden küçük veya kendisine eşit sınırların sayısını bul.</p>
+<p><a href="https://pytorch.org/docs/stable/generated/torch.bucketize.html">bucketize</a> API başvurusu.</p>
+<pre class="python"><code>def bucketize_spec(v, boundaries, out):
+    for i, val in enumerate(v):
+        out[i] = 0
+        for j in range(len(boundaries)-1):
+            if val &gt;= boundaries[j]:
+                out[i] = j + 1
+        if val &gt;= boundaries[-1]:
+            out[i] = len(boundaries)
+
+
+def constraint_set(d):
+    d[&quot;boundaries&quot;] = np.abs(d[&quot;boundaries&quot;]).cumsum()
+    return d
+
+
+def bucketize(v: TT[&quot;i&quot;], boundaries: TT[&quot;j&quot;]) -&gt; TT[&quot;i&quot;]:
+    raise NotImplementedError
+
+test_bucketize = make_test(&quot;bucketize&quot;, bucketize, bucketize_spec,
+                           constraint=constraint_set)</code></pre>
+<h2 id="atıf">Atıf</h2>
+<p>Kod ve bulmaca sırası <a href="https://github.com/srush/Tensor-Puzzles/blob/ad5069f7ef48523f733d445a7f94e93427d64f2d/README.md">Tensor Puzzles README’sinden</a> alınmıştır. Özgün notebook çizimleri ve test çalıştırıcısını da içerir. Bu uyarlama açıklamaları Türkçeye çevirir. <a href="LICENSE-tensor-puzzles.txt">MIT lisansı ve telif hakkı</a></p>
+
+  <p class="links"><a href="./tensor-puzzles-tr.md" download>Markdown olarak indir</a><a href="../#/kaynaklar">Kaynak kütüphanesine dön</a></p>
+</article>
+</main>
+</body>
+</html>
