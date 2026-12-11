@@ -478,5 +478,32 @@
         "url": "https://docs.pytorch.org/docs/stable/autograd.html#debugging-and-anomaly-detection"
       }
     ]
+  },
+  "18": {
+    "data": "ResearchTrainer v2’yi önceki trainer üzerine ekle. CIFAR-10 için birkaç seed’li küçük deney planı ve aynı ortamda resume kontrolü kullan.",
+    "steps": [
+      "Config, run dizini, log şeması ve checkpoint sözleşmesini uygula.",
+      "Kesintisiz ve resume training’i bir update sonrası kıyasla.",
+      "En az bir controlled ablation ve rapor üretim kodu ekle."
+    ],
+    "criteria": [
+      "Run config hash, seed ve veri split’i kaydedilir.",
+      "Resume sonrası weight, optimizer, scheduler ve applicable scaler paritesi geçer.",
+      "Mean, sample std ve varsa bootstrap aralığı raw loglardan yeniden hesaplanır."
+    ],
+    "report": [
+      "Code commit, cihaz, dtype, seed ve experiment budget yaz.",
+      "Eksik run’ları ve test ortamı sınırlarını raporla."
+    ],
+    "links": [
+      {
+        "title": "PyTorch · Reproducibility",
+        "url": "https://docs.pytorch.org/docs/stable/notes/randomness.html"
+      },
+      {
+        "title": "PyTorch · Serialization",
+        "url": "https://docs.pytorch.org/docs/stable/notes/serialization.html"
+      }
+    ]
   }
 }

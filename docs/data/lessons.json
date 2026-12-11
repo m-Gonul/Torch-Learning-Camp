@@ -18236,5 +18236,867 @@
       }
     ],
     "review": "CPU/GPU test raporunda fixture, shape, dtype ve tolerans nasıl yazılır?"
+  },
+  "18.1": {
+    "title": "Seed, generator ve determinism sınırları",
+    "lead": "Bir deneyde model init, sampler ve augmentation rastgeleliğini ayrı kontrol et. Aynı ortamda tekrar üretilebilirliği ve cihazlar arası sınırı belgeye yaz.",
+    "goals": [
+      "RNG state, seed ve deterministik kernel seçimini ayır.",
+      "Global ve local generator kapsamını test et."
+    ],
+    "prior": [
+      "2.3",
+      "14.3",
+      "17.5"
+    ],
+    "refresh": "Aynı seed ile iki yeni generator ilk dizide eşleşir. Aynı generator ikinci çağrıda ilerler.",
+    "scenario": "Bir deneyde model init, sampler ve augmentation rastgeleliğini ayrı kontrol et. Aynı ortamda tekrar üretilebilirliği ve cihazlar arası sınırı belgeye yaz.",
+    "intuition": [
+      [
+        "İki local generator, seed 42",
+        "Aynı çağrı sırası ve kurulumda aynı ilk çıktı."
+      ],
+      [
+        "Aynı generator ikinci çağrı",
+        "State ilerler ve sonraki sonuç değişebilir."
+      ]
+    ],
+    "sections": [
+      [
+        "Seed ve state",
+        "Seed başlangıç noktasıdır, state kaç ve hangi çekişlerin yapıldığını da içerir. Python random, NumPy ve PyTorch ayrı RNG’ler taşır. NumPy default_rng nesneleri global np.random.seed ile otomatik yönetilmez."
+      ],
+      [
+        "Determinism",
+        "torch.use_deterministic_algorithms(True) desteklenen deterministik uygulamayı seçebilir veya hata verebilir. Bu ayar tüm kütüphane, cihaz ve PyTorch sürümü arasında bit eşitliği garantilemez. Benchmark ve determinism ayarlarını birlikte kaydet."
+      ],
+      [
+        "Deney protokolü",
+        "Init, split ve augmentation seed’lerini ayrı adlandır. Seed yanı sıra data hash, PyTorch/CUDA sürümü ve gerçek aygıt belirtilmeli. Aynı input ve step sırasını yeniden oynat."
+      ]
+    ],
+    "api": [
+      {
+        "name": "Generator.get_state ve set_state",
+        "signature": "g=torch.Generator().manual_seed(seed)\nstate=g.get_state()\ng.set_state(state)",
+        "contract": "Yerel rastgele akışın devam noktasını kaydeder.",
+        "example": "import torch\ng=torch.Generator().manual_seed(42)\ns=g.get_state()\na=torch.rand(3,generator=g)\ng.set_state(s)\nassert torch.equal(a,torch.rand(3,generator=g))",
+        "edge": "Generator’ın aygıtı op ile uyumlu. Farklı runtime’lar arasında aynı dizi garanti değil.",
+        "alternatives": "Yalnız bağımsız deney istiyorsan yeni local Generator.",
+        "url": "https://docs.pytorch.org/docs/stable/generated/torch.Generator.html",
+        "depth": "D1–D4"
+      }
+    ],
+    "questions": [
+      {
+        "phase": "intuition",
+        "level": "E1",
+        "type": "Doğru/Yanlış",
+        "prompt": "Seed ve RNG state birbiriyle aynı bilgi.",
+        "answer": "1",
+        "explain": "State ilerlemeyi içerir.",
+        "options": [
+          "Doğru",
+          "Yanlış"
+        ]
+      },
+      {
+        "phase": "micro",
+        "level": "E1",
+        "type": "Boşluk doldurma",
+        "prompt": "Generator’ın konumu için g.___()?",
+        "answer": "get_state",
+        "explain": "Bir sonraki çekişi yeniden üretmek için."
+      },
+      {
+        "phase": "micro",
+        "level": "E2",
+        "type": "Kavramsal soru",
+        "prompt": "Farklı PyTorch sürümünde aynı seed bit eşliği garantisi verir mi?",
+        "answer": "Hayır",
+        "explain": "Kernel ve RNG politikaları değişebilir."
+      },
+      {
+        "phase": "debug",
+        "level": "E2",
+        "type": "Hata ayıklama",
+        "prompt": "Resume sonrası sonraki augmentation farklı. Ne eksik olabilir?",
+        "answer": "0",
+        "explain": "Data rastgeleliği ayrı.",
+        "options": [
+          "Worker ve local RNG state’i",
+          "Model layer adı",
+          "Device tipi yalnız"
+        ]
+      },
+      {
+        "phase": "mastery",
+        "level": "E3",
+        "type": "Deney tasarımı",
+        "prompt": "Determinism raporu ne içerir?",
+        "answer": "0",
+        "explain": "Aynı koşullar gerekebilir.",
+        "options": [
+          "Seed, sürüm, cihaz, data split ve ayarlar",
+          "Yalnız seed",
+          "Yalnız final skor"
+        ]
+      }
+    ],
+    "exercises": [
+      {
+        "phase": "micro",
+        "level": "E1",
+        "engine": "python",
+        "title": "Global RNG’yi bozma",
+        "prompt": "Seed ile local Random kullanıp n uniform sayı döndür.",
+        "starter": "import random\ndef draw(seed,n):\n    raise NotImplementedError\n",
+        "solution": "import random\ndef draw(seed,n):\n    rng=random.Random(seed)\n    return [rng.random() for _ in range(n)]\n",
+        "tests": "import random\nstate=random.getstate()\nassert draw(4,3)==draw(4,3)!=draw(5,3)\nassert state==random.getstate()\n",
+        "hints": [
+          "Random(seed) ayrı nesne."
+        ]
+      },
+      {
+        "phase": "debug",
+        "level": "E2",
+        "engine": "torch",
+        "title": "Replay edilmiş RNG adımı",
+        "prompt": "Örneklemeden önce state al, yeniden ayarla ve iki eş tensor dön.",
+        "starter": "import torch\ndef replay(g):\n    first=torch.rand(3,generator=g)\n    state=g.get_state()\n    g.set_state(state)\n    return first,torch.rand(3,generator=g)\n",
+        "solution": "import torch\ndef replay(g):\n    state=g.get_state()\n    first=torch.rand(3,generator=g)\n    g.set_state(state)\n    return first,torch.rand(3,generator=g)\n",
+        "tests": "a,b=replay(torch.Generator().manual_seed(3))\nassert torch.equal(a,b)\n",
+        "hints": [
+          "Snapshot çekişten önce."
+        ]
+      },
+      {
+        "phase": "independent",
+        "level": "E3",
+        "engine": "torch",
+        "title": "Split için bağımsız generator",
+        "prompt": "n örnekten permütasyon oluştur ve seed’i yerel tut.",
+        "starter": "import torch\n\ndef ordered(n,seed):\n    raise NotImplementedError\n",
+        "solution": "import torch\n\ndef ordered(n,seed):\n    return torch.randperm(n,generator=torch.Generator().manual_seed(seed))\n",
+        "tests": "state=torch.random.get_rng_state()\na=ordered(8,19)\nassert sorted(a.tolist())==list(range(8))\nassert torch.equal(a,ordered(8,19))\nassert torch.equal(state,torch.random.get_rng_state())\n",
+        "hints": [
+          "Seed global torch.manual_seed ile verilmesin."
+        ]
+      }
+    ],
+    "project": "Init, sampler ve augmentation için ayrı RNG planı kur. Yerel çekişi snapshot sonrası bir önceki haline getir.",
+    "tasks": [
+      "Global state’in korunmasını test et.",
+      "İki seed, aynı seed ve sample tekrarını kıyasla."
+    ],
+    "engineering": [
+      "Worker başlangıç seed’i ve epoch önemlidir.",
+      "Kullanılan determinism ayarını raporla."
+    ],
+    "takeaways": [
+      "Seed başlangıç. State devam noktası.",
+      "Platform koşullarını kaydet."
+    ],
+    "references": [
+      {
+        "title": "PyTorch · Reproducibility",
+        "url": "https://docs.pytorch.org/docs/stable/notes/randomness.html"
+      }
+    ],
+    "review": "Replay için bir sonraki batch sırasını nasıl saklayacağını yaz."
+  },
+  "18.2": {
+    "title": "Checkpoint, optimizer/scheduler state ve resume",
+    "lead": "Bir eğitimi ikiye kes ve aynı update noktasından sürdür. Sıradaki gradient, parametre, LR ve RNG çekişini kesintisiz koşuyla kıyasla.",
+    "goals": [
+      "Model, optimizer ve scheduler state’lerini birlikte al.",
+      "Resume için adım ve RNG bilgisini koru."
+    ],
+    "prior": [
+      "9.4",
+      "12.3",
+      "12.4",
+      "15.5",
+      "18.1"
+    ],
+    "refresh": "Model ağırlığı, optimizer momentum ve learning rate sayacı farklı durum tutar. Yalnızca ağırlığı yükleyince hangi bilgiler kaybolur?",
+    "scenario": "Bir eğitimi ikiye kes ve aynı update noktasından sürdür. Sıradaki gradient, parametre, LR ve RNG çekişini kesintisiz koşuyla kıyasla.",
+    "intuition": [
+      [
+        "Best model",
+        "Çıkarım için çoğu kez model state yeterli."
+      ],
+      [
+        "Tam resume",
+        "Model+optimizer+scheduler+scaler+progress+RNG ve data sıra politikası."
+      ],
+      [
+        "Yarım accumulation",
+        "Kayıt pencere ortasındaysa birikmiş grad gibi ek state gerekir."
+      ]
+    ],
+    "sections": [
+      [
+        "Checkpoint sözleşmesi",
+        "Model, optimizer, scheduler, scaler ve global step’leri aynı sınırda yakala. Görsel eğitimde dataset bilinen epoch ve sampler state’ini sakla. İlk protokolü optimizer update sınırına yerleştir."
+      ],
+      [
+        "Model state sahipliliği",
+        "Bellekte tutulan snapshot derin kopya olmalı. Diskte torch.save ile bütün state sözlüğünü sürümlendir. Kendi oluşturmadığın veya güvenmediğin dosyalarda pickle çalıştırma; weights_only desteği ve format uygunluğu kontrol edilir."
+      ],
+      [
+        "Resume paritesi",
+        "Mimari ve optimizer group eş, uygun sırayla yeniden oluştur ve yükle. Scheduler yeniden açılırken uygulanan LR’nin optimizer yüklemesinde doğru kalmasını kontrol et. Bir ileri adım parity, yalnız model parametre eşitliğinden daha kuvvetli test."
+      ]
+    ],
+    "api": [
+      {
+        "name": "Optimizer ve scheduler state_dict",
+        "signature": "optimizer.state_dict() · optimizer.load_state_dict(state)\nscheduler.state_dict() · scheduler.load_state_dict(state)",
+        "contract": "Param grupları ve update state’i optimizer, LR konumu scheduler.",
+        "example": "import torch\np=torch.nn.Parameter(torch.ones(1))\nopt=torch.optim.SGD([p],lr=.1,momentum=.9)\np.grad=torch.ones_like(p)\nopt.step()\nassert opt.state_dict()[\"state\"]",
+        "edge": "Kayıt aynı update sınırından alınmalı; param group sırası ve model mimarisi uyumlu.",
+        "alternatives": "Yalnız inference için modeli ayrı weights formatıyla yükle.",
+        "url": "https://docs.pytorch.org/docs/stable/optim.html",
+        "depth": "D2–D4"
+      }
+    ],
+    "questions": [
+      {
+        "phase": "intuition",
+        "level": "E1",
+        "type": "Kavramsal soru",
+        "prompt": "Resume, yalnız model ağırlığıyla momentumu korur mu?",
+        "answer": "Hayır",
+        "explain": "Optimizer state gerekir."
+      },
+      {
+        "phase": "micro",
+        "level": "E1",
+        "type": "Boşluk doldurma",
+        "prompt": "PyTorch optimizer durumunu veren metot?",
+        "answer": "state_dict",
+        "explain": "Step ve moment kayıtları var."
+      },
+      {
+        "phase": "micro",
+        "level": "E2",
+        "type": "Doğru/Yanlış",
+        "prompt": "Kayıt sırasında scheduler konumu önemlidir.",
+        "answer": "0",
+        "explain": "LR yörüngesini koru.",
+        "options": [
+          "Doğru",
+          "Yanlış"
+        ]
+      },
+      {
+        "phase": "debug",
+        "level": "E2",
+        "type": "Hata ayıklama",
+        "prompt": "Sonraki step model eş, güncelleme farklı. Önce?",
+        "answer": "0",
+        "explain": "Güncelleme state’i eksik olabilir.",
+        "options": [
+          "Optimizer group ve state’i karşılaştır",
+          "Data dosyalarını yeniden indir",
+          "Loss’u rastgele değiştir"
+        ]
+      },
+      {
+        "phase": "mastery",
+        "level": "E3",
+        "type": "Deney tasarımı",
+        "prompt": "Checkpoint parity hangi anı da kapsar?",
+        "answer": "0",
+        "explain": "Akış devamını doğrula.",
+        "options": [
+          "Resume sonrası bir sonraki update",
+          "Yalnız ilk load key sayısı",
+          "Sadece dosya adı"
+        ]
+      }
+    ],
+    "exercises": [
+      {
+        "phase": "micro",
+        "level": "E1",
+        "engine": "python",
+        "title": "Resume metadata denetimi",
+        "prompt": "Verdict: global_step, epoch ve rng alanları checkpointe dahil mi?",
+        "starter": "def has_meta(state):\n    raise NotImplementedError\n",
+        "solution": "def has_meta(state):\n    return {\"global_step\",\"epoch\",\"rng\"}<=state.keys()\n",
+        "tests": "assert has_meta(dict(global_step=1,epoch=0,rng=None))\nassert not has_meta(dict(global_step=1))\n",
+        "hints": [
+          "Metadata alanlarını küme olarak kontrol et."
+        ]
+      },
+      {
+        "phase": "debug",
+        "level": "E2",
+        "engine": "torch",
+        "title": "Optimizer state’i de yakala",
+        "prompt": "State iki ayrı snapshot içersin; shallow paylaşım olmasın.",
+        "starter": "import torch\ndef capture(m,opt):\n    return {\"model\":m.state_dict()}\n",
+        "solution": "import torch\nfrom copy import deepcopy\ndef capture(m,opt):\n    return deepcopy({\"model\":m.state_dict(),\"optimizer\":opt.state_dict()})\n",
+        "tests": "m=torch.nn.Linear(1,1)\nopt=torch.optim.SGD(m.parameters(),lr=.1,momentum=.9)\nm(torch.ones(1,1)).sum().backward()\nopt.step()\nst=capture(m,opt)\nassert st[\"optimizer\"][\"state\"]\nexpected=st[\"model\"][\"weight\"].clone()\nopt.step()\ntorch.testing.assert_close(st[\"model\"][\"weight\"],expected)\n",
+        "hints": [
+          "İki state sözlüğünü birlikte kopyala."
+        ]
+      },
+      {
+        "phase": "independent",
+        "level": "E3",
+        "engine": "torch",
+        "title": "Momentum resume paritesi",
+        "prompt": "p ve opt’un kopyasını SGD momentum ile oluştur, bir adım aynı g ile ilerletip eş parametre dön.",
+        "starter": "import torch\n\ndef resumed(p,opt,g):\n    raise NotImplementedError\n",
+        "solution": "import torch\n\ndef resumed(p,opt,g):\n    from copy import deepcopy\n    clone=torch.nn.Parameter(p.detach().clone())\n    copy=torch.optim.SGD([clone],lr=.1,momentum=.9)\n    copy.load_state_dict(deepcopy(opt.state_dict()))\n    clone.grad=g\n    copy.step()\n    return clone\n",
+        "tests": "p=torch.nn.Parameter(torch.tensor(2.))\nopt=torch.optim.SGD([p],lr=.1,momentum=.9)\np.grad=torch.tensor(1.)\nopt.step()\ng=torch.tensor(3.)\nq=resumed(p,opt,g)\np.grad=g\nopt.step()\ntorch.testing.assert_close(q,p)\n",
+        "hints": [
+          "Yalnız parametre kopyası momentum geçmişini saklamaz."
+        ]
+      }
+    ],
+    "project": "İki adımlı bir koşuda ilk update sonrası snapshot al. İkinci update’i hem kesintisiz hem resume ile çalıştır.",
+    "tasks": [
+      "Parametre ve momentum parity.",
+      "Bir sonraki LR ve RNG çıktısını karşılaştır."
+    ],
+    "engineering": [
+      "Checkpoint sürüm, progress ve data state taşır.",
+      "Geçici dosyadan atomik rename ile yarım yazımları önleyebilirsin."
+    ],
+    "takeaways": [
+      "Model ve optimizer state ayrı.",
+      "Resume bir sonraki step ile sınanır."
+    ],
+    "references": [
+      {
+        "title": "PyTorch · Serialization",
+        "url": "https://docs.pytorch.org/docs/stable/notes/serialization.html"
+      }
+    ],
+    "review": "Yarım accumulation sırasında kaydın neden daha çok state istediğini açıkla."
+  },
+  "18.3": {
+    "title": "Config, deney dizini ve yapılandırılmış loglama",
+    "lead": "Aynı deneyi farklı seed ile tekrar çalıştırırken config ve sonuçların üzerine yazmayı engelle. Makinece okunur bir log ve hash ile deneyleri ilişkilendir.",
+    "goals": [
+      "Config’i deterministik biçimde serileştir.",
+      "Run kimliği ve log şeması tasarla."
+    ],
+    "prior": [
+      "1.2",
+      "15.5",
+      "18.2"
+    ],
+    "refresh": "Bir trainer’ın model, veri ve optimizer seçeneklerini ayrı parametreler olarak aldığını hatırla.",
+    "scenario": "Aynı deneyi farklı seed ile tekrar çalıştırırken config ve sonuçların üzerine yazmayı engelle. Makinece okunur bir log ve hash ile deneyleri ilişkilendir.",
+    "intuition": [
+      [
+        "Config canonical JSON",
+        "Sıralı anahtarlarla eş semantic dict aynı byte görünümü üretir."
+      ],
+      [
+        "Run dizini",
+        "Her koşuda config, metrik log ve checkpoint ayrı path."
+      ]
+    ],
+    "sections": [
+      [
+        "Config veri modeli",
+        "Dtype, seed, split, model, optimizer ve schedule seçeneklerine tür ve sınır denetimi ekle. Varsayılanları çözülmüş son config’e yaz. Secret veya kişisel alanları loglama."
+      ],
+      [
+        "Run kimliği",
+        "Canonical JSON ve SHA-256 config parmak izi için uygundur. Aynı config tekrar çalışabilir; run ID’sinde ayrı UTC zamanı veya benzersiz ek kullan. Kod commit ve veri sürümü hash dışında provenance alanı olsun."
+      ],
+      [
+        "Loglama",
+        "JSON Lines, giriş başına epoch, global_step, phase, metric ve count saklayabilir. Text print’e ek olarak şemayı sabit tut. Non-finite metrikleri JSON’a geçersiz değer olarak yazma."
+      ]
+    ],
+    "api": [
+      {
+        "name": "json.dumps, hashlib.sha256 ve JSON Lines",
+        "signature": "json.dumps(cfg,sort_keys=True,separators=(',',':'),allow_nan=False)\nhashlib.sha256(data).hexdigest()",
+        "contract": "Sıralı config gösterimi ve kimlik hash’i.",
+        "example": "import json\nassert json.dumps({\"b\":2,\"a\":1},sort_keys=True)==json.dumps({\"a\":1,\"b\":2},sort_keys=True)",
+        "edge": "Run kimliğini tek hash’e indirirsen aynı config tekrarında klasör çakışabilir.",
+        "alternatives": "Hash’i config kimliği, run id’yi ayrı kullan.",
+        "url": "https://docs.python.org/3/library/json.html",
+        "depth": "D2–D3"
+      }
+    ],
+    "questions": [
+      {
+        "phase": "intuition",
+        "level": "E1",
+        "type": "Doğru/Yanlış",
+        "prompt": "Config kimliği aynıysa iki bağımsız run’ın çıktı dizini aynı olmalı.",
+        "answer": "1",
+        "explain": "Aynı config tekrarları ayrı.",
+        "options": [
+          "Doğru",
+          "Yanlış"
+        ]
+      },
+      {
+        "phase": "micro",
+        "level": "E1",
+        "type": "Boşluk doldurma",
+        "prompt": "JSON anahtar sırasını sabitleyen argüman?",
+        "answer": "sort_keys",
+        "explain": "Deterministik gösterim."
+      },
+      {
+        "phase": "micro",
+        "level": "E2",
+        "type": "Kavramsal soru",
+        "prompt": "Şema neden kayıt başına count saklayabilir?",
+        "answer": "0",
+        "explain": "Doğru toplama paydası gerekir.",
+        "options": [
+          "Toplam ağırlıklı metrik için",
+          "Hash gizlemek için",
+          "Sadece görünüm"
+        ]
+      },
+      {
+        "phase": "debug",
+        "level": "E2",
+        "type": "Hata ayıklama",
+        "prompt": "Log JSON parse hata, loss NaN. İlk çözüm?",
+        "answer": "0",
+        "explain": "Standart JSON NaN tanımaz.",
+        "options": [
+          "Non-finite için açık hata/temsil politikası",
+          "Satırı iki kez kaydet",
+          "Dosya uzantısını değiştir"
+        ]
+      },
+      {
+        "phase": "mastery",
+        "level": "E3",
+        "type": "Deney tasarımı",
+        "prompt": "Provenance için config yanında ne gerekir?",
+        "answer": "0",
+        "explain": "Deney kaynağı da izlenir.",
+        "options": [
+          "Kod commit ve data sürümü",
+          "Yalnız dosya adı",
+          "Sadece optimizer sınıfı"
+        ]
+      }
+    ],
+    "exercises": [
+      {
+        "phase": "micro",
+        "level": "E1",
+        "engine": "python",
+        "title": "Standart config string’i",
+        "prompt": "dict’ten canonical compact JSON üret; non-finite reddedilir.",
+        "starter": "import json\ndef canonical(config):\n    raise NotImplementedError\n",
+        "solution": "import json\ndef canonical(config):\n    return json.dumps(config,sort_keys=True,separators=(\",\",\":\"),allow_nan=False)\n",
+        "tests": "assert canonical({\"b\":2,\"a\":1})=='{\"a\":1,\"b\":2}'\n",
+        "hints": [
+          "sort_keys ve separators kullan."
+        ]
+      },
+      {
+        "phase": "debug",
+        "level": "E2",
+        "engine": "python",
+        "title": "Stable config kimliğini onar",
+        "prompt": "Eş key-values farklı insert sırası ile aynı hash’i üretmeli.",
+        "starter": "import json,hashlib\ndef fingerprint(cfg):\n    return hashlib.sha256(json.dumps(cfg).encode()).hexdigest()\n",
+        "solution": "import json,hashlib\ndef fingerprint(cfg):\n    return hashlib.sha256(json.dumps(cfg,sort_keys=True,separators=(\",\",\":\"),allow_nan=False).encode()).hexdigest()\n",
+        "tests": "assert fingerprint({\"a\":1,\"b\":2})==fingerprint({\"b\":2,\"a\":1})\nassert fingerprint({\"a\":1})!=fingerprint({\"a\":2})\n",
+        "hints": [
+          "Dict sırasını canonical hale getir."
+        ]
+      },
+      {
+        "phase": "independent",
+        "level": "E3",
+        "engine": "python",
+        "title": "Structured step log",
+        "prompt": "step≥0 ve finite loss için tek JSON line, aksi halde ValueError.",
+        "starter": "import json,math\ndef log_line(step,loss,phase):\n    raise NotImplementedError\n",
+        "solution": "import json,math\ndef log_line(step,loss,phase):\n    if step<0 or not math.isfinite(loss):\n        raise ValueError(\"Geçersiz metric\")\n    return json.dumps({\"step\":step,\"loss\":loss,\"phase\":phase},allow_nan=False)+\"\\n\"\n",
+        "tests": "assert json.loads(log_line(3,.7,\"val\"))=={\"step\":3,\"loss\":.7,\"phase\":\"val\"}\ntry:\n    log_line(4,float(\"nan\"),\"train\")\nexcept ValueError:\n    pass\nelse:\n    raise AssertionError(\"Non-finite reddedilmeli.\")\n",
+        "hints": [
+          "Her çağrıda tek parse edilebilir satır."
+        ]
+      }
+    ],
+    "project": "Bir run kaydında canonical config, hash ve JSONL metric üret. Set sırası değişik ama eş config’lerin aynı hash’e sahip olduğunu göster.",
+    "tasks": [
+      "İki tekrar için benzersiz run ID seç.",
+      "Başarısız metric için valid JSON politikası."
+    ],
+    "engineering": [
+      "Varsayılanlar çözümlenmiş config’i kaydet.",
+      "Parola ve private token log’a girmez."
+    ],
+    "takeaways": [
+      "Stable config hash, benzersiz run ID.",
+      "Şemalı JSONL."
+    ],
+    "references": [
+      {
+        "title": "Python · JSON",
+        "url": "https://docs.python.org/3/library/json.html"
+      }
+    ],
+    "review": "Bir run dizini altında hangi üç dosyayı saklayacağını yaz."
+  },
+  "18.4": {
+    "title": "Hiperparametre taraması, ablation ve tracking",
+    "lead": "Learning rate ve bir mimari özelliğini kontrollü deneylerde karşılaştır. Hyperparameter sweep ile causal ablation’ın sorgularını ayır.",
+    "goals": [
+      "Grid ve tek değişkenli ablation tasarla.",
+      "Val ile seçim, test ile değerlendirmeyi ayır."
+    ],
+    "prior": [
+      "12.4",
+      "18.1",
+      "18.3"
+    ],
+    "refresh": "Model, veri, preprocessing, seed ve optimizer’ı birlikte değiştirirsen performans farkının kaynağını ayıramazsın.",
+    "scenario": "Learning rate ve bir mimari özelliğini kontrollü deneylerde karşılaştır. Hyperparameter sweep ile causal ablation’ın sorgularını ayır.",
+    "intuition": [
+      [
+        "2 LR × 3 seed",
+        "6 run."
+      ],
+      [
+        "Katman kaldırma ablation",
+        "Aynı veri ve seed ile baz çizgiye karşı bir yapı değişir."
+      ],
+      [
+        "Validation metric",
+        "Config seçer; test ayrı final ölçüm."
+      ]
+    ],
+    "sections": [
+      [
+        "Sweep ve ablation",
+        "Grid farklı parametre bileşimlerini arar. Ablation bir bileşenin katkısı hakkındaki hipotezi sınar. Eş adım, compute veya örnek bütçesinden hangisini sabitlediğini belirt."
+      ],
+      [
+        "Matched seeds",
+        "Her konfigürasyonu aynı seed listesiyle çalıştırıp baselinela per-seed farkını raporla. Rastgele değişkenler tamamen eşlenemiyorsa bunu kayda geçir. Hatalı/yarım run’ları sessizce atma."
+      ],
+      [
+        "Seçim ve ölçüm",
+        "Hiperparametreyi validation ile seç. Tekrarlı test erişimi test üzerinde aşırı uyuma neden olabilir. Config hash, seed, süre, metrik ve state birlikte saklanır."
+      ]
+    ],
+    "api": [
+      {
+        "name": "itertools.product",
+        "signature": "product(*iterables,repeat=1)",
+        "contract": "Kartezyen config grid’i tembel üretir.",
+        "example": "from itertools import product\nassert len(list(product([.1,.01],[1,2,3])))==6",
+        "edge": "Kombinasyon sayısı boyutla hızla büyür. Bütçe ve metrik seçimini önce belirle.",
+        "alternatives": "Sürekli geniş parametre alanında random sweep kullanabilirsin.",
+        "url": "https://docs.python.org/3/library/itertools.html#itertools.product",
+        "depth": "D2–D4"
+      }
+    ],
+    "questions": [
+      {
+        "phase": "intuition",
+        "level": "E1",
+        "type": "Çıktı tahmini",
+        "prompt": "2 LR ve 3 seed kaç koşu?",
+        "answer": "6",
+        "explain": "Kartezyen."
+      },
+      {
+        "phase": "micro",
+        "level": "E1",
+        "type": "Boşluk doldurma",
+        "prompt": "Python itertools grid oluşturma fonksiyonu?",
+        "answer": "product",
+        "explain": "Tüm kombinasyonlar."
+      },
+      {
+        "phase": "micro",
+        "level": "E2",
+        "type": "Doğru/Yanlış",
+        "prompt": "Hiperparametre seçiminde test skorunu sürekli kullanmak bağımsız final değerlendirmeyi bozar.",
+        "answer": "0",
+        "explain": "Test seçime katılır.",
+        "options": [
+          "Doğru",
+          "Yanlış"
+        ]
+      },
+      {
+        "phase": "debug",
+        "level": "E2",
+        "type": "Hata ayıklama",
+        "prompt": "Seed’ler farklı sıralı loglar paired karşılaştırılıyor. Çözüm?",
+        "answer": "0",
+        "explain": "Aynı koşullar eşlenir.",
+        "options": [
+          "Seed kimliğiyle join",
+          "Dizi pozisyonuna güven",
+          "Farklı dataset seç"
+        ]
+      },
+      {
+        "phase": "mastery",
+        "level": "E3",
+        "type": "Deney tasarımı",
+        "prompt": "Residual etkinin ablation’ında ne sabit?",
+        "answer": "0",
+        "explain": "Bileşen değişikliğini yalıt.",
+        "options": [
+          "Model genişliği, veri, seed ve öğrenme bütçesi",
+          "Tek adım ama ayrı veri",
+          "Yalnız model adı"
+        ]
+      }
+    ],
+    "exercises": [
+      {
+        "phase": "micro",
+        "level": "E1",
+        "engine": "python",
+        "title": "Grid bütçesini say",
+        "prompt": "Her eksen seçenek sayısı pozitif. Toplam kombinasyon.",
+        "starter": "def count(sizes):\n    raise NotImplementedError\n",
+        "solution": "def count(sizes):\n    result=1\n    for size in sizes:\n        result*=size\n    return result\n",
+        "tests": "assert count([2,3,4])==24\nassert count([])==1\n",
+        "hints": [
+          "Kartezyen çarpım."
+        ]
+      },
+      {
+        "phase": "debug",
+        "level": "E2",
+        "engine": "python",
+        "title": "Seed bazlı paired fark",
+        "prompt": "base ve variant dict seed→score. Ortak seed farkı variant−base döndür.",
+        "starter": "def compare(base,variant):\n    return [b-a for a,b in zip(base.values(),variant.values())]\n",
+        "solution": "def compare(base,variant):\n    return [variant[s]-base[s] for s in sorted(base.keys()&variant.keys())]\n",
+        "tests": "assert compare({1:2,2:4},{2:5,3:9,1:4})==[2,1]\n",
+        "hints": [
+          "Diziler değil seed key üzerinden bağla."
+        ]
+      },
+      {
+        "phase": "independent",
+        "level": "E3",
+        "engine": "python",
+        "title": "Config grid’i kontrollü üret",
+        "prompt": "lrs ve seeds için her koşuda bağımsız config dict’i döndür.",
+        "starter": "from itertools import product\ndef run_grid(base,lrs,seeds):\n    raise NotImplementedError\n",
+        "solution": "from itertools import product\ndef run_grid(base,lrs,seeds):\n    return [dict(base,lr=lr,seed=seed) for lr,seed in product(lrs,seeds)]\n",
+        "tests": "cfg={\"model\":\"mlp\"}\nruns=run_grid(cfg,[.1,.01],[3,4])\nassert len(runs)==4 and {(r[\"lr\"],r[\"seed\"]) for r in runs}=={(.1,3),(.1,4),(.01,3),(.01,4)}\nruns[0][\"model\"]=\"cnn\"\nassert cfg[\"model\"]==runs[1][\"model\"]==\"mlp\"\n",
+        "hints": [
+          "Her grid noktası için yeni dict."
+        ]
+      }
+    ],
+    "project": "Küçük bir LR grid’i ve tek özellik ablation deneyini aynı tracking şemasında kaydet. Per-seed fark raporu üret.",
+    "tasks": [
+      "Aynı seed listesi.",
+      "Yarıda kalan run’ları işaretle.",
+      "Val ve test rolünü ayrıştır."
+    ],
+    "engineering": [
+      "Bütçe ve stopping koşulunu önceden yaz.",
+      "Best sonucu seçerken test setine bakma."
+    ],
+    "takeaways": [
+      "Sweep arar, ablation tek etkiyi ölçer.",
+      "Per-seed eşleme."
+    ],
+    "references": [
+      {
+        "title": "Python · itertools.product",
+        "url": "https://docs.python.org/3/library/itertools.html#itertools.product"
+      }
+    ],
+    "review": "İki config ve üç seed için per-seed karşılaştırma tablosu çiz."
+  },
+  "18.5": {
+    "title": "İstatistiksel raporlama, güven aralığı ve deney artefact’leri",
+    "lead": "Birden çok seed ile deney skorunu özetle. Ortalamayı, örnek standart sapmasını ve basit bootstrap aralığını aynı rapora koy; küçük n sınırlarını belirt.",
+    "goals": [
+      "Mean, sample std ve standard error’ı ayır.",
+      "Local seed ile bootstrap yap.",
+      "Raporun üretim artefact’lerini paketle."
+    ],
+    "prior": [
+      "5.2",
+      "18.3",
+      "18.4"
+    ],
+    "refresh": "Örnek varyansı ve population varyansı bölenlerini hatırla. Tek bir run skorundan farklı seed’lerin yayılımı çıkarılabilir mi?",
+    "scenario": "Birden çok seed ile deney skorunu özetle. Ortalamayı, örnek standart sapmasını ve basit bootstrap aralığını aynı rapora koy; küçük n sınırlarını belirt.",
+    "intuition": [
+      [
+        "Scores [.8,.8,.8]",
+        "Mean .8, sample std 0. Gerçek belirsizlik sıfır sonucu çıkarılmaz."
+      ],
+      [
+        "Standard error",
+        "Bağımsız run varsayımı ile s/√n."
+      ],
+      [
+        "Bootstrap",
+        "Run skorlarından replacement ile tekrar örnekle, ortalama dağılımı üret."
+      ]
+    ],
+    "sections": [
+      [
+        "Descriptive ve uncertainty",
+        "Mean ölçüm merkezidir, sample std run saçılımıdır. Standard error mean belirsizliği tahminidir. Küçük n veya bağımlı koşullarda normal yaklaşım yanıltabilir. Güven aralığının metodunu açık yaz."
+      ],
+      [
+        "Seed bootstrap",
+        "Aynı N skorundan N replacement örneğiyle istatistik çek, tekrar dağılımının uygun quantile değerlerini raporla. Paired koşullarda önce per-seed farkı sun ve farkları bootstrap et."
+      ],
+      [
+        "Artefact sözleşmesi",
+        "Raw log, çözülmüş config, commit, veri versiyonu, environment ve rapor üretim kodu beraber bulunmalı. Skor, unit, n, seed listesi ve eksik run politikası rapora girer."
+      ]
+    ],
+    "api": [
+      {
+        "name": "statistics.mean/stdev ve random.choices",
+        "signature": "statistics.mean(values) · statistics.stdev(values)\nrandom.Random(seed).choices(values,k=n)",
+        "contract": "Sample std n−1 böler. Choices replacement ile örnek alır.",
+        "example": "from statistics import mean,stdev\nassert mean([1,2,3])==2 and stdev([1,2,3])==1",
+        "edge": "Sample std için n≥2 gerekir. Küçük seed sayısında CI kesin yorumlanmamalı.",
+        "alternatives": "Per-seed paired farklar bağımlı koşullar için ayrı özetlenebilir.",
+        "url": "https://docs.python.org/3/library/statistics.html",
+        "depth": "D2–D4"
+      }
+    ],
+    "questions": [
+      {
+        "phase": "intuition",
+        "level": "E1",
+        "type": "Çıktı tahmini",
+        "prompt": "Scores 1,2,3 için mean?",
+        "answer": "2",
+        "explain": "6/3."
+      },
+      {
+        "phase": "micro",
+        "level": "E1",
+        "type": "Boşluk doldurma",
+        "prompt": "Sample std böleni?",
+        "answer": "n-1",
+        "explain": "Population için n."
+      },
+      {
+        "phase": "micro",
+        "level": "E2",
+        "type": "Doğru/Yanlış",
+        "prompt": "Bootstrap çekişleri replacement ile yapılır.",
+        "answer": "0",
+        "explain": "Örnek tekrar edebilir.",
+        "options": [
+          "Doğru",
+          "Yanlış"
+        ]
+      },
+      {
+        "phase": "debug",
+        "level": "E2",
+        "type": "Hata ayıklama",
+        "prompt": "Bootstrap draw her zaman aynı mean veriyor. Neden olabilir?",
+        "answer": "0",
+        "explain": "Sıra ortalamayı değiştirmez.",
+        "options": [
+          "Replacement yerine tüm veriyi karıştırma",
+          "n too big her zaman",
+          "Torch dtype long"
+        ]
+      },
+      {
+        "phase": "mastery",
+        "level": "E3",
+        "type": "Deney tasarımı",
+        "prompt": "Rapor tekrar üretilebilir olsun diye hangi artefact’ler?",
+        "answer": "0",
+        "explain": "Sonuç hesaplanabilir olmalı.",
+        "options": [
+          "Raw metrik, config, commit ve veri sürümü",
+          "Sadece grafik",
+          "Tek screenshot"
+        ]
+      }
+    ],
+    "exercises": [
+      {
+        "phase": "micro",
+        "level": "E1",
+        "engine": "python",
+        "title": "Mean ve standard error",
+        "prompt": "n≥2 için (mean, SE).",
+        "starter": "import math,statistics\ndef summary(values):\n    raise NotImplementedError\n",
+        "solution": "import math,statistics\ndef summary(values):\n    return statistics.mean(values),statistics.stdev(values)/math.sqrt(len(values))\n",
+        "tests": "m,e=summary([1.,2.,3.])\nassert m==2 and abs(e-1/3**.5)<1e-12\n",
+        "hints": [
+          "SE = sample std / √n."
+        ]
+      },
+      {
+        "phase": "debug",
+        "level": "E2",
+        "engine": "python",
+        "title": "Bootstrap replacement düzeltmesi",
+        "prompt": "Seed’li n replacement draw üret.",
+        "starter": "import random\ndef bootstrap_draw(values,seed):\n    return random.Random(seed).sample(values,len(values))\n",
+        "solution": "import random\ndef bootstrap_draw(values,seed):\n    return random.Random(seed).choices(values,k=len(values))\n",
+        "tests": "assert bootstrap_draw([1,2,3],1)==[1,3,3]\nassert bootstrap_draw([7,7],3)==[7,7]\n",
+        "hints": [
+          "Sample yerine choices."
+        ]
+      },
+      {
+        "phase": "independent",
+        "level": "E3",
+        "engine": "python",
+        "title": "Percentile bootstrap mini raporu",
+        "prompt": "n≥1, reps≥2. Seed’li bootstrap means’i sorted liste dön.",
+        "starter": "import random,statistics\ndef means(values,reps,seed):\n    raise NotImplementedError\n",
+        "solution": "import random,statistics\ndef means(values,reps,seed):\n    rng=random.Random(seed)\n    return sorted(statistics.mean(rng.choices(values,k=len(values))) for _ in range(reps))\n",
+        "tests": "assert means([3.,3.],5,8)==[3.]*5\na=means([0.,1.,2.],20,3)\nassert a==means([0.,1.,2.],20,3) and len(a)==20 and 0<=a[0]<=a[-1]<=2\n",
+        "hints": [
+          "Her tekrar kendi replacement draw kullanır."
+        ]
+      }
+    ],
+    "project": "Üç seed’de iki koşulun paired farkını hesapla. Mean, sample std ve bootstrap dağılımı üret ve rapor protokolünü yaz.",
+    "tasks": [
+      "Ham skorları sakla.",
+      "Bootstrap yöntemini ve seed’ini yaz.",
+      "Küçük n limitini raporla."
+    ],
+    "engineering": [
+      "Confidence aralığının varsayımlarını belirt.",
+      "Eksik koşuları gizleme."
+    ],
+    "takeaways": [
+      "Std saçılım, SE mean belirsizliği.",
+      "Raw artefact ve metadata birlikte."
+    ],
+    "references": [
+      {
+        "title": "Python · statistics",
+        "url": "https://docs.python.org/3/library/statistics.html"
+      }
+    ],
+    "review": "Paired ve unpaired özetlerde hangi örnekleme birimini kullandığını yaz."
   }
 }
