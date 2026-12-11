@@ -8714,5 +8714,1059 @@
       }
     ],
     "review": "Sabit hedef, validasyon ve daha sonra gradient’e girecek veri için üç grad politikası seç."
+  },
+  "8.1": {
+    "title": "Jacobian, Hessian ve yüksek mertebe türevler",
+    "lead": "İki girdili bir loss yüzeyinin yerel eğimini ve eğriliğini çıkar. Vektör modelin Jacobian’ı ile skaler loss’un Hessian’ını shape ve değer düzeyinde doğrula.",
+    "goals": [
+      "Jacobian ve Hessian boyutlarını ayır.",
+      "İkinci türev için create_graph kullan.",
+      "Hessian-vector product’ı açık Hessian’la karşılaştır."
+    ],
+    "prior": [
+      "7.3",
+      "7.4"
+    ],
+    "refresh": "JVP bir girdi yönü seçer. Birim baz vektörlerini sırayla kullanırsan Jacobian’ın hangi parçalarını elde edersin?",
+    "scenario": "İki girdili bir loss yüzeyinin yerel eğimini ve eğriliğini çıkar. Vektör modelin Jacobian’ı ile skaler loss’un Hessian’ını shape ve değer düzeyinde doğrula.",
+    "intuition": [
+      [
+        "f(x,y)=[x²+y,xy] · x=2,y=3",
+        "J=[[4,1],[3,2]]. Satırlar çıktı bileşeni, sütunlar girdi."
+      ],
+      [
+        "L(x,y)=x²+3xy+2y²",
+        "H=[[2,3],[3,4]]. Örnek konumdan bağımsız sabit eğrilik."
+      ],
+      [
+        "H·[1,2]",
+        "[8,11]. Tam H oluşturmak zorunlu değildir."
+      ]
+    ],
+    "sections": [
+      [
+        "Jacobian sözleşmesi",
+        "Jᵢⱼ=∂fᵢ/∂xⱼ, shape [m,n]. Giriş veya çıkış daha yüksek rank’liyse torch.func türev shape’i output.shape + input.shape biçiminde gruplanır. Batch içeren fonksiyonda bütün batch Jacobian’ı ile tek örnek Jacobian’ını ayır."
+      ],
+      [
+        "Hessian",
+        "Skaler L’nin gradient’i [n], bunun Jacobian’ı H[n,n]. İkinci türevler yeterince düzgün fonksiyonda karma kısmi simetri gösterir. ReLU kırılma noktası gibi düzgün olmayan yerde bu tür eşitliği otomatik varsayma."
+      ],
+      [
+        "Graph oluşturma",
+        "autograd.grad(...,create_graph=True) gradient’i oluşturan işlemleri de kaydeder. retain_graph yalnız mevcut ara değerleri serbest bırakmamayı seçer. Sabit türevin sonraki gradient bağlantısı bazı API’lerde oluşmayabilir."
+      ],
+      [
+        "Hessian-vector product",
+        "Grad g(x)=∇L. ∂(g·u)/∂x = Hᵀu, düzgün skaler L’de Hu. H’nin depolaması O(n²), ürün vektör boyutunda. Büyük modelde tam Hessian genellikle yalnız küçük kontrollü örneklerde uygun."
+      ]
+    ],
+    "api": [
+      {
+        "name": "torch.func.jacrev ve hessian",
+        "signature": "torch.func.jacrev(func, argnums=0)(x)\ntorch.func.hessian(func, argnums=0)(x)",
+        "contract": "Jacobian çıktı shape + girdi shape. Skaler Hessian girdi shape + girdi shape.",
+        "example": "import torch\nx=torch.tensor([2.,3.])\nJ=torch.func.jacrev(lambda t: torch.stack((t[0]**2+t[1],t[0]*t[1])))(x)\nassert J.tolist()==[[4.,1.],[3.,2.]]",
+        "edge": "Maliyet büyük shape’lerde hızla büyür. Fonksiyonun dönüşümle uyumlu olduğunu denetle.",
+        "alternatives": "Yalnız yönlü sonuç için JVP, VJP veya HVP.",
+        "url": "https://docs.pytorch.org/docs/stable/generated/torch.func.hessian.html",
+        "depth": "D3–D4"
+      }
+    ],
+    "questions": [
+      {
+        "phase": "intuition",
+        "level": "E1",
+        "type": "Şekil tahmini",
+        "prompt": "f: ℝ³→ℝ². J shape?",
+        "answer": "(2,3)",
+        "explain": "Çıkış satır, girdi sütun."
+      },
+      {
+        "phase": "intuition",
+        "level": "E1",
+        "type": "Gradient tahmini",
+        "prompt": "L=x²+3xy+2y² için H[0,1]?",
+        "answer": "3",
+        "explain": "∂²L/∂x∂y."
+      },
+      {
+        "phase": "micro",
+        "level": "E1",
+        "type": "Boşluk doldurma",
+        "prompt": "Birinci türevin grafını kuran autograd.grad argümanı?",
+        "answer": "create_graph",
+        "explain": "Daha yüksek türev için."
+      },
+      {
+        "phase": "micro",
+        "level": "E2",
+        "type": "Doğru/Yanlış",
+        "prompt": "retain_graph=True otomatik olarak gradyan işlemlerini yeni grafa kaydeder.",
+        "answer": "1",
+        "explain": "Forward graph’ı saklamak farklı.",
+        "options": [
+          "Doğru",
+          "Yanlış"
+        ]
+      },
+      {
+        "phase": "debug",
+        "level": "E2",
+        "type": "Hata ayıklama",
+        "prompt": "İkinci türev hesaplanamıyor çünkü birinci türev requires_grad=False. İlk bakılacak seçenek?",
+        "answer": "0",
+        "explain": "Türev işlemleri izlenmeli.",
+        "options": [
+          "create_graph",
+          "keepdims",
+          "non_blocking"
+        ]
+      },
+      {
+        "phase": "mastery",
+        "level": "E2",
+        "type": "Gradient tahmini",
+        "prompt": "f=x⁴, x=2 iken ikinci türev?",
+        "answer": "48",
+        "explain": "12x²."
+      },
+      {
+        "phase": "mastery",
+        "level": "E3",
+        "type": "Optimizasyon",
+        "prompt": "n büyük ve yalnız Hu gerekiyor. H nasıl ele alınır?",
+        "answer": "1",
+        "explain": "O(n²) çıktıyı önler.",
+        "options": [
+          "Tam H’yi mutlaka sakla",
+          "Yönlü gradyan çarpımı doğrudan hesapla",
+          "Matris shape’i her zaman küçük"
+        ]
+      }
+    ],
+    "exercises": [
+      {
+        "phase": "micro",
+        "level": "E1",
+        "engine": "torch",
+        "title": "İki çıkışlı Jacobian",
+        "prompt": "f(x,y)=[x²+y,xy] için J döndür.",
+        "starter": "import torch\n\ndef jac(x):\n    raise NotImplementedError\n",
+        "solution": "import torch\n\ndef jac(x):\n    return torch.func.jacrev(lambda t: torch.stack((t[0]**2+t[1],t[0]*t[1])))(x)\n",
+        "tests": "assert jac(torch.tensor([2.,3.])).tolist()==[[4.,1.],[3.,2.]]\n",
+        "hints": [
+          "Satır, çıktı fonksiyonunu temsil eder."
+        ]
+      },
+      {
+        "phase": "guided",
+        "level": "E2",
+        "engine": "torch",
+        "title": "Polinomun ikinci türevi",
+        "prompt": "x requires_grad=True. L=x⁴ için ikinci türevi dön.",
+        "starter": "import torch\n\ndef second(x):\n    raise NotImplementedError\n",
+        "solution": "import torch\n\ndef second(x):\n    first,=torch.autograd.grad(x**4,x,create_graph=True)\n    return torch.autograd.grad(first,x)[0]\n",
+        "tests": "assert second(torch.tensor(2.,requires_grad=True)).item()==48.\nassert second(torch.tensor(-1.,requires_grad=True)).item()==12.\n",
+        "hints": [
+          "Birinci türevin grafını kur."
+        ]
+      },
+      {
+        "phase": "debug",
+        "level": "E2",
+        "engine": "torch",
+        "title": "Retain ve create ayrımı",
+        "prompt": "L=x³ için ikinci türev üret. Şu an türev üzerinde graph oluşmuyor.",
+        "starter": "import torch\ndef curvature(x):\n    first,=torch.autograd.grad(x**3,x,retain_graph=True)\n    return torch.autograd.grad(first,x)[0]\n",
+        "solution": "import torch\ndef curvature(x):\n    first,=torch.autograd.grad(x**3,x,create_graph=True)\n    return torch.autograd.grad(first,x)[0]\n",
+        "tests": "assert curvature(torch.tensor(2.,requires_grad=True)).item()==12.\n",
+        "hints": [
+          "İlk grafı tutma ile yeni türevi izleme farklı."
+        ]
+      },
+      {
+        "phase": "independent",
+        "level": "E3",
+        "engine": "torch",
+        "title": "Hessian-vector product",
+        "prompt": "Skaler f(x) ve u için simetrik düzgün Hessian’da Hu hesapla. Tam matrisi oluşturma.",
+        "starter": "import torch\n\ndef hvp(f,x,u):\n    raise NotImplementedError\n",
+        "solution": "import torch\n\ndef hvp(f,x,u):\n    g,=torch.autograd.grad(f(x),x,create_graph=True)\n    return torch.autograd.grad((g*u).sum(),x)[0]\n",
+        "tests": "x=torch.tensor([2.,3.],requires_grad=True)\nf=lambda t:t[0]**2+3*t[0]*t[1]+2*t[1]**2\nu=torch.tensor([1.,2.])\ntorch.testing.assert_close(hvp(f,x,u),torch.tensor([8.,11.]))\ntorch.testing.assert_close(hvp(f,x,u),torch.func.hessian(f)(x)@u)\n",
+        "hints": [
+          "Gradient’in u ile iç çarpımının türevini al."
+        ]
+      }
+    ],
+    "project": "2B kuadratik bir yüzey için gradient ve Hessian çıkar. İki birim yön ve bir rastgele yön için Hu karşılaştırması yap.",
+    "tasks": [
+      "Eğrilik matrisinin simetrisini test et.",
+      "Tam Hessian ve ürün için shape kaydet.",
+      "En az bir çapraz kısmi türevi elle doğrula."
+    ],
+    "engineering": [
+      "Büyük parametrelerde tam Hessian’dan önce yönlü ürün düşün.",
+      "Yüksek mertebe türev için hangi ara grafın tutulduğunu yaz."
+    ],
+    "takeaways": [
+      "J[m,n], H[n,n].",
+      "Create_graph türev işlemlerini kaydeder.",
+      "HVP tam Hessian olmadan hesaplanabilir."
+    ],
+    "references": [
+      {
+        "title": "PyTorch · jacrev",
+        "url": "https://docs.pytorch.org/docs/stable/generated/torch.func.jacrev.html"
+      },
+      {
+        "title": "PyTorch · hessian",
+        "url": "https://docs.pytorch.org/docs/stable/generated/torch.func.hessian.html"
+      }
+    ],
+    "review": "İki parametreli kuadratik formun H’sini ve iki farklı u için Hu’yu çıkar."
+  },
+  "8.2": {
+    "title": "Forward-mode ve reverse-mode otomatik türev",
+    "lead": "Aynı bölgesel modelin Jacobian’ını ileri ve geri mod araçlarından çıkar. Girdi/çıktı boyut oranına göre yön sayısını ve araç desteğini değerlendir.",
+    "goals": [
+      "İleri teğet ve geri cotangent propagasyonunu ayır.",
+      "Jacfwd ve jacrev sonuçlarını eşleştir.",
+      "Fonksiyon için uygun açık Jacobian stratejisini seç."
+    ],
+    "prior": [
+      "7.4",
+      "8.1"
+    ],
+    "refresh": "JVP’nin bir sütun yönü, VJP’nin bir satır yönü seçtiğini hatırla. n≪m için bütün J’yi hangi bazdan üretmek daha az yön gerektirir?",
+    "scenario": "Aynı bölgesel modelin Jacobian’ını ileri ve geri mod araçlarından çıkar. Girdi/çıktı boyut oranına göre yön sayısını ve araç desteğini değerlendir.",
+    "intuition": [
+      [
+        "f: ℝ²→ℝ¹²",
+        "İleri mod iki temel girdi yönünü, geri mod on iki temel çıktı yönünü kullanabilir."
+      ],
+      [
+        "f: ℝ¹²→ℝ²",
+        "Geri moda iki çıktı yönü yeterli."
+      ],
+      [
+        "Skaler loss",
+        "VJP için seed 1. P parametreye tek geri geçişle gradient."
+      ]
+    ],
+    "sections": [
+      [
+        "İleri ve geri mod",
+        "Forward-mode her primitive’de primal ve tangent taşır. Reverse-mode ileri sonucu hesaplayıp sonra çıktı cotangent’ını graph boyunca geri dağıtır. Bu nedenle forward-mode JVP, reverse-mode VJP doğal birimlerdir."
+      ],
+      [
+        "Tam Jacobian üretimi",
+        "Girdi bazındaki n adet JVP sütunları; çıktı bazındaki m adet VJP satırları verir. n≪m olduğunda ileri mod aday, m≪n olduğunda geri mod adaydır. Vmap ve kernel desteği gerçek süreyi etkiler."
+      ],
+      [
+        "Fonksiyonel dönüşümler",
+        "torch.func.jacfwd ve jacrev fonksiyon dönüştürür. Fonksiyon durum mutasyonu ve data-dependent Python akışı bazı vmap dönüşümlerine uygun olmayabilir. Hangi primitive’in ileri mod desteği olduğunu hata mesajından izle."
+      ],
+      [
+        "Shape ve ölçüm",
+        "Girdi shape [n] ve çıktı [m] için iki yön de [m,n] verir. CPU/GPU karşılaştırmasında build/ısınma ve tekrarlı ölçümleri ayır. Tüm batch’i türevleme ve tek örneği batch’e vmap ile taşıma farklı tensor üretebilir."
+      ]
+    ],
+    "api": [
+      {
+        "name": "torch.func.jacfwd ve jacrev",
+        "signature": "torch.func.jacfwd(func, argnums=0, has_aux=False)(x)\ntorch.func.jacrev(func, argnums=0, has_aux=False)(x)",
+        "contract": "Tam Jacobian. İlki ileri, ikincisi geri mod stratejisini kullanır.",
+        "example": "import torch\nx=torch.tensor([2.,3.])\nf=lambda z: torch.stack((z[0]*z[1],z.sum(),z[1]**2))\ntorch.testing.assert_close(torch.func.jacfwd(f)(x),torch.func.jacrev(f)(x))",
+        "edge": "Operatör desteği veya state mutasyonu dönüşümü bozabilir.",
+        "alternatives": "Yalnız tek yön gerekiyorsa jvp/vjp kullan.",
+        "url": "https://docs.pytorch.org/docs/stable/generated/torch.func.jacfwd.html",
+        "depth": "D3–D4"
+      }
+    ],
+    "questions": [
+      {
+        "phase": "intuition",
+        "level": "E1",
+        "type": "Çıktı tahmini",
+        "prompt": "n=2,m=12 için baz JVP sayısı?",
+        "answer": "2",
+        "explain": "Girdi boyutu kadar sütun."
+      },
+      {
+        "phase": "intuition",
+        "level": "E1",
+        "type": "Çıktı tahmini",
+        "prompt": "n=12,m=2 için baz VJP sayısı?",
+        "answer": "2",
+        "explain": "Çıktı boyutu kadar satır."
+      },
+      {
+        "phase": "micro",
+        "level": "E1",
+        "type": "Boşluk doldurma",
+        "prompt": "Forward-mode tam Jacobian dönüşümü?",
+        "answer": "jacfwd",
+        "explain": "JVP tabanlı."
+      },
+      {
+        "phase": "micro",
+        "level": "E2",
+        "type": "Doğru/Yanlış",
+        "prompt": "Jacfwd ve jacrev matematiksel hedef olarak aynı J’yi hesaplar.",
+        "answer": "0",
+        "explain": "Yaklaşım ve destek farklı.",
+        "options": [
+          "Doğru",
+          "Yanlış"
+        ]
+      },
+      {
+        "phase": "debug",
+        "level": "E2",
+        "type": "Şekil tahmini",
+        "prompt": "3 çıktı, 2 girdi. Baz JVP sonucu 3 elemanlı 2 sütun. J shape?",
+        "answer": "(3,2)",
+        "explain": "Sütunlar girdi yönü."
+      },
+      {
+        "phase": "mastery",
+        "level": "E2",
+        "type": "Kavramsal soru",
+        "prompt": "Tek skaler loss ve milyonlarca parametre için doğal seçim? ",
+        "answer": "0",
+        "explain": "m=1 için tek VJP.",
+        "options": [
+          "Reverse-mode",
+          "Her parametre için tam JVP",
+          "Tam Hessian"
+        ]
+      },
+      {
+        "phase": "mastery",
+        "level": "E3",
+        "type": "Deney tasarımı",
+        "prompt": "İleri ve geri mod kıyasında hangi ek bilgi gerekir?",
+        "answer": "0",
+        "explain": "Strateji ve runtime sonucu belirler.",
+        "options": [
+          "Shape oranı ve operatör desteği",
+          "Yalnız fonksiyon adı",
+          "Yalnız çıktı sırası"
+        ]
+      }
+    ],
+    "exercises": [
+      {
+        "phase": "micro",
+        "level": "E1",
+        "engine": "torch",
+        "title": "İki modda aynı Jacobian",
+        "prompt": "Fonksiyon f ve girdi x için ileri ve geri Jacobian’ları dön.",
+        "starter": "import torch\n\ndef both(f,x):\n    raise NotImplementedError\n",
+        "solution": "import torch\n\ndef both(f,x):\n    return torch.func.jacfwd(f)(x),torch.func.jacrev(f)(x)\n",
+        "tests": "f=lambda z: torch.stack((z[0]**2,z[0]*z[1],z[1]+1))\na,b=both(f,torch.tensor([2.,3.]))\ntorch.testing.assert_close(a,b)\nassert a.tolist()==[[4.,0.],[3.,2.],[0.,1.]]\n",
+        "hints": [
+          "Her dönüşüm fonksiyon üretir, sonra x ile çağır."
+        ]
+      },
+      {
+        "phase": "guided",
+        "level": "E2",
+        "engine": "torch",
+        "title": "Girdi bazından sütunları kur",
+        "prompt": "x[n] ve f(x)[m]. Baz birimleriyle JVP sütunları hesaplayıp J[m,n] dön.",
+        "starter": "import torch\n\ndef columns(f,x):\n    raise NotImplementedError\n",
+        "solution": "import torch\n\ndef columns(f,x):\n    basis=torch.eye(x.numel(),dtype=x.dtype,device=x.device)\n    return torch.stack([torch.func.jvp(f,(x,),(u,))[1] for u in basis],dim=1)\n",
+        "tests": "f=lambda z: torch.stack((z[0]+z[1],z[0]*z[1],z[1]))\nx=torch.tensor([2.,3.])\ntorch.testing.assert_close(columns(f,x),torch.func.jacrev(f)(x))\n",
+        "hints": [
+          "Her JVP tek sütun, stack ekseni 1."
+        ]
+      },
+      {
+        "phase": "debug",
+        "level": "E2",
+        "engine": "torch",
+        "title": "Jacobian’ın eksen sırasını düzelt",
+        "prompt": "Elindeki [n,m] sütun yığını doğru [m,n] düzene getir.",
+        "starter": "import torch\ndef from_columns(cols):\n    return torch.stack(cols,dim=0)\n",
+        "solution": "import torch\ndef from_columns(cols):\n    return torch.stack(cols,dim=1)\n",
+        "tests": "a=from_columns([torch.tensor([1.,2.,3.]),torch.tensor([4.,5.,6.])])\nassert a.shape==(3,2) and a.tolist()==[[1.,4.],[2.,5.],[3.,6.]]\n",
+        "hints": [
+          "Sütunlar son eksende dizilmeli."
+        ]
+      },
+      {
+        "phase": "independent",
+        "level": "E3",
+        "engine": "torch",
+        "title": "Çıkış bazından satırları kur",
+        "prompt": "VJP ile her çıktı baz vektörüne karşılık satır üret. f(x) 1B.",
+        "starter": "import torch\n\ndef rows(f,x):\n    raise NotImplementedError\n",
+        "solution": "import torch\n\ndef rows(f,x):\n    y,pullback=torch.func.vjp(f,x)\n    basis=torch.eye(y.numel(),dtype=y.dtype,device=y.device)\n    return torch.stack([pullback(v)[0] for v in basis])\n",
+        "tests": "f=lambda z: torch.stack((z.sum(),z[1]**2))\nx=torch.tensor([1.,2.,3.])\ntorch.testing.assert_close(rows(f,x),torch.func.jacfwd(f)(x))\n",
+        "hints": [
+          "Her VJP bir satır."
+        ]
+      }
+    ],
+    "project": "Biri uzun çıktı, biri kısa çıktı üreten iki küçük model oluştur. Jacfwd ve jacrev sonucu ve tekrar sürelerini kıyasla.",
+    "tasks": [
+      "n≪m ve m≪n için ayrı fixture.",
+      "Ürün ve açık Jacobian paritesi.",
+      "Isınma ve ölçüm tekrarlarını belirt."
+    ],
+    "engineering": [
+      "Eksen sayısı ile baz yön sayısını ayır.",
+      "Tam Jacobian boyutunun maliyetini önceden hesapla."
+    ],
+    "takeaways": [
+      "Forward-mode JVP, reverse-mode VJP üretir.",
+      "Girdi bazından sütunlar ve çıktı bazından satırlar gelir.",
+      "Matematiksel sonuç aynı."
+    ],
+    "references": [
+      {
+        "title": "PyTorch · jacfwd",
+        "url": "https://docs.pytorch.org/docs/stable/generated/torch.func.jacfwd.html"
+      },
+      {
+        "title": "PyTorch · Jacobian ve Hessian",
+        "url": "https://docs.pytorch.org/tutorials/intermediate/jacobians_hessians.html"
+      }
+    ],
+    "review": "m=48, n=5 ve m=5,n=48 için yön sayılarını ayrı hesapla."
+  },
+  "8.3": {
+    "title": "Özel torch.autograd.Function",
+    "lead": "Bir aktivasyonun forward ve backward kurallarını elle yaz. Basit y=x³+x işlemini native primitive’lerle karşılaştır, ardından yanlış backward’ın nasıl görünmez kaldığını test et.",
+    "goals": [
+      "Function.forward ve backward imzalarını ayır.",
+      "Backward’da grad_output ile yerel türevi birleştir.",
+      "Birden fazla input için gradient tuple sırasını koru."
+    ],
+    "prior": [
+      "7.3",
+      "8.1"
+    ],
+    "refresh": "Skaler bir fonksiyonda backward seed’inin yerel türevle çarpıldığını hatırla. Tensor x için eleman bazında bir işlemde bunu aynı shape’te uygula.",
+    "scenario": "Bir aktivasyonun forward ve backward kurallarını elle yaz. Basit y=x³+x işlemini native primitive’lerle karşılaştır, ardından yanlış backward’ın nasıl görünmez kaldığını test et.",
+    "intuition": [
+      [
+        "f(x)=x²",
+        "x=3, upstream=4. ∂L/∂x=4×6=24."
+      ],
+      [
+        "f(x,y)=xy",
+        "Upstream g ile x gradient g·y, y gradient g·x."
+      ],
+      [
+        "Çıktı toplanınca",
+        "Her çıktı elemanına upstream 1 gelir. Birleştirilmiş kayıpta upstream 1 olmak zorunda değil."
+      ]
+    ],
+    "sections": [
+      [
+        "Function sözleşmesi",
+        "Özel sınıfta statik forward(ctx,x,...) ve backward(ctx,grad_output,...) yazılabilir. Kullanıcı .apply çağırır. Birden çok çıktı varsa her çıktı gradient’i backward’a girer. Her forward girişine karşılık gradient veya None döndür."
+      ],
+      [
+        "Ara değer kaydı",
+        "Tensor’ları ctx.save_for_backward ile kaydet ve ctx.saved_tensors üzerinden al. Non-tensor bilgiyi ctx alanında saklayabilirsin. Input’u gizlice değiştirme. In-place özel işlem için mark_dirty ve alias sözleşmelerini doğru kullanmak gerekir."
+      ],
+      [
+        "Zincir kuralı",
+        "Elementwise y=x³+x için dy/dx=3x²+1. Backward sonucu grad_output*(3x²+1). İki girdi broadcast olduysa gradyanı girişin özgün shape’ine geri indirgeme gerekir. Bu dersteki iki girdi same-shape."
+      ],
+      [
+        "Function ve func dönüşümü",
+        "Bu derste birleşik forward(ctx,...) arayüzü kullanılır. torch.func dönüşümleri için forward ve setup_context ayrımı, jvp/vmap gibi ilave kurallar gerekebilir. Özel backward correctness için forward paritesi tek başına yeterli değildir."
+      ]
+    ],
+    "api": [
+      {
+        "name": "torch.autograd.Function",
+        "signature": "class Op(torch.autograd.Function)\nOp.apply(x)\nctx.save_for_backward(x)",
+        "contract": "Forward değerleri döndürür, backward upstream gradyan ile her girdinin katkısını hesaplar.",
+        "example": "import torch\nclass Square(torch.autograd.Function):\n    @staticmethod\n    def forward(ctx, x):\n        ctx.save_for_backward(x)\n        return x.square()\n    @staticmethod\n    def backward(ctx, grad_output):\n        x,=ctx.saved_tensors\n        return grad_output*2*x\nx=torch.tensor(3.,requires_grad=True)\nSquare.apply(x).backward()\nassert x.grad.item()==6.",
+        "edge": "Forward doğrudan çağrılırsa custom autograd bağlantısı kurulmaz. Gradient dönüş sayısı input sayısıyla uyuşmalı.",
+        "alternatives": "Primitive birleştirmek yeterliyse normal PyTorch fonksiyonu kullan.",
+        "url": "https://docs.pytorch.org/docs/stable/autograd.html#torch.autograd.Function",
+        "depth": "D3–D4"
+      }
+    ],
+    "questions": [
+      {
+        "phase": "intuition",
+        "level": "E1",
+        "type": "Gradient tahmini",
+        "prompt": "f=x², x=3, upstream 4. Input gradient?",
+        "answer": "24",
+        "explain": "4×2×3."
+      },
+      {
+        "phase": "micro",
+        "level": "E1",
+        "type": "Boşluk doldurma",
+        "prompt": "Custom Function uygulamak için sınıftaki çağrı?",
+        "answer": "apply",
+        "explain": "Autograd bağlantısını .apply kurar."
+      },
+      {
+        "phase": "micro",
+        "level": "E1",
+        "type": "Boşluk doldurma",
+        "prompt": "Tensor kaydetmek için ctx metodu?",
+        "answer": "save_for_backward",
+        "explain": "Backward ctx.saved_tensors okur."
+      },
+      {
+        "phase": "micro",
+        "level": "E2",
+        "type": "Kavramsal soru",
+        "prompt": "Forward iki girdi alıyorsa backward kaç katkı döndürür?",
+        "answer": "2",
+        "explain": "İlgisiz girdi için None olabilir."
+      },
+      {
+        "phase": "debug",
+        "level": "E2",
+        "type": "Hata ayıklama",
+        "prompt": "Custom backward sıradan sum ile doğru ama ağırlıklı loss ile hatalı. Olası sebep?",
+        "answer": "0",
+        "explain": "Sum upstream 1 vererek hatayı saklar.",
+        "options": [
+          "Upstream çarpanı yok",
+          "Forward shape her zaman yanlış",
+          "Loss skaler değil"
+        ]
+      },
+      {
+        "phase": "mastery",
+        "level": "E3",
+        "type": "Gradient tahmini",
+        "prompt": "f=x³+x, x=2, upstream=3. Input gradient?",
+        "answer": "39",
+        "explain": "3·(3·4+1)."
+      },
+      {
+        "phase": "mastery",
+        "level": "E3",
+        "type": "Deney tasarımı",
+        "prompt": "Custom op için sadece forward paritesi yeterli mi?",
+        "answer": "1",
+        "explain": "Backward ayrıca bağımsız test ister.",
+        "options": [
+          "Evet",
+          "Hayır"
+        ]
+      }
+    ],
+    "exercises": [
+      {
+        "phase": "micro",
+        "level": "E1",
+        "engine": "torch",
+        "title": "Yerel türevi uygula",
+        "prompt": "f=x³+x. upstream ile zincir kuralı uygula.",
+        "starter": "import torch\n\ndef cubic_grad(x,upstream):\n    raise NotImplementedError\n",
+        "solution": "import torch\n\ndef cubic_grad(x,upstream):\n    return upstream*(3*x.square()+1)\n",
+        "tests": "x=torch.tensor([1.,2.])\nassert cubic_grad(x,torch.tensor([2.,3.])).tolist()==[8.,39.]\n",
+        "hints": [
+          "Gradient kendi dL/dy ağırlığını taşır."
+        ]
+      },
+      {
+        "phase": "guided",
+        "level": "E2",
+        "engine": "torch",
+        "title": "Özel kare op’u tamamla",
+        "prompt": "MySquare.apply(x) forward kare, backward doğru upstream ile olsun.",
+        "starter": "import torch\nclass MySquare(torch.autograd.Function):\n    @staticmethod\n    def forward(ctx,x):\n        ctx.save_for_backward(x)\n        return x.square()\n    @staticmethod\n    def backward(ctx,upstream):\n        raise NotImplementedError\n",
+        "solution": "import torch\nclass MySquare(torch.autograd.Function):\n    @staticmethod\n    def forward(ctx,x):\n        ctx.save_for_backward(x)\n        return x.square()\n    @staticmethod\n    def backward(ctx,upstream):\n        x,=ctx.saved_tensors\n        return upstream*2*x\n",
+        "tests": "x=torch.tensor([1.,3.],requires_grad=True)\ny=MySquare.apply(x)\nassert y.tolist()==[1.,9.]\ny.backward(torch.tensor([2.,4.]))\nassert x.grad.tolist()==[4.,24.]\n",
+        "hints": [
+          "Kaydedilmiş x’i al."
+        ]
+      },
+      {
+        "phase": "debug",
+        "level": "E2",
+        "engine": "torch",
+        "title": "Upstream çarpanını ekle",
+        "prompt": "Custom square, upstream her zaman 1 varsaymasın.",
+        "starter": "import torch\nclass WeightedSquare(torch.autograd.Function):\n    @staticmethod\n    def forward(ctx,x):\n        ctx.save_for_backward(x)\n        return x*x\n    @staticmethod\n    def backward(ctx,upstream):\n        x,=ctx.saved_tensors\n        return 2*x\n",
+        "solution": "import torch\nclass WeightedSquare(torch.autograd.Function):\n    @staticmethod\n    def forward(ctx,x):\n        ctx.save_for_backward(x)\n        return x*x\n    @staticmethod\n    def backward(ctx,upstream):\n        x,=ctx.saved_tensors\n        return upstream*2*x\n",
+        "tests": "x=torch.tensor([2.,5.],requires_grad=True)\nWeightedSquare.apply(x).backward(torch.tensor([0.5,3.]))\nassert x.grad.tolist()==[2.,30.]\n",
+        "hints": [
+          "Local derivative’u upstream ile eleman bazında çarp."
+        ]
+      },
+      {
+        "phase": "independent",
+        "level": "E3",
+        "engine": "torch",
+        "title": "Çift girdili çarpma Function’ı",
+        "prompt": "x ve y eş shape’li. PairProduct.apply forward xy ve doğru iki gradient dönsün.",
+        "starter": "import torch\nclass PairProduct(torch.autograd.Function):\n    @staticmethod\n    def forward(ctx,x,y):\n        raise NotImplementedError\n    @staticmethod\n    def backward(ctx,upstream):\n        raise NotImplementedError\n",
+        "solution": "import torch\nclass PairProduct(torch.autograd.Function):\n    @staticmethod\n    def forward(ctx,x,y):\n        ctx.save_for_backward(x,y)\n        return x*y\n    @staticmethod\n    def backward(ctx,upstream):\n        x,y=ctx.saved_tensors\n        return upstream*y,upstream*x\n",
+        "tests": "x=torch.tensor([2.,3.],requires_grad=True)\ny=torch.tensor([5.,7.],requires_grad=True)\nz=PairProduct.apply(x,y)\nassert z.tolist()==[10.,21.]\nz.backward(torch.tensor([1.,2.]))\nassert x.grad.tolist()==[5.,14.] and y.grad.tolist()==[2.,6.]\n",
+        "hints": [
+          "Tuple sırasını forward imzası belirler."
+        ]
+      }
+    ],
+    "project": "Kübik aktivasyonu kendi Function sınıfınla yaz. Native primitive referansı ve farklı upstream ağırlıkları için input gradient’ini karşılaştır.",
+    "tasks": [
+      "x=0 ve negatif x sına.",
+      "Upstream 1 ve rastgele ağırlık kullan.",
+      "Forward ve backward fixture’larını ayrı yaz."
+    ],
+    "engineering": [
+      "Function uygulama gerekçesini ve desteklenen higher-order davranışı yaz.",
+      "Shape yayınlaması eklenirse gradient indirgemesini ayrıca test et."
+    ],
+    "takeaways": [
+      "Apply native autograd bağlantısını kurar.",
+      "Backward upstream’i yerel türevle çarpar.",
+      "Her forward girdi için bir dönüş."
+    ],
+    "references": [
+      {
+        "title": "PyTorch · Custom autograd function",
+        "url": "https://docs.pytorch.org/docs/stable/notes/extending.html#extending-torch-autograd"
+      },
+      {
+        "title": "PyTorch · Function API",
+        "url": "https://docs.pytorch.org/docs/stable/autograd.html#function"
+      }
+    ],
+    "review": "f(x,y)=xy için iki input gradyanını upstream g ile formüle dök."
+  },
+  "8.4": {
+    "title": "Gradcheck, gradgradcheck ve merkezi fark",
+    "lead": "Özel backward doğru görünüyor, fakat bazı girdilerde eğitimi bozuyor. Birinci ve ikinci türevi float64 sayısal referansla karşılaştır ve hata ile uygunsuz fixture’ı ayır.",
+    "goals": [
+      "Merkezi fark toleranslarını seç.",
+      "Gradcheck ve gradgradcheck farkını açıkla.",
+      "Kasıtlı yanlış türevi regresyon testinde yakala."
+    ],
+    "prior": [
+      "6.1",
+      "8.1",
+      "8.3"
+    ],
+    "refresh": "Merkezi farkın sürekli bir f için f(x+h)−f(x−h) bölü 2h olduğunu hatırla. f=x³ için x=2 civarında yaklaşık türevle analitik türevi karşılaştır.",
+    "scenario": "Özel backward doğru görünüyor, fakat bazı girdilerde eğitimi bozuyor. Birinci ve ikinci türevi float64 sayısal referansla karşılaştır ve hata ile uygunsuz fixture’ı ayır.",
+    "intuition": [
+      [
+        "x², x=2",
+        "Merkezi fark h küçükken yaklaşık 4."
+      ],
+      [
+        "ReLU, x=0",
+        "Merkezi fark iki parçanın ortalamasına yaklaşır; fonksiyon kırılma noktasında türevli değildir."
+      ],
+      [
+        "Float32 ve çok küçük h",
+        "x+h ve x−h aynı kayan nokta değere yuvarlanabilir."
+      ]
+    ],
+    "sections": [
+      [
+        "Finite difference hataları",
+        "Merkezi farkın düzgün fonksiyonlarda kesme hatası O(h²). Çok küçük h sayısal iptal hatası yaratır. Çift hassasiyetle çalış ve bir epsilon dizisi seç. Halka uçları ve büyük değerler ayrı testler olsun."
+      ],
+      [
+        "Gradcheck",
+        "torch.autograd.gradcheck analitik gradyanları sayısal yaklaşımla karşılaştırır. Genellikle float64 ve küçük girdiler kullanılır. raise_exception=False hata için False döndürür. Non-differentiable noktalar ve overlapping memory sayısal kontrolü yanıltabilir."
+      ],
+      [
+        "Gradgradcheck",
+        "Backward’un türevi için ikinci mertebe kontrolüdür. İlk gradient doğru olsa bile backward’da detach kullanılırsa daha yüksek türev kopabilir. Double backward desteklenmeyecekse bunun sözleşmesini açık yaz."
+      ],
+      [
+        "Regresyon tasarımı",
+        "Upstream tümü 1 olursa yanlış backward saklanabilir. Rastgele veya sabit farklı ağırlıklar kullan. Native forward/backward paritesi ve finite difference birbirini tamamlar."
+      ]
+    ],
+    "api": [
+      {
+        "name": "torch.autograd.gradcheck ve gradgradcheck",
+        "signature": "gradcheck(func, inputs, eps=1e-6, atol=1e-5, rtol=1e-3, ...)\ngradgradcheck(func, inputs, eps=1e-6, ...)",
+        "contract": "İlki input numerik türevini, ikincisi backward türevini kontrol eder.",
+        "example": "import torch\nx=torch.tensor([.2,-.7],dtype=torch.float64,requires_grad=True)\nassert torch.autograd.gradcheck(lambda z:z**3,(x,))\nassert torch.autograd.gradgradcheck(lambda z:z**3,(x,))",
+        "edge": "Kırılma noktası, nondeterministic op ve alias girişleri testleri bozabilir.",
+        "alternatives": "Primitive analitik türevini elle kontrol ve native referansla tamamla.",
+        "url": "https://docs.pytorch.org/docs/stable/generated/torch.autograd.gradcheck.html",
+        "depth": "D3–D4"
+      }
+    ],
+    "questions": [
+      {
+        "phase": "intuition",
+        "level": "E1",
+        "type": "Gradient tahmini",
+        "prompt": "f=x³ ve x=2. Merkezi fark küçük h ile neye yaklaşır?",
+        "answer": "12",
+        "explain": "3x²."
+      },
+      {
+        "phase": "micro",
+        "level": "E1",
+        "type": "Boşluk doldurma",
+        "prompt": "İkinci türevi de sayısal sınayan API?",
+        "answer": "gradgradcheck",
+        "explain": "Backward’un yerel türevini kontrol eder."
+      },
+      {
+        "phase": "micro",
+        "level": "E1",
+        "type": "Çoktan seçmeli",
+        "prompt": "Sayısal gradient kontrolünde önerilen dtype? ",
+        "answer": "2",
+        "explain": "Daha küçük hassasiyet hatası.",
+        "options": [
+          "int64",
+          "float16",
+          "float64"
+        ]
+      },
+      {
+        "phase": "micro",
+        "level": "E2",
+        "type": "Doğru/Yanlış",
+        "prompt": "ReLU’nun x=0 kırılma noktası formül kontrolü için her zaman güvenilir.",
+        "answer": "1",
+        "explain": "Merkezi fark iki bölgeye geçebilir.",
+        "options": [
+          "Doğru",
+          "Yanlış"
+        ]
+      },
+      {
+        "phase": "debug",
+        "level": "E2",
+        "type": "Hata ayıklama",
+        "prompt": "x+h=x−h float32 yuvarlanıyor. İlk değişiklik?",
+        "answer": "0",
+        "explain": "Sayısal farkı çözülebilir yap.",
+        "options": [
+          "Float64 veya daha büyük h seç",
+          "Grad’ı 0 kabul et",
+          "Dtype bool"
+        ]
+      },
+      {
+        "phase": "mastery",
+        "level": "E3",
+        "type": "Deney tasarımı",
+        "prompt": "Doğru forward ve hatalı backward neden ayrı test edilir?",
+        "answer": "0",
+        "explain": "Custom op bağımsız backward tanımlar.",
+        "options": [
+          "Aynı değer gradyan kuralının doğru olduğunu göstermez",
+          "Forward her zaman gradient’i sorgular",
+          "Test yalnız shape’e bakmalı"
+        ]
+      }
+    ],
+    "exercises": [
+      {
+        "phase": "micro",
+        "level": "E1",
+        "engine": "python",
+        "title": "Merkezi farkı ölç",
+        "prompt": "Skaler f, x ve h kullanarak merkezden türev yaklaşımı ver.",
+        "starter": "def derivative(f,x,h):\n    raise NotImplementedError\n",
+        "solution": "def derivative(f,x,h):\n    return (f(x+h)-f(x-h))/(2*h)\n",
+        "tests": "for x in (2.,-1.,.1):\n    assert abs(derivative(lambda z:z**3,x,1e-5)-3*x*x)<1e-7\n",
+        "hints": [
+          "İki örnek arası uzaklık 2h."
+        ]
+      },
+      {
+        "phase": "guided",
+        "level": "E2",
+        "engine": "torch",
+        "title": "Forward ve double backward testini çalıştır",
+        "prompt": "f ve float64 x için (gradcheck, gradgradcheck) tuple döndür.",
+        "starter": "import torch\n\ndef check_all(f,x):\n    raise NotImplementedError\n",
+        "solution": "import torch\n\ndef check_all(f,x):\n    return torch.autograd.gradcheck(f,(x,)),torch.autograd.gradgradcheck(f,(x,))\n",
+        "tests": "x=torch.tensor([.2,-.5],dtype=torch.float64,requires_grad=True)\nassert check_all(lambda z:z**3,x)==(True,True)\n",
+        "hints": [
+          "Girdiler tuple ve gradient izleme açık."
+        ]
+      },
+      {
+        "phase": "debug",
+        "level": "E2",
+        "engine": "torch",
+        "title": "Gradient kontrol dtype’ını düzelt",
+        "prompt": "Gradcheck için bağımsız float64 izlenen test girdisi oluştur.",
+        "starter": "import torch\ndef fixture(values):\n    return torch.tensor(values,dtype=torch.float32)\n",
+        "solution": "import torch\ndef fixture(values):\n    return torch.tensor(values,dtype=torch.float64,requires_grad=True)\n",
+        "tests": "x=fixture([.1,.7])\nassert x.dtype==torch.float64 and x.requires_grad and x.is_leaf\nassert torch.autograd.gradcheck(lambda z:z.sin(),(x,))\n",
+        "hints": [
+          "Dtype ve izleme gerekli."
+        ]
+      },
+      {
+        "phase": "independent",
+        "level": "E3",
+        "engine": "torch",
+        "title": "Yanlış özel backward’ı yakala",
+        "prompt": "BadCube sınıfı verilen yanlış backward’ı içersin. bad_detected, gerçek sayısal kontrolün yanlış türevi reddettiğini bool döndürsün.",
+        "starter": "import torch\nclass BadCube(torch.autograd.Function):\n    @staticmethod\n    def forward(ctx,x):\n        ctx.save_for_backward(x)\n        return x**3\n    @staticmethod\n    def backward(ctx,g):\n        x,=ctx.saved_tensors\n        return g*2*x\ndef bad_detected(x):\n    raise NotImplementedError\n",
+        "solution": "import torch\nclass BadCube(torch.autograd.Function):\n    @staticmethod\n    def forward(ctx,x):\n        ctx.save_for_backward(x)\n        return x**3\n    @staticmethod\n    def backward(ctx,g):\n        x,=ctx.saved_tensors\n        return g*2*x\ndef bad_detected(x):\n    return not torch.autograd.gradcheck(BadCube.apply,(x,),raise_exception=False)\n",
+        "tests": "x=torch.tensor([.2,2.],dtype=torch.float64,requires_grad=True)\nassert bad_detected(x) is True\nassert torch.autograd.gradcheck(lambda z:z**3,(x,))\n",
+        "hints": [
+          "Hata fırlatmadan sonucu okumak için raise_exception=False."
+        ]
+      }
+    ],
+    "project": "Bir yanlış backward örneği ve düzeltilmiş sürüm için farklı h değerlerinde sayısal hatayı raporla. Gradcheck ve gradgradcheck sonucunu ayrı kaydet.",
+    "tasks": [
+      "Float64 küçük girdi ve farklı upstream seç.",
+      "Kırılma noktasını kontrollü ayrı örnek olarak göster.",
+      "Birinci ve ikinci mertebe teste sonuç tablosu ekle."
+    ],
+    "engineering": [
+      "Overlapping girişler sayısal perturbation’ı başka konuma taşıyabilir.",
+      "Toleransı rastgele artırmadan önce hata kaynağını teşhis et."
+    ],
+    "takeaways": [
+      "Gradcheck sayısal ve analitik birinci türev.",
+      "Gradgradcheck ikinci mertebe.",
+      "Dtype, h ve differentiability fixture’ın parçasıdır."
+    ],
+    "references": [
+      {
+        "title": "PyTorch · gradcheck mechanics",
+        "url": "https://docs.pytorch.org/docs/stable/notes/gradcheck.html"
+      },
+      {
+        "title": "PyTorch · gradgradcheck",
+        "url": "https://docs.pytorch.org/docs/stable/generated/torch.autograd.gradgradcheck.html"
+      }
+    ],
+    "review": "Bir float64 h taraması tasarla ve kesme hatası ile yuvarlama hatasını ayır."
+  },
+  "8.5": {
+    "title": "Saved tensors, hook ve gradient müdahalesi",
+    "lead": "Ara gradient’i gözlemle, belirli bir dalın katkısını kontrollü ölçekle ve saved tensor paketleme davranışını küçük örnekle doğrula. Hook’un ömrünü ve yan etkisini yönet.",
+    "goals": [
+      "Gradient gözlem ve müdahalesini ayır.",
+      "Saved tensor pack/unpack sözleşmesini açıkla.",
+      "Gradient penalty için create_graph kullanımını sınayan test yaz."
+    ],
+    "prior": [
+      "7.2",
+      "8.3",
+      "8.4"
+    ],
+    "refresh": "Özel backward için hangi forward değerlerine ihtiyaç duyulduğunu listele. x² ve exp(x) için geri geçişte hangisini saklayabileceğini karşılaştır.",
+    "scenario": "Ara gradient’i gözlemle, belirli bir dalın katkısını kontrollü ölçekle ve saved tensor paketleme davranışını küçük örnekle doğrula. Hook’un ömrünü ve yan etkisini yönet.",
+    "intuition": [
+      [
+        "Observe hook",
+        "Hook g alır ve None dönerse gradient değişmez."
+      ],
+      [
+        "Scale hook",
+        "Hook 0.5*g dönerse o tensor’daki gradient akışı yarıya iner."
+      ],
+      [
+        "Saved tensor hooks",
+        "Pack ileri sırada, unpack backward gerektirdiğinde çağrılabilir. Değer eşdeğerliği korunmalı."
+      ]
+    ],
+    "sections": [
+      [
+        "Tensor gradient hook",
+        "x.register_hook(fn) hesaplanan gradient’i fn’ye verir. fn None döndürürse katkı olduğu gibi kalır, yeni tensor döndürürse gradyan değiştirilir. Girdi gradient’ini in-place düzenleme. Handle.remove ile hook’u kontrol edilen kapsam sonunda kaldır."
+      ],
+      [
+        "Saved tensors",
+        "Autograd geçmiş işlemin geri geçişinde gereken tensor’ları saklar. saved_tensors_hooks(pack,unpack) saklama temsilini dönüştürür. Unpack, aynı değer, shape, dtype ve device ile uyumlu çıktıyı yeniden kurmalı. Pack sonucunda kaynak tensor’u bizzat tutan referans döngülerinden kaçın."
+      ],
+      [
+        "Gradient penalty",
+        "g=∇ₓ f(x), P=||g||². P’yi model parametrelerine göre türevlemek için g’nin hesabı create_graph=True ile izlenir. Detach/NumPy dönüşümü bu bağı koparabilir."
+      ],
+      [
+        "Hata ve bellek",
+        "Hook eklemek gözlem veya müdahale yan etkisi yarattığından tek çağrı/çok çağrı davranışını test et. Tüm aktivasyonları log listesinde tutmak bellek tüketebilir. Basit gözlemde güvenli skaler istatistikleri kaydet."
+      ]
+    ],
+    "api": [
+      {
+        "name": "Tensor.register_hook ve saved_tensors_hooks",
+        "signature": "handle=x.register_hook(hook)\nhandle.remove()\nwith torch.autograd.graph.saved_tensors_hooks(pack,unpack): ...",
+        "contract": "Tensor hook gradient alır. Saved tensor hook saklama temsilini değiştirebilir, gradient değerini değiştirmemelidir.",
+        "example": "import torch\nx=torch.tensor(3.,requires_grad=True)\nhandle=x.register_hook(lambda g:g*.5)\nx.square().backward()\nhandle.remove()\nassert x.grad.item()==3.",
+        "edge": "Hook girişini in-place değiştirme. Handle ömrü kontrollü olmalı.",
+        "alternatives": "Yalnız ara gradient okumak için retain_grad; kalıcı müdahale için matematiksel objective’i gözden geçir.",
+        "url": "https://docs.pytorch.org/docs/stable/generated/torch.Tensor.register_hook.html",
+        "depth": "D3–D4"
+      }
+    ],
+    "questions": [
+      {
+        "phase": "intuition",
+        "level": "E1",
+        "type": "Gradient tahmini",
+        "prompt": "x=3, f=x², hook g/2. Son x.grad?",
+        "answer": "3",
+        "explain": "6/2."
+      },
+      {
+        "phase": "micro",
+        "level": "E1",
+        "type": "Boşluk doldurma",
+        "prompt": "Hook handle’ını kaldıran metot?",
+        "answer": "remove",
+        "explain": "Scope sonunda çağrılır."
+      },
+      {
+        "phase": "micro",
+        "level": "E1",
+        "type": "Doğru/Yanlış",
+        "prompt": "Observe hook None döndürürse gradient değişmez.",
+        "answer": "0",
+        "explain": "None müdahale yok.",
+        "options": [
+          "Doğru",
+          "Yanlış"
+        ]
+      },
+      {
+        "phase": "micro",
+        "level": "E2",
+        "type": "Kavramsal soru",
+        "prompt": "Saved tensor hook pack ve unpack hangi sırayla çalışır?",
+        "answer": "0",
+        "explain": "Pack kaydeder, unpack geri geçişte okur.",
+        "options": [
+          "Önce pack, gerektiğinde unpack",
+          "Daima önce unpack",
+          "İkisi de yalnızca backward’dan önce"
+        ]
+      },
+      {
+        "phase": "debug",
+        "level": "E2",
+        "type": "Hata ayıklama",
+        "prompt": "İkinci iterasyonda önceki hook hâlâ etkili. Eksik işlem?",
+        "answer": "0",
+        "explain": "Kayıt tensor üzerinde kalabilir.",
+        "options": [
+          "Handle remove",
+          "Input squeeze",
+          "Yeni batch dim"
+        ]
+      },
+      {
+        "phase": "mastery",
+        "level": "E3",
+        "type": "Boşluk doldurma",
+        "prompt": "Gradient penalty’nin parametrelere türevi için autograd.grad’da hangi argüman?",
+        "answer": "create_graph",
+        "explain": "İlk türevin hesabı izlenmeli."
+      },
+      {
+        "phase": "mastery",
+        "level": "E3",
+        "type": "Deney tasarımı",
+        "prompt": "Pack/unpack doğruluğunu hangi testle sınarsın?",
+        "answer": "1",
+        "explain": "Saklama biçimi türev sonucu değiştirmemeli.",
+        "options": [
+          "Yalnız pack çağrı sayısı",
+          "Değer ve gradient paritesi",
+          "Yalnız device adı"
+        ]
+      }
+    ],
+    "exercises": [
+      {
+        "phase": "micro",
+        "level": "E1",
+        "engine": "torch",
+        "title": "Gradient’i gözlemle",
+        "prompt": "x² backward yap. Hook ile tek giriş gradient’ini topla ve handle’ı kaldır. x scalar leaf.",
+        "starter": "import torch\n\ndef observe_grad(x):\n    raise NotImplementedError\n",
+        "solution": "import torch\n\ndef observe_grad(x):\n    seen=[]\n    handle=x.register_hook(lambda g: seen.append(g.item()))\n    try:\n        x.square().backward()\n    finally:\n        handle.remove()\n    return seen\n",
+        "tests": "x=torch.tensor(3.,requires_grad=True)\nassert observe_grad(x)==[6.]\nx.grad=None\nx.square().backward()\nassert x.grad.item()==6.\n",
+        "hints": [
+          "Append None döndürür; gradient değişmez."
+        ]
+      },
+      {
+        "phase": "guided",
+        "level": "E2",
+        "engine": "torch",
+        "title": "Pack/unpack kimlik karşılaştırması",
+        "prompt": "x² backward sırasında pack ve unpack callback’lerini kullan. x verisini clone ile paketle. Callback log ve gradient döndür.",
+        "starter": "import torch\n\ndef record_saved(x):\n    raise NotImplementedError\n",
+        "solution": "import torch\n\ndef record_saved(x):\n    calls=[]\n    def pack(z):\n        calls.append(\"pack\")\n        return z.detach().clone()\n    def unpack(z):\n        calls.append(\"unpack\")\n        return z\n    with torch.autograd.graph.saved_tensors_hooks(pack,unpack):\n        loss=x.square().sum()\n    loss.backward()\n    return calls,x.grad\n",
+        "tests": "x=torch.tensor([2.,3.],requires_grad=True)\ncalls,g=record_saved(x)\nassert \"pack\" in calls and \"unpack\" in calls and calls[0]==\"pack\"\ntorch.testing.assert_close(g,torch.tensor([4.,6.]))\n",
+        "hints": [
+          "Forward’u context içine koy. Unpack kayıp backward sırasında çalışır."
+        ]
+      },
+      {
+        "phase": "debug",
+        "level": "E2",
+        "engine": "torch",
+        "title": "Hook sızıntısını gider",
+        "prompt": "Bir kez ölçekli gradient al. Sonraki bağımsız backward’da ölçekleme olmasın.",
+        "starter": "import torch\ndef scaled(x):\n    x.register_hook(lambda g:g*.5)\n    x.square().backward()\n    return x.grad.item()\n",
+        "solution": "import torch\ndef scaled(x):\n    handle=x.register_hook(lambda g:g*.5)\n    try:\n        x.square().backward()\n        return x.grad.item()\n    finally:\n        handle.remove()\n",
+        "tests": "x=torch.tensor(3.,requires_grad=True)\nassert scaled(x)==3.\nx.grad=None\nx.square().backward()\nassert x.grad.item()==6.\n",
+        "hints": [
+          "Handle’ı finally içinde kaldır."
+        ]
+      },
+      {
+        "phase": "independent",
+        "level": "E3",
+        "engine": "torch",
+        "title": "Gradient penalty",
+        "prompt": "L(x,w)=sum((w*x)²). Penalty ||∇ₓ L||². Penalty’ye göre ∂P/∂w döndür. x,w leaf scalar.",
+        "starter": "import torch\n\ndef penalty_grad(x,w):\n    raise NotImplementedError\n",
+        "solution": "import torch\n\ndef penalty_grad(x,w):\n    gx,=torch.autograd.grad((w*x).square(),x,create_graph=True)\n    return torch.autograd.grad(gx.square(),w)[0]\n",
+        "tests": "x=torch.tensor(3.,requires_grad=True)\nw=torch.tensor(2.,requires_grad=True)\nassert penalty_grad(x,w).item()==1152.\n",
+        "hints": [
+          "gx=2w²x, penalty=4w⁴x²."
+        ]
+      }
+    ],
+    "project": "Bir küçük aktivasyonun gradyanını gözlemle, tek geçişte ölçekle ve sonra hook yokken normal değeri yeniden üret. Saved tensor hook’lu native parite ekle.",
+    "tasks": [
+      "Gözlem ve müdahaleyi ayrı test et.",
+      "Hata çıkışında da handle kaldırılsın.",
+      "Gradient penalty için analitik küçük örnek kullan."
+    ],
+    "engineering": [
+      "Bellek optimizasyonu yaptığında korunacak dtype, shape ve device’ı yaz.",
+      "Sıcak yol hook’larında CPU’ya senkronize scalar aktarımı ölçümleri etkileyebilir."
+    ],
+    "takeaways": [
+      "Hook None → gözlem, tensor → müdahale.",
+      "Saved tensor pack/unpack arabelleği dönüştürür.",
+      "Gradient penalty ikinci mertebe izleme gerektirebilir."
+    ],
+    "references": [
+      {
+        "title": "PyTorch · Saved tensors hooks",
+        "url": "https://docs.pytorch.org/docs/stable/autograd.html#torch.autograd.graph.saved_tensors_hooks"
+      },
+      {
+        "title": "PyTorch · Tensor.register_hook",
+        "url": "https://docs.pytorch.org/docs/stable/generated/torch.Tensor.register_hook.html"
+      }
+    ],
+    "review": "Bir hook, saved-tensor hook ve gradient penalty için birbirinden farklı üç doğrulama testi yaz."
   }
 }

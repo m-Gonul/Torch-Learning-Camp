@@ -203,5 +203,33 @@
         "url": "https://karpathy.ai/zero-to-hero.html"
       }
     ]
+  },
+  "8": {
+    "data": "Tensor Autograd Engine için yerel Python, NumPy ve referans native PyTorch kullan. Fashion-MNIST verisini TorchVision’dan edin.",
+    "steps": [
+      "Shape ve gradient depolayan Tensor düğümünü kur. Broadcasting için gradient’i özgün shape’e geri indir.",
+      "Toplama, çarpma, sum/mean, elementwise activation ve matmul backward yaz.",
+      "Fashion-MNIST sınıflandırma için küçük MLP kur. Forward/backward sonuçları primitive PyTorch ile kıyasla."
+    ],
+    "criteria": [
+      "Skaler, boş/singleton eksenler, tekrar kullanılan düğüm ve matmul batch’i için shape testleri var.",
+      "Gradient paritesi rastgele seed’ler ve sabit elle kontrol örnekleriyle geçer.",
+      "Sayısal gradient kontrolü float64’te çalışır, eğitimin daha düşük hassasiyeti ayrı raporlanır."
+    ],
+    "report": [
+      "Kullanılan cihaz, dtype, optimizer seed’i, shape ve test toleranslarını kaydet.",
+      "MLP eğitimi için veri ön işleme ve split sabit. Loss ve accuracy trendlerini raporla.",
+      "Desteklenen higher-order ve broadcasting durumlarını README’ye ekle."
+    ],
+    "links": [
+      {
+        "title": "PyTorch · Autograd mechanics",
+        "url": "https://docs.pytorch.org/docs/stable/notes/autograd.html"
+      },
+      {
+        "title": "TorchVision · FashionMNIST",
+        "url": "https://docs.pytorch.org/vision/stable/generated/torchvision.datasets.FashionMNIST.html"
+      }
+    ]
   }
 }
