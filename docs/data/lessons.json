@@ -20238,7 +20238,7 @@
     "goals": [
       "Transposed convolution çıktı boyunu hesapla.",
       "Ölçekleme+conv ile transposed conv’ı kıyasla.",
-      "Tek boyutlu skip şekli uyuşmazlığını çöz."
+      "Kenar uzunluğu tek sayı olan skip bağlantılarında şekil uyuşmazlığını çöz."
     ],
     "prior": [
       "19.2",
@@ -20385,7 +20385,7 @@
         "level": "E3",
         "engine": "torch",
         "title": "Hata ayıklama · Decoder hedef boyutu",
-        "prompt": "Tek H ve W ile çıkan farkı düzelt.",
+        "prompt": "H ve W tek sayı olduğunda çıkan farkı düzelt.",
         "starter": "import torch\ndef decode(x,skip,conv):\n    up=torch.nn.functional.interpolate(x,scale_factor=2,mode=\"bilinear\",align_corners=False)\n    return conv(up)\n",
         "solution": "import torch\ndef decode(x,skip,conv):\n    up=torch.nn.functional.interpolate(x,size=skip.shape[-2:],mode=\"bilinear\",align_corners=False)\n    return conv(up)\n",
         "tests": "x=torch.randn(2,4,3,4,requires_grad=True)\ns=torch.zeros(2,3,7,9)\nm=torch.nn.Conv2d(4,3,3,padding=1)\ny=decode(x,s,m)\nassert y.shape==s.shape\ny.sum().backward()\nassert torch.isfinite(x.grad).all()\n",
@@ -20459,7 +20459,7 @@
       ],
       [
         "Test",
-        "Tek boyutlu girişin yanı sıra encoder skip kayıt sırasını test et. Skip kapatma deneyinde parametre veya bilgi akışındaki farkı not et."
+        "Kenar uzunluğu tek sayı olan girdileri ve encoder skip kayıt sırasını test et. Skip kapatma deneyinde parametre veya bilgi akışındaki farkı not et."
       ]
     ],
     "api": [

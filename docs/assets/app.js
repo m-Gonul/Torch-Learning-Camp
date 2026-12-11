@@ -144,6 +144,23 @@ function download(filename, payload, type="text/plain;charset=utf-8") {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
+function notebookCode(id, source) {
+  return { id, cell_type: "code", metadata: {}, execution_count: null, outputs: [],
+    source: source.match(/[^\n]*\n|[^\n]+/g) || [] };
+}
+
+function notebookHeading(id, source) {
+  return { id, cell_type: "markdown", metadata: {}, source };
+}
+
+function downloadNotebook(file, cells) {
+  download(`${file}.ipynb`, JSON.stringify({
+    nbformat: 4, nbformat_minor: 5,
+    metadata: { kernelspec: { language: "python", display_name: "Python 3", name: "python3" } },
+    cells,
+  }, null, 2), "application/json");
+}
+
 function checkedScript(code, tests) {
   if (!tests) return code;
   return `${code.trimEnd()}\n\nstudent_source = ${JSON.stringify(code)}\n\n# Otomatik kontroller\n${tests.trimEnd()}\nprint("Tüm kontroller geçti.")\n`;
@@ -168,14 +185,10 @@ function setupEditor(exercise, key) {
         download(`${file}.py`, checkedScript(area.value, exercise.tests));
         break;
       case "notebook":
-        download(`${file}.ipynb`, JSON.stringify({
-          nbformat:4, nbformat_minor:5,
-          metadata:{kernelspec:{language:"python",display_name:"Python 3",name:"python3"}},
-          cells:[
-            { id:"readme",cell_type:"markdown",metadata:{},source:[`# ${exercise.title}\n`,exercise.prompt] },
-            { id:"exercise",cell_type:"code",metadata:{},execution_count:null,outputs:[],source:checkedScript(area.value,exercise.tests).match(/[^\n]*\n|[^\n]+/g) || [] }
-          ]
-        },null,2),"application/json");
+        downloadNotebook(file, [
+          notebookHeading("readme", [`# ${exercise.title}\n`, exercise.prompt]),
+          notebookCode("exercise", checkedScript(area.value, exercise.tests)),
+        ]);
         break;
       case "stop":
         activeCancel?.();
@@ -412,6 +425,7 @@ function projectPage(id) {
     main.innerHTML = `<div class="article"><a href="#/projeler">← Projeler</a>
       ${head(`Yerel proje · Ünite ${unit.id}`, inline(unit.project), escapeHTML(unit.title))}
       <h2>Görev</h2><p class="project-text">${inline(unit.brief)}</p>
+      ${details?.lab ? projectLab(details.lab) : ""}
       ${unit.toy ? `<h2>Ders içi fikirler</h2><p>${inline(unit.toy)}</p>` : ""}
       ${details ? `
       <h2>Veri ve ortam</h2>${prose(details.data)}
@@ -421,10 +435,90 @@ function projectPage(id) {
       ` : ""}
       <h2>Modül bağlantıları</h2>${lessonsList(unit.lessons)}${referenceLinks(unit.links)}
       <p><a href="#/yontem">Proje değerlendirme ölçütleri →</a></p></div>`;
+    if (details?.lab) setupProjectLab(details.lab, unit.project);
     return;
   }
   main.innerHTML = head("Native Lab", "Ünite projeleri", "Her ünite, kendi ortamında tamamlayabileceğin bir kilometre taşıyla biter.") +
-    `<div class="grid">${curriculum.units.map((item)=>`<a class="card" href="#/projeler/${item.id}"><span class="number">ÜNİTE ${pad(item.id)}</span><h3>${inline(item.project)}</h3><p>${item.title}</p></a>`).join("")}</div>`;
+    `<div class="grid">${curriculum.units.map((item)=>`<a class="card" href="#/projeler/${item.id}"><span class="number">ÜNİTE ${pad(item.id)}</span><h3>${inline(item.project)}</h3><p>${item.title}</p>${projects[item.id]?.lab ? '<span class="badge">Python ve Colab laboratuvarı</span>' : ""}</a>`).join("")}</div>`;
+}
+
+function projectLab(lab) {
+  const file = escapeHTML(lab.file);
+  return `<section class="card" id="project-lab" aria-labelledby="project-lab-title">
+    <h2 id="project-lab-title">Çalıştırılabilir deney</h2>
+    ${prose(lab.summary)}
+    <div class="actions">
+      <a class="button primary" href="./projects/${file}.py" download>Python indir</a>
+      <button class="button" type="button" data-project-notebook>Colab notebook’u indir</button>
+      <a class="button" href="./projects/${file}.json" download>Örnek JSON raporu</a>
+    </div>
+    <p role="status" data-project-status></p>
+    <details data-project-source><summary>Python kodunu sitede oku</summary><pre><code></code></pre></details>
+    <h3>Deneyi çalıştır</h3>
+    <p>Python dosyası PyTorch kurulu bir ortamda çalışır. Notebook’u Colab’a yükleyip hücreleri sırayla çalıştırabilirsin. Varsayılan veri kod tarafından üretilir.</p>
+    <pre><code>${escapeHTML(lab.command)}</code></pre>
+    <ol>${lab.steps.map(step => `<li>${inline(step)}</li>`).join("")}</ol>
+    <h3>Deneyi genişlet</h3>${prose(lab.experiment)}
+  </section>`;
+}
+
+function projectNotebook(source, title, summary) {
+  const entry = source.lastIndexOf('\nif __name__ == "__main__":');
+  if (entry === -1) throw new Error("Python giriş noktası bulunamadı.");
+  const [imports, ...sections] = source.slice(0, entry).split(/^# %% (.+)$/m);
+  const cells = [
+    notebookHeading("readme", `# ${title}\n\n${summary}`),
+    notebookCode("imports", imports.trim()),
+  ];
+  for (let index = 0; index < sections.length; index += 2) {
+    cells.push(notebookHeading(`heading-${index}`, `## ${sections[index]}`));
+    cells.push(notebookCode(`code-${index}`, sections[index + 1].trim()));
+  }
+  cells.push(notebookHeading("run-heading", "## Deneyi başlat\n\nKomut satırı seçeneklerini liste olarak main işlevine verebilirsin."));
+  cells.push(notebookCode("run", "main([])"));
+  return cells;
+}
+
+function setupProjectLab(lab, title) {
+  const panel = main.querySelector("#project-lab");
+  const sourceDetails = panel.querySelector("[data-project-source]");
+  const code = sourceDetails.querySelector("code");
+  const status = panel.querySelector("[data-project-status]");
+  const button = panel.querySelector("[data-project-notebook]");
+  let sourceRequest;
+
+  function getSource() {
+    sourceRequest ??= fetch(`./projects/${lab.file}.py`).then(response => {
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      return response.text();
+    }).catch(error => {
+      sourceRequest = undefined;
+      throw error;
+    });
+    return sourceRequest;
+  }
+
+  sourceDetails.addEventListener("toggle", async () => {
+    if (!sourceDetails.open) return;
+    code.textContent = "Kod yükleniyor…";
+    try {
+      code.textContent = await getSource();
+    } catch {
+      code.textContent = "Kod yüklenemedi. Ayrıntıyı kapatıp yeniden açabilir veya Python dosyasını indirebilirsin.";
+    }
+  });
+  button.addEventListener("click", async () => {
+    status.textContent = "Notebook hazırlanıyor…";
+    button.disabled = true;
+    try {
+      downloadNotebook(lab.file, projectNotebook(await getSource(), title, lab.summary));
+      status.textContent = "Notebook indirmesi başlatıldı.";
+    } catch {
+      status.textContent = "Notebook hazırlanamadı. Yeniden deneyebilirsin.";
+    } finally {
+      button.disabled = false;
+    }
+  });
 }
 
 const basicsPath = "./sources/pytorch-basics-tr.html";

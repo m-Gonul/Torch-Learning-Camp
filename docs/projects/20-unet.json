@@ -1,0 +1,157 @@
+{
+  "seed": 20,
+  "dataset": "sentetik şekil maskeleri",
+  "device": "cpu",
+  "torch": "2.9.1+cpu",
+  "train_examples": 96,
+  "validation_examples": 32,
+  "threshold": "argmax",
+  "ignore_index": -1,
+  "parameters": 23706,
+  "losses": {
+    "bce": [
+      {
+        "epoch": 1,
+        "mean_batch_loss": 0.320070752253135,
+        "foreground_iou": 0.6967999935150146,
+        "foreground_dice": 0.8213106989860535,
+        "mean_iou": 0.8360699415206909,
+        "confusion": [
+          [
+            29980,
+            36
+          ],
+          [
+            722,
+            1742
+          ]
+        ]
+      },
+      {
+        "epoch": 2,
+        "mean_batch_loss": 0.19378228733936945,
+        "foreground_iou": 0.7305991053581238,
+        "foreground_dice": 0.8443308472633362,
+        "mean_iou": 0.8543742895126343,
+        "confusion": [
+          [
+            29993,
+            23
+          ],
+          [
+            647,
+            1817
+          ]
+        ]
+      }
+    ],
+    "ce": [
+      {
+        "epoch": 1,
+        "mean_batch_loss": 0.3200707472860813,
+        "foreground_iou": 0.6967999935150146,
+        "foreground_dice": 0.8213106989860535,
+        "mean_iou": 0.8360699415206909,
+        "confusion": [
+          [
+            29980,
+            36
+          ],
+          [
+            722,
+            1742
+          ]
+        ]
+      },
+      {
+        "epoch": 2,
+        "mean_batch_loss": 0.19378229354818663,
+        "foreground_iou": 0.7305991053581238,
+        "foreground_dice": 0.8443308472633362,
+        "mean_iou": 0.8543742895126343,
+        "confusion": [
+          [
+            29993,
+            23
+          ],
+          [
+            647,
+            1817
+          ]
+        ]
+      }
+    ],
+    "dice": [
+      {
+        "epoch": 1,
+        "mean_batch_loss": 0.7605112989743551,
+        "foreground_iou": 0.7973018288612366,
+        "foreground_dice": 0.8872208595275879,
+        "mean_iou": 0.8886728286743164,
+        "confusion": [
+          [
+            29515,
+            501
+          ],
+          [
+            100,
+            2364
+          ]
+        ]
+      },
+      {
+        "epoch": 2,
+        "mean_batch_loss": 0.6203958789507548,
+        "foreground_iou": 0.8594594597816467,
+        "foreground_dice": 0.9244186282157898,
+        "mean_iou": 0.9232502579689026,
+        "confusion": [
+          [
+            29705,
+            311
+          ],
+          [
+            79,
+            2385
+          ]
+        ]
+      }
+    ],
+    "combined": [
+      {
+        "epoch": 1,
+        "mean_batch_loss": 1.0902585635582607,
+        "foreground_iou": 0.7805059552192688,
+        "foreground_dice": 0.8767237663269043,
+        "mean_iou": 0.8805432915687561,
+        "confusion": [
+          [
+            29792,
+            224
+          ],
+          [
+            366,
+            2098
+          ]
+        ]
+      },
+      {
+        "epoch": 2,
+        "mean_batch_loss": 0.8301813999811808,
+        "foreground_iou": 0.8248543739318848,
+        "foreground_dice": 0.9040221571922302,
+        "mean_iou": 0.9049986600875854,
+        "confusion": [
+          [
+            29905,
+            111
+          ],
+          [
+            340,
+            2124
+          ]
+        ]
+      }
+    ]
+  }
+}

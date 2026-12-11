@@ -1,0 +1,70 @@
+{
+  "seed": 24,
+  "device": "cpu",
+  "torch": "2.9.1+cpu",
+  "copy_training_length": 24,
+  "selective_copy": {
+    "ssm": {
+      "parameters": 5588,
+      "train_tokens_per_second": 73762.9008282036,
+      "validation": [
+        {
+          "length": 24,
+          "accuracy": 0.3359375,
+          "inference_tokens_per_second": 214931.13436215013
+        },
+        {
+          "length": 48,
+          "accuracy": 0.1953125,
+          "inference_tokens_per_second": 173424.32834244295
+        },
+        {
+          "length": 96,
+          "accuracy": 0.1484375,
+          "inference_tokens_per_second": 144088.50760451017
+        }
+      ]
+    },
+    "attention": {
+      "parameters": 4840,
+      "train_tokens_per_second": 441437.63874372566,
+      "validation": [
+        {
+          "length": 24,
+          "accuracy": 1.0,
+          "inference_tokens_per_second": 3040670.152630265
+        },
+        {
+          "length": 48,
+          "accuracy": 1.0,
+          "inference_tokens_per_second": 3293664.616082288
+        },
+        {
+          "length": 96,
+          "accuracy": 1.0,
+          "inference_tokens_per_second": 2454847.3305789013
+        }
+      ]
+    }
+  },
+  "graph_dataset": "sentetik topluluk grafı",
+  "graph_split_sizes": [
+    21,
+    21,
+    42
+  ],
+  "graphs": {
+    "gcn": {
+      "parameters": 387,
+      "train_accuracy": 1.0,
+      "validation_accuracy": 1.0,
+      "test_accuracy": 1.0
+    },
+    "gat": {
+      "parameters": 441,
+      "train_accuracy": 1.0,
+      "validation_accuracy": 1.0,
+      "test_accuracy": 1.0
+    }
+  }
+}

@@ -1,0 +1,48 @@
+{
+  "seed": 19,
+  "dataset": "sentetik çizgiler",
+  "device": "cpu",
+  "torch": "2.9.1+cpu",
+  "train_examples": 192,
+  "validation_examples": 64,
+  "parameters_per_model": 51668,
+  "batch_size": 24,
+  "models": {
+    "plain": [
+      {
+        "epoch": 1,
+        "train_loss": 0.8029923513531685,
+        "mean_stem_gradient_norm": 0.34696499072015285,
+        "train_examples_per_second": 686.5244924910467,
+        "validation_accuracy": 0.25,
+        "validation_loss": 1.4657031297683716
+      },
+      {
+        "epoch": 2,
+        "train_loss": 0.36774830147624016,
+        "mean_stem_gradient_norm": 0.08970055263489485,
+        "train_examples_per_second": 822.5328874507175,
+        "validation_accuracy": 0.25,
+        "validation_loss": 2.02933731675148
+      }
+    ],
+    "residual": [
+      {
+        "epoch": 1,
+        "train_loss": 0.47633778490126133,
+        "mean_stem_gradient_norm": 0.29831438325345516,
+        "train_examples_per_second": 818.7831201708282,
+        "validation_accuracy": 0.25,
+        "validation_loss": 1.534999668598175
+      },
+      {
+        "epoch": 2,
+        "train_loss": 0.0396320924628526,
+        "mean_stem_gradient_norm": 0.04338524106424302,
+        "train_examples_per_second": 784.9416916586785,
+        "validation_accuracy": 0.5,
+        "validation_loss": 1.4561951160430908
+      }
+    ]
+  }
+}

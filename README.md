@@ -5,6 +5,7 @@ Python ve tensor programlamadan sıfırdan sinir ağı mimarileri kurmaya uzanan
 - İlk dört aşamada 24 ünite, 120 uygulamalı ders ve 24 ayrıntılı ünite projesi bulunur. Kalan aşamalar müfredat planı olarak listelenir.
 - İlk üç aşama Python, NumPy, tensor ve autograd temelleri ile model bileşenleri, veri hatları, eğitim döngüsü, test ve deney tekrarlanabilirliğini işler.
 - IV. aşamada CNN, ResNet, U-Net, RNN, LSTM, GRU, attention, Transformer, ViT, SSM, Mamba, GCN ve GAT mimarileri bileşenlerinden kurulur. [IV. aşamayı aç](https://m-gonul.github.io/Torch-Learning-Camp/#/mufredat/4)
+- IV. aşamanın altı ünite projesi Python betiği ve Colab notebook’u olarak indirilebilir. Deneyler PyTorch kurulu bir CPU ortamında sentetik veriyle çalışır ve örnek JSON raporları proje sayfalarında yer alır. [Projeleri aç](https://m-gonul.github.io/Torch-Learning-Camp/#/projeler)
 - Derslerde API kartları, 424 kod egzersizi, 803 kısa soru, mini projeler ve ustalık sınamaları bulunur.
 - Python ve NumPy kodu Pyodide ile tarayıcıda çalışır. PyTorch egzersizleri testleriyle birlikte Python dosyası veya Colab notebook’u olarak indirilebilir.
 - Egzersiz bankası, API rehberi, aralıklı tekrar, hata defteri ve kaydedilmiş kodlar öğrenme akışını destekler. İlerleme tarayıcıdaki IndexedDB’de tutulur.

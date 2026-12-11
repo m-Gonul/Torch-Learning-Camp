@@ -1,0 +1,72 @@
+{
+  "seed": 21,
+  "dataset": "sentetik renk dizileri",
+  "torch": "2.9.1+cpu",
+  "device": "cpu",
+  "vocabulary_size": 17,
+  "unknown_validation_characters": 0,
+  "length": 24,
+  "bptt": 12,
+  "models": {
+    "rnn": {
+      "parameters": 2825,
+      "state_bytes_per_sequence": 128,
+      "train_tokens": 6912,
+      "train_tokens_per_second": 81708.84304255337,
+      "mean_preclip_gradient_norm": 0.5347150092323621,
+      "training_trace": [
+        {
+          "step": 1,
+          "running_train_nll": 2.863152927822537
+        },
+        {
+          "step": 24,
+          "running_train_nll": 1.700124250517951
+        }
+      ],
+      "validation_nll": 0.8286035097006595,
+      "validation_perplexity": 2.2901183780476115,
+      "validation_tokens": 2112
+    },
+    "gru": {
+      "parameters": 6537,
+      "state_bytes_per_sequence": 128,
+      "train_tokens": 6912,
+      "train_tokens_per_second": 48743.602612506205,
+      "mean_preclip_gradient_norm": 0.3919768271346887,
+      "training_trace": [
+        {
+          "step": 1,
+          "running_train_nll": 2.839649624294705
+        },
+        {
+          "step": 24,
+          "running_train_nll": 1.976889720669499
+        }
+      ],
+      "validation_nll": 1.0657169313141794,
+      "validation_perplexity": 2.902919432044742,
+      "validation_tokens": 2112
+    },
+    "lstm": {
+      "parameters": 8393,
+      "state_bytes_per_sequence": 256,
+      "train_tokens": 6912,
+      "train_tokens_per_second": 55944.44987908702,
+      "mean_preclip_gradient_norm": 0.2889101728796959,
+      "training_trace": [
+        {
+          "step": 1,
+          "running_train_nll": 2.8359524408976235
+        },
+        {
+          "step": 24,
+          "running_train_nll": 2.2122048051268965
+        }
+      ],
+      "validation_nll": 1.402270541046605,
+      "validation_perplexity": 4.064417925738448,
+      "validation_tokens": 2112
+    }
+  }
+}

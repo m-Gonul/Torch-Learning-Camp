@@ -534,7 +534,18 @@
         "title": "CIFAR-10",
         "url": "https://www.cs.toronto.edu/~kriz/cifar.html"
       }
-    ]
+    ],
+    "lab": {
+      "file": "19-resnet",
+      "summary": "Aynı başlangıç ağırlıkları ve eğitim örnek sırasıyla düz CNN ile residual CNN’i çalıştır. Çıktıda doğrulama kaybını, doğruluğu ve ilk konvolüsyonun gradyan normunu izle.",
+      "steps": [
+        "Önce varsayılan sentetik çizgilerle çalıştır. Projeksiyonlu bloğun kenar uzunlukları tek sayı olan girdideki şekil ve gradyan kontrolü eğitimden önce geçer.",
+        "Aynı epoch ve batch boyutunda iki modelin validation loss eğrilerini karşılaştır. Ardından seed’i üç kez değiştir ve her koşuda iki modelin farkını kaydet.",
+        "CIFAR-10 dosyaların varsa torchvision ile hazırladığın dizini --cifar-root ile ver. --train-size ve --validation-size parametrelerini artırarak protokolü tekrarla."
+      ],
+      "command": "python 19-resnet.py --epochs 3 --seed 19 --output resnet.json",
+      "experiment": "İlk denemede iki modeli aynı genişlikte tut. Eğitimi uzattığında ayrışma artıyor mu, yoksa iki model de aynı doğruluğa mı ulaşıyor? Gradyan normu ile validation loss’u birlikte kullan."
+    }
   },
   "20": {
     "data": "Oxford-IIIT Pet trimap maskeleri. RGB resim ve maskeyi eş dönüşümle oku. Önce sentetik daire ve sınır maskeleriyle veri hattını sına.",
@@ -564,7 +575,18 @@
         "title": "U-Net makalesi",
         "url": "https://arxiv.org/abs/1505.04597"
       }
-    ]
+    ],
+    "lab": {
+      "file": "20-unet",
+      "summary": "Kenar uzunlukları tek sayı olan görüntülerde skip hizalamasını kontrol edip U-Net’i BCE, CE, Dice ve BCE+Dice ile aynı başlangıçtan eğit. Ön plan Dice ve IoU’yu karışıklık matrisiyle birlikte karşılaştır.",
+      "steps": [
+        "Sentetik maske deneyini çalıştır. Raporun confusion satırları gerçek sınıfı, sütunları tahmini gösterir.",
+        "BCE ve CE aynı iki sınıflı logits sözleşmesinde test edilir. Ön plan logiti, iki kanalın farkıdır. Dice ve birleşik kaybın ön plan hatalarını nasıl değiştirdiğine bak.",
+        "Oxford-IIIT Pet dizini için --oxford-root kullan. Trimap etiketi 3 sınır olarak ignore edilir, maske nearest ve görüntü bilinear ile örneklenir."
+      ],
+      "command": "python 20-unet.py --epochs 3 --seed 20 --output unet.json",
+      "experiment": "Ön planı olmayan örneklerin oranını değiştir. Yalnız arka plan üreten modelin piksel doğruluğu ile foreground IoU’sunun nasıl ayrıştığını hesapla."
+    }
   },
   "21": {
     "data": "Tiny Shakespeare veya WikiText-2. Küçük karakter tabanlı korpusla başlayıp train, validation ve test sekanslarını bölünme sınırını aşmadan kur.",
@@ -598,7 +620,18 @@
         "title": "RNN PyTorch belgesi",
         "url": "https://docs.pytorch.org/docs/stable/generated/torch.nn.RNN.html"
       }
-    ]
+    ],
+    "lab": {
+      "file": "21-sequence-models",
+      "summary": "RNN, GRU ve LSTM hücrelerini tensör işlemleriyle kur. Aynı karakter sözlüğü ve token bütçesinde perplexity, state belleği ve eğitim hızını ölç.",
+      "steps": [
+        "Hücrelerin üç adımlık çıktısı ve giriş gradyanı PyTorch referanslarına karşı sınanır.",
+        "Dizi uzunluğunu sabit tutup --bptt 6 ile --bptt 24 koşularını karşılaştır. Her parçanın state’i ileri taşınır, gradyan geçmişi kesilir.",
+        "Tiny Shakespeare veya yerel bir UTF-8 metnini --text ile ver. Ayrı bir doğrulama dosyan varsa --validation-text seçeneğini kullan."
+      ],
+      "command": "python 21-sequence-models.py --length 24 --bptt 6 --steps 40 --output sequence.json",
+      "experiment": "Aynı hidden boyutu ile üç modelin gerçek parametre sayıları farklıdır. Parametre bütçelerine yaklaşmak için her modelin genişliğini kodda ayrı seç ve token bütçesini sabit tut."
+    }
   },
   "22": {
     "data": "Sentetik Q/K/V ile B,Hq,Hkv,Lq,Lk,Dk,Dv matrisi. Kare olmayan, padding’li, tümü maskeli ve bir token decode senaryolarını içerir.",
@@ -632,7 +665,18 @@
         "title": "GQA",
         "url": "https://arxiv.org/abs/2305.13245"
       }
-    ]
+    ],
+    "lab": {
+      "file": "22-attention",
+      "summary": "Açık matmul ve softmax referansını SDPA ile MHA, MQA, GQA ve cross-attention örneklerinde karşılaştır. Tam kapalı satırı, cache ofsetini ve Q/K/V gradyanlarını denetle.",
+      "steps": [
+        "İlk bölümde float64 parite hatalarını oku. İkinci bölümde float32 forward süreleri ile tek bir skor tensörünün teorik byte maliyetini incele.",
+        "CPU ölçümü tek thread ile yapılır. CUDA ortamında --device cuda seçeneği senkronize süre ve girişlerin üzerindeki ek peak allocation değerini ölçer.",
+        "MQA ve GQA için KV başlarını açıkça genişleten yol ile native enable_gqa yolunu karşılaştır. --backward ile ileri geçişi ve gradyan hesabını birlikte ölç."
+      ],
+      "command": "python 22-attention.py --lengths 32 128 256 --backward --output attention.json",
+      "experiment": "Self-attention ve cross-attention için Lq ve Lk’yi değiştir. Skor tensörünün teorik büyüklüğünü ölçülen gecikmeyle birlikte grafikle."
+    }
   },
   "23": {
     "data": "CIFAR-10 için küçük ViT ve TinyStories alt kümesi için küçük decoder-only Transformer.",
@@ -666,7 +710,18 @@
         "title": "TinyStories",
         "url": "https://huggingface.co/datasets/roneneldan/TinyStories"
       }
-    ]
+    ],
+    "lab": {
+      "file": "23-transformers",
+      "summary": "Hazır nn.Transformer sınıfı kullanmadan küçük ViT ve decoder-only model kur. ViT’te patch sayısını, decoder’da tam dizi ile önbellekli decode paritesini incele.",
+      "steps": [
+        "ViT deneyinde farklı patch boyutlarıyla token sayısı, ağırlık sayısı ve validation accuracy tablosu üret.",
+        "Decoder önce prefix değişmezliği ve tek/çok token cache paritesini doğrular. Ardından yerel karakter dizisi üzerinde eğitilip greedy ve top-k örnekleri verir.",
+        "Hazır CIFAR-10 dizini için --cifar-root, TinyStories gibi bir UTF-8 metin dosyası için --stories kullanabilirsin."
+      ],
+      "command": "python 23-transformers.py --patches 4 8 --epochs 18 --steps 50 --output transformers.json",
+      "experiment": "Prefill süresini ve decode hızını ayrı kaydet. Aynı prompt için cached ve full_prefix ölçümlerini karşılaştır, ardından context uzunluğunu artırıp gecikme farkını yeniden ölç."
+    }
   },
   "24": {
     "data": "Sentetik selective copy ve uzun menzilli işaret görevi. Grafik kıyası için Cora, shape ve scatter testleri için küçük sentetik grafikler.",
@@ -704,6 +759,17 @@
         "title": "Cora veri yükleme",
         "url": "https://github.com/kimiyoung/planetoid"
       }
-    ]
+    ],
+    "lab": {
+      "file": "24-alternative-models",
+      "summary": "Seri ve associative scan ile selective SSM’yi doğrula. Uzayan seçici kopyalama dizilerinde causal attention ile karşılaştır. Grafik tarafında GCN ve GAT’i aynı bölmelerle eğit.",
+      "steps": [
+        "Serial ve prefix scan çıktıları ile gradyanlarını karşılaştır. Selective bloğun gelecek token değişimlerinden etkilenmeyen öneki test edilir.",
+        "Cora için cora.content ve cora.cites dosyalarını içeren yerel dizini --cora-root ile ver. Örnek ham dosyalardan tabakalı train, validation ve test bölümü üretir.",
+        "GCN için dense komşuluk referansını ve GAT için hedef başına softmax toplamını izle. Ayrık graf batch’inde düğüm ofsetleri mesaj sızıntısını engeller."
+      ],
+      "command": "python 24-alternative-models.py --train-length 24 --lengths 24 48 96 --output alternative-models.json",
+      "experiment": "Selektif kopyalamada eğitim uzunluğunun dışına çık. Doğruluk ile throughput’u birlikte incele. Cora sonuçlarını yerel split ve transductive kurulum bilgisiyle raporla."
+    }
   }
 }

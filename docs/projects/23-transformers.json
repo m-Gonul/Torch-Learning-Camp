@@ -1,0 +1,57 @@
+{
+  "seed": 23,
+  "torch": "2.9.1+cpu",
+  "device": "cpu",
+  "vision_dataset": "sentetik konum sınıflandırma",
+  "vision_models": {
+    "4": {
+      "tokens_with_cls": 37,
+      "parameters": 24228,
+      "validation_accuracy": 0.775
+    },
+    "8": {
+      "tokens_with_cls": 10,
+      "parameters": 27972,
+      "validation_accuracy": 0.75
+    }
+  },
+  "text_dataset": "sentetik kısa hikâyeler",
+  "decoder": {
+    "parameters": 53184,
+    "vocabulary_size": 29,
+    "validation_nll": 1.2196837606884183,
+    "validation_perplexity": 3.3861167410581574,
+    "validation_tokens": 672,
+    "prompt": " taş buldu. ",
+    "generation": {
+      "greedy": {
+        "completion": "bir bir bir bir ",
+        "same_generated_tokens": true,
+        "cached": {
+          "prefill_ms": 0.3447010021773167,
+          "decode_tokens_per_second": 3506.5488077825057,
+          "persistent_kv_bytes": 21504
+        },
+        "full_prefix": {
+          "prefill_ms": 0.28817699785577133,
+          "decode_tokens_per_second": 2508.831871052544,
+          "persistent_kv_bytes": 0
+        }
+      },
+      "top_k_5": {
+        "completion": "bu. Or bulda Bir",
+        "same_generated_tokens": true,
+        "cached": {
+          "prefill_ms": 0.25152200396405533,
+          "decode_tokens_per_second": 2657.290417158898,
+          "persistent_kv_bytes": 21504
+        },
+        "full_prefix": {
+          "prefill_ms": 0.2491590057616122,
+          "decode_tokens_per_second": 2454.881201396643,
+          "persistent_kv_bytes": 0
+        }
+      }
+    }
+  }
+}
