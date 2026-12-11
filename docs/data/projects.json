@@ -451,5 +451,32 @@
         "url": "https://docs.pytorch.org/docs/stable/notes/amp_examples.html"
       }
     ]
+  },
+  "17": {
+    "data": "PyTorch Debugging Challenge için küçük MLP, CNN ve Transformer bloklarını önce çalışan referansla kur. Kasıtlı hata fixture’ları ayrı testlerde tutulmalı.",
+    "steps": [
+      "Model başına shape, gradient veya loss bug oluştur ve minimal reproducer yaz.",
+      "Sanity check, anomaly detection, hook ve CPU/GPU parity protokollerini uygula.",
+      "Her hata için eski uygulamada başarısız yeni uygulamada başarılı regression testi ekle."
+    ],
+    "criteria": [
+      "Seed ve input fixture’ları tekrar üretilebilir.",
+      "Kırılma noktası, boş veri, singleton ve non-finite durumları için gerekçeli kontroller var.",
+      "Bozuk ve onarılmış sonuçların shape, değer ve gradient farkı ölçülebilir."
+    ],
+    "report": [
+      "Bulgu, hipotez, minimal örnek, düzeltme ve doğrulama çizelgesi hazırla.",
+      "GPU kullanımı varsa gerçek cihaz ve sürüm; yoksa CPU kapsamı yaz."
+    ],
+    "links": [
+      {
+        "title": "PyTorch · assert_close",
+        "url": "https://docs.pytorch.org/docs/stable/generated/torch.testing.assert_close.html"
+      },
+      {
+        "title": "PyTorch · Autograd debugging",
+        "url": "https://docs.pytorch.org/docs/stable/autograd.html#debugging-and-anomaly-detection"
+      }
+    ]
   }
 }

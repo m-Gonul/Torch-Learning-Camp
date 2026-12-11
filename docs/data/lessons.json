@@ -17306,5 +17306,935 @@
       }
     ],
     "review": "Yakın sıfır, büyük ve eşit değerlerde mutlak/göreli hata raporunu karşılaştır."
+  },
+  "17.1": {
+    "title": "Unit test, assert_close ve shape sözleşmesi",
+    "lead": "Bir mini tensor işleminin reusable unit test’lerini kur. Değişen input size, scalar ve empty durumlarını kapsa; kayan nokta karşılaştırmasını mutlak ve göreli toleransla yap.",
+    "goals": [
+      "Beklenen shape/dtype/device’i yaz.",
+      "Exact eşitlik ve assert_close’u ayır.",
+      "Pozitif ve negatif fixture testleri tasarla."
+    ],
+    "prior": [
+      "3.2",
+      "11.1",
+      "15.1"
+    ],
+    "refresh": "Bir tensor’un değerleri aynı görülebilir ama shape veya dtype farklı olabilir. Her koşulu nasıl ayrı test edersin?",
+    "scenario": "Bir mini tensor işleminin reusable unit test’lerini kur. Değişen input size, scalar ve empty durumlarını kapsa; kayan nokta karşılaştırmasını mutlak ve göreli toleransla yap.",
+    "intuition": [
+      [
+        "x ≈ y",
+        "abs(a−b)≤atol+rtol·abs(b)."
+      ],
+      [
+        "Bool ve indis",
+        "Çoğu durum için exact eşitlik daha uygun."
+      ],
+      [
+        "Empty [0,3]",
+        "Değer testi boş olabilir; shape veya dtype testi hâlâ anlamlı."
+      ]
+    ],
+    "sections": [
+      [
+        "Sözleşme katmanları",
+        "Girdi rank, shape, dtype, device, layout ve izin verilen sınırları belirle. Çıktı shape’ini ve referans değerleri ayrı test et. Broadcast ile geçerli gözüken ama semantik olarak yanlış girdi örneği ekle."
+      ],
+      [
+        "Tolerans",
+        "Assert_close göreli ve mutlak toleranslarla çalışır, dtype/device ve layout gibi özellikleri de varsayılan kontrol eder. Referans 0 civarında atol belirleyici. Beklenen çözünürlüğün üstünde toleransı gevşetmeden önce hatanın nedenini incele."
+      ],
+      [
+        "Fixture tasarımı",
+        "Küçük elle çözülen örnek ve sınır fixture’ları: N=0/1, eşit olmayan eksenler, bozuk dtype, boş maske. Test bağımsız çalışmalı ve kütüphane global state’ini kalıcı değiştirmemeli."
+      ]
+    ],
+    "api": [
+      {
+        "name": "torch.testing.assert_close",
+        "signature": "torch.testing.assert_close(actual,expected,rtol=...,atol=...,check_dtype=True,check_device=True)",
+        "contract": "Shape ve nitelik uyumundan sonra sayısal toleransı denetler.",
+        "example": "import torch\nx=torch.tensor([.1+.2])\ntorch.testing.assert_close(x,torch.tensor([.3]),rtol=1e-6,atol=1e-7)",
+        "edge": "Input shape farklıysa tolerans çözmez. Dtype/device check’i ancak gerekli ise devre dışı bırak.",
+        "alternatives": "İndis ve bool maskede torch.equal kullan.",
+        "url": "https://docs.pytorch.org/docs/stable/generated/torch.testing.assert_close.html",
+        "depth": "D1–D4"
+      }
+    ],
+    "questions": [
+      {
+        "phase": "intuition",
+        "level": "E1",
+        "type": "Kavramsal soru",
+        "prompt": "[N,D] ve [D] değer testinde hangi risk?",
+        "answer": "0",
+        "explain": "Shape’i ayrıca sınamalısın.",
+        "options": [
+          "Broadcast yanlış sözleşmeyi gizleyebilir",
+          "Dtype otomatik complex olur",
+          "N hep 1"
+        ]
+      },
+      {
+        "phase": "micro",
+        "level": "E1",
+        "type": "Boşluk doldurma",
+        "prompt": "PyTorch torch.testing içindeki toleranslı karşılaştırma adı?",
+        "answer": "assert_close",
+        "explain": "Shape, dtype ve değerleri denetler."
+      },
+      {
+        "phase": "micro",
+        "level": "E2",
+        "type": "Doğru/Yanlış",
+        "prompt": "Referans 0 ise rtol terimi tek başına tolerans verir.",
+        "answer": "1",
+        "explain": "rtol·0=0.",
+        "options": [
+          "Doğru",
+          "Yanlış"
+        ]
+      },
+      {
+        "phase": "debug",
+        "level": "E2",
+        "type": "Hata ayıklama",
+        "prompt": "Testte farklı dtype sebebiyle hata var ama Shape eşit. İlk karar?",
+        "answer": "0",
+        "explain": "Değer toleransı dtype politikasını çözmez.",
+        "options": [
+          "Dtype sözleşmesini doğrula",
+          "rtol’u aşırı artır",
+          "Shape’i kaldır"
+        ]
+      },
+      {
+        "phase": "mastery",
+        "level": "E2",
+        "type": "Kavramsal soru",
+        "prompt": "Gather index doğruluğu için hangi karşılaştırma?",
+        "answer": "0",
+        "explain": "Yanlış indis sonuçları değiştirebilir.",
+        "options": [
+          "Exact integer eşitliği",
+          "Büyük rtol",
+          "Yalnız shape"
+        ]
+      },
+      {
+        "phase": "mastery",
+        "level": "E3",
+        "type": "Deney tasarımı",
+        "prompt": "Shape regression’ı hangi fixture yakalar?",
+        "answer": "0",
+        "explain": "Sınırlar birbirinden farklı olmalı.",
+        "options": [
+          "N=0, N=1, N≠D",
+          "Yalnız N=D kare batch",
+          "Sadece büyük GPU input"
+        ]
+      }
+    ],
+    "exercises": [
+      {
+        "phase": "micro",
+        "level": "E1",
+        "engine": "python",
+        "title": "Tolerans sınırını uygula",
+        "prompt": "İki sonlu scalar ve atol,rtol için karşılaştırma bool dön.",
+        "starter": "def close(actual,reference,atol,rtol):\n    raise NotImplementedError\n",
+        "solution": "def close(actual,reference,atol,rtol):\n    return abs(actual-reference)<=atol+rtol*abs(reference)\n",
+        "tests": "assert close(1.01,1.,.001,.01)\nassert not close(.1,0.,.01,.5)\n",
+        "hints": [
+          "Göreli terim referansa göre ölçeklenir."
+        ]
+      },
+      {
+        "phase": "debug",
+        "level": "E2",
+        "engine": "torch",
+        "title": "Testte shape eşikliğini ekle",
+        "prompt": "[N,D] ve [D] değerleri tesadüfen yayılabilse de farklı shape reddedilsin.",
+        "starter": "import torch\ndef equal_contract(a,b):\n    return bool((a==b).all())\n",
+        "solution": "import torch\ndef equal_contract(a,b):\n    return a.shape==b.shape and a.dtype==b.dtype and torch.equal(a,b)\n",
+        "tests": "assert equal_contract(torch.ones(2,3),torch.ones(2,3))\nassert not equal_contract(torch.ones(2,3),torch.ones(3))\nassert not equal_contract(torch.ones(2,3),torch.ones(2,3,dtype=torch.float64))\n",
+        "hints": [
+          "Önce metadata sözleşmesi."
+        ]
+      },
+      {
+        "phase": "independent",
+        "level": "E3",
+        "engine": "torch",
+        "title": "Normalize regresyon kontrolleri",
+        "prompt": "fn(X) [N,D] aynı dtype, finite output. X=[[1,4],[3,4]] için normalize sonucu [[-1,0],[1,0]], N=0 şekil korur. Yanlışsa assertion.",
+        "starter": "import torch\n\ndef check_normalizer(fn):\n    raise NotImplementedError\n",
+        "solution": "import torch\n\ndef check_normalizer(fn):\n    X=torch.tensor([[1.,4.],[3.,4.]],dtype=torch.float64)\n    Y=fn(X)\n    assert Y.shape==X.shape and Y.dtype==X.dtype\n    torch.testing.assert_close(Y,torch.tensor([[-1.,0.],[1.,0.]],dtype=X.dtype))\n    assert fn(X[:0]).shape==(0,2)\n",
+        "tests": "def valid(x):\n    if len(x)==0:\n        return x\n    s=x.std(0,correction=0)\n    return (x-x.mean(0))/torch.where(s==0,1.,s)\ncheck_normalizer(valid)\ntry:\n    check_normalizer(lambda x:x[:,0])\nexcept AssertionError:\n    pass\nelse:\n    raise AssertionError(\"Yanlış shape yakalanmadı.\")\n",
+        "hints": [
+          "Boş batch fixture’ını unutma."
+        ]
+      }
+    ],
+    "project": "Bir tensor normalization fonksiyonu için doğru ve bozuk uygulamanın hangisini kabul ettiğini gösteren küçük test paketi yaz.",
+    "tasks": [
+      "Exact ve toleranslı karşılaştırmayı ayrı kullan.",
+      "Boş ve singleton girdi ekle.",
+      "Hatalı fixture’ın gerçekten fail olduğunu göster."
+    ],
+    "engineering": [
+      "Testleri birbirinden bağımsız tut.",
+      "Hata mesajında beklenen shape ve ölçüm açıklansın."
+    ],
+    "takeaways": [
+      "Metadata, value ve edge case ayrı.",
+      "Karşılaştırmayı doğru toleransla yap."
+    ],
+    "references": [
+      {
+        "title": "PyTorch · assert_close",
+        "url": "https://docs.pytorch.org/docs/stable/generated/torch.testing.assert_close.html"
+      }
+    ],
+    "review": "Yanlış broadcast’i görünür yapan 2×3 fixture ve beklenen hata koşulunu yaz."
+  },
+  "17.2": {
+    "title": "Gradient testleri ve property-based test düşüncesi",
+    "lead": "Tensor işlemini çeşitli şekiller ve sabit seed’li rastgele girdilerle sınayarak tek örneğe uyarlanmış hataları yakala. Gradient için bir analitik özellik ve parite testi seç.",
+    "goals": [
+      "Özellik temelli düşünceyle input ailesi tanımla.",
+      "Random seed ve küçük karşı örnekleri kaydet.",
+      "Analitik gradient, native ve finite-difference kontrolü birleştir."
+    ],
+    "prior": [
+      "8.4",
+      "17.1"
+    ],
+    "refresh": "Bir gradcheck’in küçük float64 fixture ve düzgün bölgeleri tercih ettiğini hatırla. Sadece tek geçerli input ile ne tür hatalar saklanabilir?",
+    "scenario": "Tensor işlemini çeşitli şekiller ve sabit seed’li rastgele girdilerle sınayarak tek örneğe uyarlanmış hataları yakala. Gradient için bir analitik özellik ve parite testi seç.",
+    "intuition": [
+      [
+        "Transpose iki kere",
+        "x.T.T değer ve shape açısından x."
+      ],
+      [
+        "Normalizasyon sabit sütun",
+        "Sıfır veya belgelendirilmiş alternatif."
+      ],
+      [
+        "MSE sum türevi",
+        "2·(pred-target), her feature’da bağımsız."
+      ]
+    ],
+    "sections": [
+      [
+        "Özellik testleri",
+        "Belirli tek çıktı yerine bir input ailesinde invariant doğrula. Negatif ve tekrarlı değerler, singleton, boş eksen, farklı dtype ve strided girdi üret. Rastgele seed’i başarısız örnekle kaydet."
+      ],
+      [
+        "Metamorphic test",
+        "Aynı girdiye farklı yollarla eşdeğer işlem uygula: transposing twice, concat(split(x)), permuted order sonrası geri alma. Çıktı karakteristiği sadece shape değil değer ve gerektiğinde gradient davranışı içermeli."
+      ],
+      [
+        "Gradient parity",
+        "Native ve özel implementasyon için aynı upstream vektörü kullan. Finite difference explicit küçük double örneklerle destekleyebilir. Gradient sum ile gizlenen hatalar için asimetrik ağırlık kullan."
+      ]
+    ],
+    "api": [
+      {
+        "name": "torch.testing.assert_close ve gradcheck",
+        "signature": "torch.testing.assert_close(g_actual,g_expected)\ntorch.autograd.gradcheck(f,(x,))",
+        "contract": "Gradient değerini, dtype ve shape’ini karşılaştırır. Sayısal referans bağımsızdır.",
+        "example": "import torch\nx=torch.tensor([2.,3.],dtype=torch.float64,requires_grad=True)\ng,=torch.autograd.grad(x.square().sum(),x)\ntorch.testing.assert_close(g,2*x)",
+        "edge": "Random fixture için local seed. Kırılma noktası ve overlap sayısal türevi bozabilir.",
+        "alternatives": "Şekil ve değer özellik testleri ile gradyan paritesini birlikte kullan.",
+        "url": "https://docs.pytorch.org/docs/stable/generated/torch.autograd.gradcheck.html",
+        "depth": "D1–D4"
+      }
+    ],
+    "questions": [
+      {
+        "phase": "intuition",
+        "level": "E1",
+        "type": "Kavramsal soru",
+        "prompt": "x.T.T hangi property’yi sınar?",
+        "answer": "0",
+        "explain": "İki kez transpose değer sırasını geri alır.",
+        "options": [
+          "Ters işlem sonrası değer eşliği",
+          "Sadece dtype dönüşümü",
+          "Rastgele dağılım"
+        ]
+      },
+      {
+        "phase": "micro",
+        "level": "E2",
+        "type": "Gradient tahmini",
+        "prompt": "MSE sum, pred=3,target=1. Gradient?",
+        "answer": "4",
+        "explain": "2×2."
+      },
+      {
+        "phase": "micro",
+        "level": "E1",
+        "type": "Boşluk doldurma",
+        "prompt": "Numeric gradient testi için temel torch.autograd API adı?",
+        "answer": "gradcheck",
+        "explain": "Float64 ve küçük fixture."
+      },
+      {
+        "phase": "debug",
+        "level": "E2",
+        "type": "Hata ayıklama",
+        "prompt": "Başarısız random test yeniden üretilemiyor. İlk ekleme?",
+        "answer": "0",
+        "explain": "Karşı örnek bulunmalı.",
+        "options": [
+          "Seed ve giriş değerlerini kaydet",
+          "Daha seyrek test çalıştır",
+          "Modeli sıfırla ve çıktıyı sil"
+        ]
+      },
+      {
+        "phase": "mastery",
+        "level": "E2",
+        "type": "Doğru/Yanlış",
+        "prompt": "Bütün upstream değerlerinin 1 olması bazı backward hatalarını saklayabilir.",
+        "answer": "0",
+        "explain": "Ağırlıklı Jacobian yönü gereklidir.",
+        "options": [
+          "Doğru",
+          "Yanlış"
+        ]
+      },
+      {
+        "phase": "mastery",
+        "level": "E3",
+        "type": "Deney tasarımı",
+        "prompt": "Rastgele özellik testinde hangi durumlar elle eklenmeli?",
+        "answer": "0",
+        "explain": "Kritik durumlar düşük olasılıkla örneklenebilir.",
+        "options": [
+          "Boş, singleton, tekrar ve sınır girdiler",
+          "Yalnız normal dağılımın merkezi",
+          "Yalnız bir batch"
+        ]
+      }
+    ],
+    "exercises": [
+      {
+        "phase": "micro",
+        "level": "E1",
+        "engine": "python",
+        "title": "Metamorphic invariant",
+        "prompt": "Bir liste parçalarını tersleyip sonra tekrar tersleyerek aynı sıra kontrolü dön.",
+        "starter": "def reverse_invariant(values):\n    raise NotImplementedError\n",
+        "solution": "def reverse_invariant(values):\n    return list(reversed(list(reversed(values))))==values\n",
+        "tests": "assert reverse_invariant([1,3,3]) and reverse_invariant([])\n",
+        "hints": [
+          "İşlemi iki kere uygula."
+        ]
+      },
+      {
+        "phase": "debug",
+        "level": "E2",
+        "engine": "torch",
+        "title": "MSE türev katsayısını düzelt",
+        "prompt": "Sum objective için pred gradient’i üret.",
+        "starter": "import torch\ndef mse_grad(pred,target):\n    return pred-target\n",
+        "solution": "import torch\ndef mse_grad(pred,target):\n    return 2*(pred-target)\n",
+        "tests": "p=torch.tensor([[1.,3.]],requires_grad=True)\nt=torch.tensor([[0.,2.]])\ng,=torch.autograd.grad((p-t).square().sum(),p)\ntorch.testing.assert_close(mse_grad(p,t),g)\n",
+        "hints": [
+          "Kare türevini uygula."
+        ]
+      },
+      {
+        "phase": "independent",
+        "level": "E3",
+        "engine": "torch",
+        "title": "Seed’li gradient parity ailesi",
+        "prompt": "fn(x) x³+x; birkaç shape için bilinçli farklı upstream ile gradient’i analitik referansla karşılaştır.",
+        "starter": "import torch\n\ndef verify(fn,seed):\n    raise NotImplementedError\n",
+        "solution": "import torch\n\ndef verify(fn,seed):\n    g=torch.Generator().manual_seed(seed)\n    for shape in ((1,), (3,), (2,3), (0,3)):\n        x=torch.randn(shape,dtype=torch.float64,generator=g,requires_grad=True)\n        upstream=torch.randn(shape,dtype=x.dtype,generator=g)\n        actual,=torch.autograd.grad(fn(x),x,upstream)\n        torch.testing.assert_close(actual,upstream*(3*x.square()+1))\n",
+        "tests": "verify(lambda x:x**3+x,19)\ntry:\n    verify(lambda x:x**3,19)\nexcept AssertionError:\n    pass\nelse:\n    raise AssertionError(\"Hatalı fonksiyon kontrolü geçmemeli.\")\n",
+        "hints": [
+          "Girdi ve weight örnekleri aynı local generator’dan."
+        ]
+      }
+    ],
+    "project": "Bir özelliği üç sabit fixture ve birkaç seed ile sına. Aynı işlemin backward’ı için ağırlıklı gradient parity ekle.",
+    "tasks": [
+      "Hatalı bir varyantın başarısız olmasını göster.",
+      "Seed ve shape’i hata mesajında kaydet.",
+      "Numeric gradcheck’i ayrık fixture ile çalıştır."
+    ],
+    "engineering": [
+      "Property rastgele örneklerden bağımsız açıklanabilir olmalı.",
+      "Grad tarafında tolerans ve dtype ayrı."
+    ],
+    "takeaways": [
+      "Invariant ve eşdeğer yol testleri.",
+      "Asimetrik upstream.",
+      "Seed’li küçük karşı örnek."
+    ],
+    "references": [
+      {
+        "title": "PyTorch · Gradcheck mechanics",
+        "url": "https://docs.pytorch.org/docs/stable/notes/gradcheck.html"
+      }
+    ],
+    "review": "Tek test setinde property, parity ve finite difference nasıl farklı hata yakalar?"
+  },
+  "17.3": {
+    "title": "NaN tespiti, anomaly detection ve aktivasyon inceleme",
+    "lead": "Bozuk ileri değer üreten küçük bir modelde ilk non-finite aktivasyonu bul. Anomaly detection çıktısını ve hook raporunu birbirinden ayır.",
+    "goals": [
+      "İlk bozuk katmanı isimle işaretle.",
+      "Anomaly detection kapsamını daralt.",
+      "Hook temizleme ve state kaydını test et."
+    ],
+    "prior": [
+      "8.5",
+      "16.3",
+      "17.1"
+    ],
+    "refresh": "Sonlu kontrol ve hook kullanımını hatırla. Hata ilk forward mı, yoksa backward sırasında mı ortaya çıktı?",
+    "scenario": "Bozuk ileri değer üreten küçük bir modelde ilk non-finite aktivasyonu bul. Anomaly detection çıktısını ve hook raporunu birbirinden ayır.",
+    "intuition": [
+      [
+        "Hook finite sayımı",
+        "Her module output’u sonlu mu kontrol edilebilir."
+      ],
+      [
+        "Backward anomaly",
+        "Geri geçişte sorunlu Function izini gösterebilir."
+      ],
+      [
+        "Normal ileri, bozuk geri",
+        "Gradient’leri ayrıca gözle."
+      ]
+    ],
+    "sections": [
+      [
+        "Aktivasyon kontrolü",
+        "Forward hook output finite olsa da backward’ta NaN çıkabilir. Anlamlı katmanlara scoped hook kur, name, shape, max abs ve batch ID kaydet. Tuple veya dict çıktıları sözleşmeye uygun incele."
+      ],
+      [
+        "Anomaly detection",
+        "torch.autograd.detect_anomaly(check_nan=True) debug amaçlı forward izini ve hatalı backward olduğu noktayı anlama imkânı verir. Büyük yavaşlama olabilir; minimal reproducer’a uygula. Tüm inf/NaN politikasını tamamlamak için isfinite kullan."
+      ],
+      [
+        "Hata ayrıştırma",
+        "Input veri, activation, objective, grad ve optimizer state aşamalarını ayır. Sorunu ilk bozuk değerin kaynağına kadar indir. Hook handle’larını finally içinde kaldır."
+      ]
+    ],
+    "api": [
+      {
+        "name": "detect_anomaly ve forward hook",
+        "signature": "with torch.autograd.detect_anomaly(check_nan=True): ...\nmodule.register_forward_hook(fn)",
+        "contract": "Debug kapsamı ve ara değer gözlemi.",
+        "example": "import torch\nx=torch.tensor([1.,2.],requires_grad=True)\nassert x.isfinite().all()",
+        "edge": "Her adımda anomaly detection profiler süresini önemli ölçüde değiştirebilir.",
+        "alternatives": "Minimal forward/backward ve katman finite testini ayrı çalıştır.",
+        "url": "https://docs.pytorch.org/docs/stable/autograd.html#torch.autograd.detect_anomaly",
+        "depth": "D2–D4"
+      }
+    ],
+    "questions": [
+      {
+        "phase": "intuition",
+        "level": "E1",
+        "type": "Kavramsal soru",
+        "prompt": "Forward sonlu. Backward non-finite olabilir mi?",
+        "answer": "Evet",
+        "explain": "Türev işlemleri ayrı."
+      },
+      {
+        "phase": "micro",
+        "level": "E1",
+        "type": "Boşluk doldurma",
+        "prompt": "PyTorch backward debug context adı?",
+        "answer": "detect_anomaly",
+        "explain": "Autograd kapsamı."
+      },
+      {
+        "phase": "micro",
+        "level": "E2",
+        "type": "Doğru/Yanlış",
+        "prompt": "Anomaly detection benchmark ölçümünü etkilemez.",
+        "answer": "1",
+        "explain": "Debug ek yükü alır.",
+        "options": [
+          "Doğru",
+          "Yanlış"
+        ]
+      },
+      {
+        "phase": "debug",
+        "level": "E2",
+        "type": "Hata ayıklama",
+        "prompt": "İlk bozuk katman yerine sadece final loss loglanıyor. Ne eklenir?",
+        "answer": "0",
+        "explain": "Bozulma kaynağı ayrıştırılır.",
+        "options": [
+          "Katman output finite ve batch ID",
+          "Yalnız GPU adı",
+          "Daha yüksek öğrenme oranı"
+        ]
+      },
+      {
+        "phase": "mastery",
+        "level": "E3",
+        "type": "Deney tasarımı",
+        "prompt": "Hook debug tamamlanınca hangi state temizlenmeli?",
+        "answer": "0",
+        "explain": "Müdahale normal eğitime sızmasın.",
+        "options": [
+          "Hook handle",
+          "Model ağırlıkları random reset",
+          "Dataset shuffle"
+        ]
+      }
+    ],
+    "exercises": [
+      {
+        "phase": "micro",
+        "level": "E1",
+        "engine": "python",
+        "title": "İlk bozuk aktivasyon label’ı",
+        "prompt": "Ad ve finite bayrağı çiftlerinde ilk hatalı adı dön, yoksa None.",
+        "starter": "def first_bad(records):\n    raise NotImplementedError\n",
+        "solution": "def first_bad(records):\n    return next((name for name,finite in records if not finite),None)\n",
+        "tests": "assert first_bad([(\"x\",True),(\"relu\",False),(\"loss\",False)])==\"relu\"\nassert first_bad([(\"x\",True)]) is None\n",
+        "hints": [
+          "İlk olay, sonraki semptomlardan önce."
+        ]
+      },
+      {
+        "phase": "debug",
+        "level": "E2",
+        "engine": "torch",
+        "title": "Inf kontrolünü ekle",
+        "prompt": "Bir katman raporunda finite olmayan eleman sayısı.",
+        "starter": "import torch\ndef bad_count(x):\n    return torch.isnan(x).sum().item()\n",
+        "solution": "import torch\ndef bad_count(x):\n    return (~torch.isfinite(x)).sum().item()\n",
+        "tests": "assert bad_count(torch.tensor([1.,float(\"nan\"),float(\"inf\")]))==2\n",
+        "hints": [
+          "Inf ve NaN birlikte."
+        ]
+      },
+      {
+        "phase": "independent",
+        "level": "E3",
+        "engine": "torch",
+        "title": "Scoped aktivasyon gözlemi",
+        "prompt": "Bir model forward sırasında top-level sonlu mu bool üret, hook’u kaldır. Model tensor döndürür.",
+        "starter": "import torch\n\ndef finite_output(model,x):\n    raise NotImplementedError\n",
+        "solution": "import torch\n\ndef finite_output(model,x):\n    reports=[]\n    handle=model.register_forward_hook(lambda _,args,out:reports.append(bool(torch.isfinite(out).all())))\n    try:\n        model(x)\n        return reports[0]\n    finally:\n        handle.remove()\n",
+        "tests": "m=torch.nn.Identity()\nassert finite_output(m,torch.tensor([1.]))\nassert not finite_output(m,torch.tensor([float(\"inf\")]))\n",
+        "hints": [
+          "Gözlem çıkışı değiştirmemeli."
+        ]
+      }
+    ],
+    "project": "Bilinçli non-finite üreten küçük bir modelde önce forward, sonra backward sorununu ayrı fixture ile yakala.",
+    "tasks": [
+      "İlk bozuk ismi kaydet.",
+      "Hook handle finalizer sınaması.",
+      "Minimal anomaly scope planla."
+    ],
+    "engineering": [
+      "Debug sonuçlarını performans koşusundan ayır.",
+      "Batch ID ve başlangıç state’i kaydet."
+    ],
+    "takeaways": [
+      "İlk bozulma önemlidir.",
+      "Anomaly debug aracıdır.",
+      "Hook’lar scoped olmalı."
+    ],
+    "references": [
+      {
+        "title": "PyTorch · Autograd anomaly detection",
+        "url": "https://docs.pytorch.org/docs/stable/autograd.html#debugging-and-anomaly-detection"
+      }
+    ],
+    "review": "Activation finite ama gradient NaN ise ilk üç kontrolünü sırala."
+  },
+  "17.4": {
+    "title": "Tek batch overfit, random-label ve sanity check",
+    "lead": "Bir train hattında performans hatasını mimari büyütmeden araştır. Tek batch’i kasıtlı olarak ezberle ve shuffled label kontrolünde modelin train ile validation davranışını yorumla.",
+    "goals": [
+      "Tek batch sanity check kur.",
+      "Random-label testinin anlamını sınırlarıyla yorumla.",
+      "Baseline ve sınıf dağılımını ayır."
+    ],
+    "prior": [
+      "11.3",
+      "15.1",
+      "17.3"
+    ],
+    "refresh": "Training adımında forward ve gradient zincirinin her halkasını test ettin. Şimdi küçük bir sabit batch üzerinde modelin öğrenip öğrenemediğini gözle.",
+    "scenario": "Bir train hattında performans hatasını mimari büyütmeden araştır. Tek batch’i kasıtlı olarak ezberle ve shuffled label kontrolünde modelin train ile validation davranışını yorumla.",
+    "intuition": [
+      [
+        "Tek batch fail",
+        "LR, grad, loss, dtype veya veri/etiket hizasını incele."
+      ],
+      [
+        "Random labels",
+        "Kapasiteli model train verisini ezberleyebilir. Bağımsız valid başarısı şüphe işaretidir, tek başına sızıntı kanıtı değildir."
+      ],
+      [
+        "Sınıf histogramı",
+        "En sık sınıf accuracy baseline’ı güçlü olabilir."
+      ]
+    ],
+    "sections": [
+      [
+        "Overfit-one-batch",
+        "Küçük, sabit ve kolay ayrılabilir batch seç. Augmentation ve gereksiz regularization’ı kaldır; birkaç step’te loss düşüşünü gözle. Başarı genel performansı garanti etmez; gradient yolu ve data wiring için sanity check."
+      ],
+      [
+        "Random-label kontrolü",
+        "Etiketleri yalnız aynı train bölmesinde seeded permute ederek sınıf histogramını koru ama örnek-bağ ilişkisini boz. Valid gerçek hedefler ve split bağımsız olsun. Train memorization mümkün; validation skorunun baseline civarında kalması beklenir."
+      ],
+      [
+        "Negatif ve pozitif kontrol",
+        "Pozitif kontrol kolay sentetik ilişki, negatif kontrol rastgele etiket veya shuffled özellik. İkisi de beklenen davranışı verdiğinde sonraki experiment’ler anlayış kazanır. Sonuca göre eğitim kodunu rastgele değiştirme; önce minimal reproducer."
+      ]
+    ],
+    "api": [
+      {
+        "name": "Sabit batch ile sanity check",
+        "signature": "opt.zero_grad() → loss.backward() → opt.step()\npermuted_y=y[torch.randperm(len(y),generator=g)]",
+        "contract": "Kolay batch eğitim kontrolü ve label sırasını seed ile bozma.",
+        "example": "import torch\ny=torch.tensor([0,1,1,2])\ng=torch.Generator().manual_seed(42)\npermuted=y[torch.randperm(len(y),generator=g)]\nassert torch.equal(torch.bincount(permuted),torch.bincount(y))",
+        "edge": "Rastgele permütasyonda bazı örnekler aynı etiketle kalabilir. Train başarı tek başına leakage kanıtı değil.",
+        "alternatives": "Sınıf histogramı ve bağımsız split baseline ile birlikte yorumla.",
+        "url": "https://docs.pytorch.org/docs/stable/generated/torch.randperm.html",
+        "depth": "D2–D4"
+      }
+    ],
+    "questions": [
+      {
+        "phase": "intuition",
+        "level": "E1",
+        "type": "Kavramsal soru",
+        "prompt": "Tek batch overfit başarısı modelin genellemesine kanıt mı?",
+        "answer": "Hayır",
+        "explain": "Sadece öğrenme zinciri sanity check."
+      },
+      {
+        "phase": "micro",
+        "level": "E1",
+        "type": "Boşluk doldurma",
+        "prompt": "PyTorch’ta seeded permütasyon üretmek için hangi API?",
+        "answer": "randperm",
+        "explain": "Etiket değerlerini değiştirmeden sıra üretir."
+      },
+      {
+        "phase": "micro",
+        "level": "E2",
+        "type": "Çıktı tahmini",
+        "prompt": "Etiket [1,1,1,0]. Çoğunluk accuracy baseline?",
+        "answer": "0.75",
+        "explain": "3/4."
+      },
+      {
+        "phase": "debug",
+        "level": "E2",
+        "type": "Hata ayıklama",
+        "prompt": "Randomized label kontrolü sınıf dağılımını da değiştirdi. Düzeltme?",
+        "answer": "0",
+        "explain": "Koşulların tek değişimi bağ ilişkisi.",
+        "options": [
+          "Yalnız y’nin permütasyonu",
+          "Yeni Uniform label üret",
+          "Daha büyük model"
+        ]
+      },
+      {
+        "phase": "mastery",
+        "level": "E2",
+        "type": "Doğru/Yanlış",
+        "prompt": "Yüksek kapasiteli model rastgele training label’larını ezberleyebilir.",
+        "answer": "0",
+        "explain": "Train accuracy tek başına generalization değil.",
+        "options": [
+          "Doğru",
+          "Yanlış"
+        ]
+      },
+      {
+        "phase": "mastery",
+        "level": "E3",
+        "type": "Deney tasarımı",
+        "prompt": "Random-label validation yüksek. İlk eylem?",
+        "answer": "0",
+        "explain": "Kontrol sonucu araştırma işareti.",
+        "options": [
+          "Split ve preprocessing leakage hipotezini sınamak",
+          "Kesin leakage ilan etmek",
+          "Testi kaldırmak"
+        ]
+      }
+    ],
+    "exercises": [
+      {
+        "phase": "micro",
+        "level": "E1",
+        "engine": "python",
+        "title": "Çoğunluk sınıfı baseline",
+        "prompt": "Boş olmayan etiket listesi için en sık sınıfın frekansı / N.",
+        "starter": "from collections import Counter\ndef baseline(labels):\n    raise NotImplementedError\n",
+        "solution": "from collections import Counter\ndef baseline(labels):\n    return max(Counter(labels).values())/len(labels)\n",
+        "tests": "assert baseline([1,1,1,0])==.75\n",
+        "hints": [
+          "En büyük count değerini toplam örnekle böl."
+        ]
+      },
+      {
+        "phase": "debug",
+        "level": "E2",
+        "engine": "torch",
+        "title": "Random-label histogramını koru",
+        "prompt": "y’yi seed’li permute et, yeni label kimliği üretme.",
+        "starter": "import torch\ndef shuffle(y,seed):\n    return torch.randint(0,10,y.shape)\n",
+        "solution": "import torch\ndef shuffle(y,seed):\n    generator=torch.Generator().manual_seed(seed)\n    return y[torch.randperm(len(y),generator=generator)]\n",
+        "tests": "y=torch.tensor([0,1,2,0,0,1])\na=shuffle(y,8)\nassert torch.equal(torch.bincount(a),torch.bincount(y))\nassert torch.equal(a,shuffle(y,8))\n",
+        "hints": [
+          "İndis sırasını değiştir; etiket sözlüğü ve sayılar korunsun."
+        ]
+      },
+      {
+        "phase": "independent",
+        "level": "E3",
+        "engine": "torch",
+        "title": "Tek batch regresyon sanity check",
+        "prompt": "Linear(1,1) ve MSE ile sabit veride 20 SGD adımı. Başlangıç ve bitiş loss’u dön.",
+        "starter": "import torch\n\ndef one_batch(x,y):\n    raise NotImplementedError\n",
+        "solution": "import torch\n\ndef one_batch(x,y):\n    m=torch.nn.Linear(1,1)\n    with torch.no_grad():\n        m.weight.zero_()\n        m.bias.zero_()\n    opt=torch.optim.SGD(m.parameters(),lr=.1)\n    initial=(m(x)-y).square().mean().item()\n    for _ in range(20):\n        opt.zero_grad()\n        (m(x)-y).square().mean().backward()\n        opt.step()\n    return initial,(m(x)-y).square().mean().item()\n",
+        "tests": "x=torch.tensor([[-1.],[0.],[1.]])\ny=2*x+1\ninitial,last=one_batch(x,y)\nassert last<initial*.01\n",
+        "hints": [
+          "Sabit 0 init ve küçük öğrenme oranı ile reproducible fixture."
+        ]
+      }
+    ],
+    "project": "Sabit oyuncak batch üzerinde loss düşüşünü test et. Etiketleri karıştırılan ve karıştırılmayan training koşullarını aynı validation split ile kıyasla.",
+    "tasks": [
+      "Kolay pozitif kontrol ve negatif kontrolü ayrı kaydet.",
+      "Etiket histogramı korunmalı.",
+      "Bağımsız validation baseline raporla."
+    ],
+    "engineering": [
+      "Tek batch debug’da rastgele augmentation’ı kontrol et.",
+      "Random-label sonucu tüm veri sorunlarını tek başına tespit etmez."
+    ],
+    "takeaways": [
+      "Overfit sanity check’tir.",
+      "Label permütasyonu dağılımı korur.",
+      "Bağımsız valid önemli."
+    ],
+    "references": [
+      {
+        "title": "Scikit-learn · Yaygın veri sızıntısı hataları",
+        "url": "https://scikit-learn.org/stable/common_pitfalls.html"
+      }
+    ],
+    "review": "Bir batch’i öğrenemeyen model için dtype, loss, gradient ve step kontrollerini sırala."
+  },
+  "17.5": {
+    "title": "CPU/GPU parity, edge cases ve regresyon testi",
+    "lead": "Aynı operandlarla referans ve farklı aygıt koşullarını kıyasla. Cihaz testleri uygun runtime yoksa açıkça koşul dışında kalsın. Daha önce görülen bir shape hatasını regresyon fixture’ına çevir.",
+    "goals": [
+      "Device ve dtype niteliklerini raporla.",
+      "Göreli/mutlak toleransı seç.",
+      "Regresyon fixture’ında eski hatayı görünür yap."
+    ],
+    "prior": [
+      "16.1",
+      "17.1",
+      "17.2",
+      "17.3"
+    ],
+    "refresh": "CPU ve CUDA’da reduction sırası değişebilir. Kayan nokta parity için bit düzeyinde eşitlik yerine tolerans neden uygun olabilir?",
+    "scenario": "Aynı operandlarla referans ve farklı aygıt koşullarını kıyasla. Cihaz testleri uygun runtime yoksa açıkça koşul dışında kalsın. Daha önce görülen bir shape hatasını regresyon fixture’ına çevir.",
+    "intuition": [
+      [
+        "CPU↔GPU parity",
+        "Değeri ortak aygıta al ve toleransla kıyasla."
+      ],
+      [
+        "Boş tensor",
+        "Kernel yolu ve shape contract farklı olabilir."
+      ],
+      [
+        "CUDA yok",
+        "Testi desteklenen koşulda çalıştır; sonucu GPU parity gibi yazma."
+      ]
+    ],
+    "sections": [
+      [
+        "Parity koşulları",
+        "Aynı input değerleri, şekiller, seed, model durumu ve parametreler. Sonra device yerleşimini kontrol et, sayısal kıyas için çıktı kopyasını ortak aygıta al. Farklı dtype veya TF32 kernel yolu ise toleransı bu koşula göre açıklayarak seç."
+      ],
+      [
+        "Regresyon fixture’ı",
+        "Hata raporunu küçük ve taşınabilir bir örneğe indir. Eski uygulamada test fail, düzeltilmiş sürümde pass olmalı. N=1, boş, tekrarlar ve prompt’taki shape özel durumları önemli."
+      ],
+      [
+        "Test kapsamı",
+        "Available device listesiyle parametrik çalıştır. CPU test GPU davranışına dair iddia değildir. Backward parity için aynı upstream ve device’a taşınmış referans gradient kullan."
+      ]
+    ],
+    "api": [
+      {
+        "name": "torch.cuda.is_available ve assert_close",
+        "signature": "torch.cuda.is_available() → bool\ntorch.testing.assert_close(actual.cpu(),reference.cpu(),rtol=...,atol=...)",
+        "contract": "İsteğe bağlı CUDA fixture ve ortak cihazda sayısal karşılaştırma.",
+        "example": "import torch\nx=torch.tensor([1.,2.])\ndevices=[\"cpu\",\"cuda\"] if torch.cuda.is_available() else [\"cpu\"]\nfor device in devices:\n    torch.testing.assert_close((2*x.to(device)).cpu(),2*x)",
+        "edge": "CUDA yoksa GPU yolunun çalıştığını söyleme. Görünürde yakın çıktılar için dtype ve device sözleşmesini ayrı test et.",
+        "alternatives": "CPU float64 referans ve GPU float32 hedef için bilinçli tolerans.",
+        "url": "https://docs.pytorch.org/docs/stable/generated/torch.testing.assert_close.html",
+        "depth": "D1–D4"
+      }
+    ],
+    "questions": [
+      {
+        "phase": "intuition",
+        "level": "E1",
+        "type": "Kavramsal soru",
+        "prompt": "Çıktı sayısal parity için hangi cihazda karşılaştırılır?",
+        "answer": "0",
+        "explain": "assert_close cihaz kontratını da kontrol eder.",
+        "options": [
+          "Ortak cihazda",
+          "Biri CPU biri GPU zorunlu",
+          "Cihaz önemsiz her yerde"
+        ]
+      },
+      {
+        "phase": "micro",
+        "level": "E1",
+        "type": "Boşluk doldurma",
+        "prompt": "CUDA erişimini sorgulayan metot adı?",
+        "answer": "is_available",
+        "explain": "torch.cuda içinde."
+      },
+      {
+        "phase": "micro",
+        "level": "E2",
+        "type": "Doğru/Yanlış",
+        "prompt": "CUDA test koşmadıysa CPU sonucu GPU parity’yi doğrular.",
+        "answer": "1",
+        "explain": "GPU gerçekten test edilmeli.",
+        "options": [
+          "Doğru",
+          "Yanlış"
+        ]
+      },
+      {
+        "phase": "debug",
+        "level": "E2",
+        "type": "Hata ayıklama",
+        "prompt": "Farklı GPU reduction sonuçları ufacık farklı. İlk protokol?",
+        "answer": "0",
+        "explain": "Kayan nokta sırası değişebilir.",
+        "options": [
+          "Dtype, op ve toleransı sabitle",
+          "Bit eşliği zorunlu kabul et",
+          "Output’u gizle"
+        ]
+      },
+      {
+        "phase": "mastery",
+        "level": "E2",
+        "type": "Şekil tahmini",
+        "prompt": "[1,3,1] squeeze(-1) sonucu?",
+        "answer": "(1,3)",
+        "explain": "Batch korunur."
+      },
+      {
+        "phase": "mastery",
+        "level": "E3",
+        "type": "Deney tasarımı",
+        "prompt": "Regresyon fixture nasıl doğrulanır?",
+        "answer": "0",
+        "explain": "Test gerçek hataya duyarlı olmalı.",
+        "options": [
+          "Eski implementation fail, yeni pass",
+          "Her iki sürüm de pass",
+          "Sadece kod satırı sayısı"
+        ]
+      }
+    ],
+    "exercises": [
+      {
+        "phase": "micro",
+        "level": "E1",
+        "engine": "python",
+        "title": "Kapsanan test aygıtları",
+        "prompt": "Destek boolean’ına göre CPU ve opsiyonel CUDA listesi dön.",
+        "starter": "def devices(has_cuda):\n    raise NotImplementedError\n",
+        "solution": "def devices(has_cuda):\n    return [\"cpu\",\"cuda\"] if has_cuda else [\"cpu\"]\n",
+        "tests": "assert devices(False)==[\"cpu\"]\nassert devices(True)==[\"cpu\",\"cuda\"]\n",
+        "hints": [
+          "GPU yoksa fixture listesinde görünmez."
+        ]
+      },
+      {
+        "phase": "debug",
+        "level": "E2",
+        "engine": "torch",
+        "title": "Regresyon: singleton eksen korunmalı",
+        "prompt": "[N,D,1] input son ekseni kaldır. N=0 ve N=1 geçerli.",
+        "starter": "import torch\ndef convert(x):\n    return x.squeeze()\n",
+        "solution": "import torch\ndef convert(x):\n    return x.squeeze(-1)\n",
+        "tests": "for n in [0,1,2]:\n    x=torch.ones(n,1,1)\n    assert convert(x).shape==(n,1)\n",
+        "hints": [
+          "Bütün singleton eksenleri kaldırma."
+        ]
+      },
+      {
+        "phase": "independent",
+        "level": "E3",
+        "engine": "torch",
+        "title": "Aygıtlar arası gradient parity harness",
+        "prompt": "f tensor’dan scalar loss döndürür, x CPU referans. Desteklenen cihazlarda ∇f(x) CPU referansıyla eşleştir ve adları dön.",
+        "starter": "import torch\n\ndef run_parity(f,x):\n    raise NotImplementedError\n",
+        "solution": "import torch\n\ndef run_parity(f,x):\n    devices=[\"cpu\",\"cuda\"] if torch.cuda.is_available() else [\"cpu\"]\n    cpu=x.detach().clone().requires_grad_(True)\n    expected,=torch.autograd.grad(f(cpu),cpu)\n    for device in devices:\n        cur=x.detach().to(device).clone().requires_grad_(True)\n        actual,=torch.autograd.grad(f(cur),cur)\n        torch.testing.assert_close(actual.cpu(),expected)\n    return devices\n",
+        "tests": "result=run_parity(lambda t:t.square().sum(),torch.tensor([1.,-2.]))\nassert result[0]==\"cpu\"\nassert (\"cuda\" in result)==torch.cuda.is_available()\n",
+        "hints": [
+          "Ayrı leaf ve aynı forward kullan."
+        ]
+      }
+    ],
+    "project": "Daha önce gözlenen shape hatasını regression fixture’a çevir. Aynı değer ve gradient hesabını desteklenen cihazlarda karşılaştır.",
+    "tasks": [
+      "Boş, singleton ve normal fixture’lar.",
+      "CPU-only koşulunu açık raporla.",
+      "Ayrı dtype politikası ve tolerans tablosu."
+    ],
+    "engineering": [
+      "Platform farklarını veri ve model farkıyla karıştırma.",
+      "Seed tek başına her ortamda bit paritesi sağlamaz."
+    ],
+    "takeaways": [
+      "Shape regression küçük karşı örnek.",
+      "CPU/GPU parity uygun koşula bağlı.",
+      "Toleransı gerekçelendir."
+    ],
+    "references": [
+      {
+        "title": "PyTorch · Reproducibility",
+        "url": "https://docs.pytorch.org/docs/stable/notes/randomness.html"
+      },
+      {
+        "title": "PyTorch · Numerical accuracy",
+        "url": "https://docs.pytorch.org/docs/stable/notes/numerical_accuracy.html"
+      }
+    ],
+    "review": "CPU/GPU test raporunda fixture, shape, dtype ve tolerans nasıl yazılır?"
   }
 }
