@@ -297,6 +297,7 @@ function detailedLesson(lesson, id) {
     <h2>Problem ve kazanımlar</h2>${prose(lesson.scenario)}${bullets(lesson.goals)}
     <h2>Sezgi ve tahmin</h2>
     ${id === "4.3" ? gather() : ""}${id === "5.1" ? broadcasting() : ""}
+    ${["3.1","3.5"].includes(id) ? strideLab() : ""}
     ${demo}${renderChecks("intuition")}
     <h2 id="temel" tabindex="-1">Teknik temeller</h2>
     ${lesson.sections.map(([title, body]) => `<h3>${inline(title)}</h3>${prose(body)}`).join("")}
@@ -349,6 +350,7 @@ function lessonPage(id) {
   note.addEventListener("input", () => save("notes", id, note.value));
   if (id === "4.3") setupGather();
   if (id === "5.1") setupBroadcasting();
+  if (main.querySelector("#stride-lab")) setupStrideLab();
   const demo = main.querySelector("#lesson-example");
   if (demo) {
     const show = () => main.querySelector("#lesson-example-result").innerHTML = inline(lesson.intuition[Number(demo.value)][1]);
@@ -559,11 +561,73 @@ function labs() {
     starter:"import numpy as np\n\nx = np.arange(6).reshape(2, 3)\nprint(x.mean(axis=0))\n", tests:"" };
   main.innerHTML = `<div class="article">${head("Browser Lab", "Laboratuvar", "Küçük Python ve NumPy deneyleri yap. Native PyTorch egzersizlerine ders sayfasından ulaş.")}
     ${gather()}<div class="links"><a href="#/ders/4.3">Gather dersi →</a><a href="#/ders/7.1">Autograd dersi →</a></div>
+    <h2>Tensor belleği</h2>${strideLab()}<div class="links"><a href="#/ders/3.1">Stride ve storage dersi →</a></div>
     <h2>Tensor boyutları</h2>${broadcasting()}<div class="links"><a href="#/ders/5.1">Yayınlama dersi →</a></div>
     <h2>Serbest çalışma</h2>${editor(playground,"playground")}</div>`;
   setupGather();
+  setupStrideLab();
   setupBroadcasting();
   setupEditor(playground,"playground");
+}
+
+const strideExamples = [
+  { title:"2×3 contiguous matris", shape:[2,3], stride:[3,1], offset:0 },
+  { title:"İlk sütun çıkarıldı", shape:[2,2], stride:[3,1], offset:1 },
+  { title:"Transpose", shape:[3,2], stride:[1,3], offset:0 },
+  { title:"Örtüşen pencereler", shape:[3,3], stride:[1,1], offset:0 },
+];
+
+function strideLab() {
+  return `<section class="card" id="stride-lab"><h3>Stride ve storage simülatörü</h3>
+    <div class="controls"><label>Görünüm <select>${strideExamples.map((example,index) =>
+      `<option value="${index}">${example.title}</option>`).join("")}</select></label></div>
+    <p id="stride-contract"></p><div class="broadcast-matrices">
+      <div><b>Mantıksal tensor</b><div id="stride-matrix" class="matrix"></div></div>
+      <div><b>Storage konumları</b><div id="stride-storage" class="matrix" style="--cols:6"></div></div>
+    </div><p id="stride-result" role="status"></p></section>`;
+}
+
+function setupStrideLab() {
+  const panel = main.querySelector("#stride-lab");
+  const select = panel.querySelector("select");
+  const matrix = panel.querySelector("#stride-matrix");
+  const storage = panel.querySelector("#stride-storage");
+  const address = (example, row, col) => example.offset + row * example.stride[0] + col * example.stride[1];
+
+  function highlight(cell) {
+    const current = strideExamples[Number(select.value)];
+    const [row, col] = cell.dataset.coordinate.split(" ");
+    const position = Number(cell.dataset.address);
+    matrix.querySelectorAll("button").forEach(button => {
+      button.setAttribute("aria-pressed", String(button === cell));
+      button.classList.toggle("selected", Number(button.dataset.address) === position);
+    });
+    storage.querySelectorAll("span").forEach((item, index) => item.classList.toggle("selected", index === position));
+    panel.querySelector("#stride-result").textContent =
+      `(${row}, ${col}) → ${current.offset} + ${row} × ${current.stride[0]} + ${col} × ${current.stride[1]} = ${position}. Aynı storage konumunu kullanan hücreler işaretli.`;
+  }
+
+  function update() {
+    const example = strideExamples[Number(select.value)];
+    const [rows, cols] = example.shape;
+    panel.querySelector("#stride-contract").textContent =
+      `Shape (${example.shape.join(", ")}), stride (${example.stride.join(", ")}), offset ${example.offset}`;
+    matrix.style.setProperty("--cols", cols);
+    matrix.innerHTML = Array.from({ length: rows * cols }, (_, index) => {
+      const row = Math.floor(index / cols);
+      const col = index % cols;
+      const position = address(example, row, col);
+      return `<button type="button" aria-label="Hücre ${row}, ${col}" data-coordinate="${row} ${col}" data-address="${position}">${position}</button>`;
+    }).join("");
+    storage.innerHTML = Array.from({ length: 6 }, (_, index) => `<span>${index}</span>`).join("");
+    highlight(matrix.querySelector("button"));
+  }
+
+  matrix.addEventListener("click", event => {
+    if (event.target.matches("button")) highlight(event.target);
+  });
+  select.addEventListener("change", update);
+  update();
 }
 
 function practiceBank() {

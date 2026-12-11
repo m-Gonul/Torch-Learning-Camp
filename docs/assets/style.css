@@ -143,7 +143,7 @@ pre { background:#12131a; border:1px solid var(--edge); border-radius:7px; paddi
 .links { display:flex; flex-wrap:wrap; gap:8px 16px; margin-top:14px; }
 .project-text { white-space:pre-line; }
 .matrix { display:inline-grid; gap:4px; grid-template-columns:repeat(var(--cols,4),minmax(25px,1fr)); margin:5px 0 12px; }
-.matrix span { display:grid; place-items:center; padding:4px 7px; border:1px solid var(--edge); background:#242434; border-radius:4px; font:13px var(--mono); }
+.matrix span,.matrix button { display:grid; place-items:center; padding:4px 7px; border:1px solid var(--edge); background:#242434; color:var(--text); border-radius:4px; font:13px var(--mono); }
 .matrix .selected { color:#20131a; background:var(--orange); border-color:var(--orange); font-weight:bold; }
 .broadcast-matrices { display:flex; flex-wrap:wrap; gap:8px 20px; }
 .broadcast-matrices b { display:block; color:var(--orange-text); font-family:var(--mono); }

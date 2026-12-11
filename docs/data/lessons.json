@@ -2981,29 +2981,1743 @@
     ],
     "review": "[[1, 2], [3, 4]] matrisinin kendisiyle eleman bazında ve matris çarpımındaki ilk elemanları elle hesapla."
   },
+  "3.1": {
+    "title": "Shape, stride, storage ve offset",
+    "lead": "Bir görüntü kırpımı PyTorch’ta kaynak pikselleri kopyalamadan yeniden adresleyebilir. Bir indeksin hangi storage hücresine gittiğini elle hesaplayıp gerçek tensor ile karşılaştır.",
+    "goals": [
+      "Shape, stride ve offset sözleşmesini ayır.",
+      "Bir mantıksal indeksi lineer storage adresine dönüştür.",
+      "Kırpılmış view ve contiguous tensor’u karşılaştır."
+    ],
+    "prior": [
+      "2.1",
+      "2.2"
+    ],
+    "refresh": "Bir tensor’un shape’i indekslerin geçerli aralığını belirtir. [2,3] matrisini bir satır boyunca düzleştirip (1,2) elemanının konumunu hesapla.",
+    "scenario": "Bir görüntü kırpımı PyTorch’ta kaynak pikselleri kopyalamadan yeniden adresleyebilir. Bir indeksin hangi storage hücresine gittiğini elle hesaplayıp gerçek tensor ile karşılaştır.",
+    "intuition": [
+      [
+        "Contiguous 2×3",
+        "shape (2,3), stride (3,1), offset 0. (1,2) → 5."
+      ],
+      [
+        "Orta sütunlardan kesit",
+        "x[:,1:] için shape (2,2), stride (3,1), offset 1. (1,1) → 5."
+      ],
+      [
+        "Transpose",
+        "x.T için shape (3,2), stride (1,3). (2,1) → 5."
+      ]
+    ],
+    "sections": [
+      [
+        "Lineer adres hesabı",
+        "Strided tensor x’in indeks i için storage konumu offset + Σₖ iₖ·strideₖ. Stride birimi byte değil elemandır. Byte konumu için element_size() ile çarp. Offset, depolamanın başlangıcına göre hesaplanır."
+      ],
+      [
+        "Mantıksal şekil ve depolama ayrımı",
+        "Slice birinci sütunu atladığında offset artar, satırlar arası stride aynı kalabilir. Transpose, stride ve shape sıralarını değiştirir. Adresleme değiştiği için numel ile kullanılan storage büyüklüğü farklı olabilir."
+      ],
+      [
+        "Varsayılan contiguous düzen",
+        "C sıra düzeninde son eksenin stride’ı 1, diğer stride’lar sağdaki boyutların çarpımıdır. Size=1 eksenleri farklı stride değerleri taşıyabilir ve yine de contiguous sayılabilir. Bu yüzden genel test için is_contiguous kullan."
+      ],
+      [
+        "Tensor Inspector’a aktarım",
+        "Bir raporda shape, dtype, device, stride, offset ve numel ayrı alanlardır. strided olmayan layout’larda bu sözleşmeyi doğrudan uygulama. Var olan tensor koordinatını denetlerken out-of-range indeksi reddet."
+      ]
+    ],
+    "api": [
+      {
+        "name": "Tensor.stride ve storage_offset",
+        "signature": "x.stride(dim=None) → tuple veya int\nx.storage_offset() → int",
+        "contract": "stride eksen başına eleman adımıdır. storage_offset storage tabanından eleman cinsinden uzaklık.",
+        "example": "import torch\nx = torch.arange(6).reshape(2,3)\ny = x[:, 1:]\nassert y.shape == (2,2) and y.stride() == (3,1)\nassert y.storage_offset() == 1 and y[1,1].item() == 5",
+        "edge": "rank 0 stride=(). Offset ve stride byte değildir.",
+        "alternatives": "Storage ayrıntısı gerekmiyorsa shape yeterlidir. Byte hesabı için element_size().",
+        "url": "https://docs.pytorch.org/docs/stable/generated/torch.Tensor.stride.html",
+        "depth": "D2–D4"
+      }
+    ],
+    "questions": [
+      {
+        "phase": "intuition",
+        "level": "E1",
+        "type": "Çıktı tahmini",
+        "prompt": "[2,4], stride (4,1), offset 0. (1,3) hangi eleman adresi?",
+        "answer": "7",
+        "explain": "4+3."
+      },
+      {
+        "phase": "intuition",
+        "level": "E1",
+        "type": "Çıktı tahmini",
+        "prompt": "[2,3], stride (4,1), offset 1. (1,2) adresi?",
+        "answer": "7",
+        "explain": "1+4+2."
+      },
+      {
+        "phase": "micro",
+        "level": "E0",
+        "type": "Boşluk doldurma",
+        "prompt": "İlk mantıksal değerin storage’a uzaklığını veren metot?",
+        "answer": "storage_offset",
+        "explain": "Eleman cinsindendir."
+      },
+      {
+        "phase": "micro",
+        "level": "E1",
+        "type": "Şekil tahmini",
+        "prompt": "[2,4] matrisinin transpose stride’ı, başlangıç stride (4,1) ise?",
+        "answer": "(1,4)",
+        "explain": "Eksenlerle birlikte stride sırası değişir."
+      },
+      {
+        "phase": "debug",
+        "level": "E2",
+        "type": "Hata ayıklama",
+        "prompt": "float64 tensor’da eleman adresi 7 byte adresi kaç?",
+        "answer": "56",
+        "explain": "Eleman boyutu 8 byte."
+      },
+      {
+        "phase": "mastery",
+        "level": "E2",
+        "type": "Doğru/Yanlış",
+        "prompt": "Tensor numel değeri her zaman underlying storage büyüklüğüne eşittir.",
+        "answer": "1",
+        "explain": "View storage’ın bir bölümüne bakabilir.",
+        "options": [
+          "Doğru",
+          "Yanlış"
+        ]
+      },
+      {
+        "phase": "mastery",
+        "level": "E3",
+        "type": "Çıktı tahmini",
+        "prompt": "stride (6,2), offset 3, koordinat (2,1) eleman konumu?",
+        "answer": "17",
+        "explain": "3+12+2."
+      }
+    ],
+    "exercises": [
+      {
+        "phase": "micro",
+        "level": "E1",
+        "engine": "python",
+        "title": "Lineer adresi hesapla",
+        "prompt": "Stride tuple, indeks tuple ve offset ile lineer eleman konumunu döndür. Rank 0 destekle.",
+        "starter": "def position(stride, index, offset=0):\n    raise NotImplementedError\n",
+        "solution": "def position(stride, index, offset=0):\n    return offset + sum(step*i for step,i in zip(stride,index))\n",
+        "tests": "assert position((3,1),(1,2)) == 5\nassert position((3,1),(1,1),1) == 5\nassert position((),(),7) == 7\n",
+        "hints": [
+          "Her mantıksal koordinatı o eksenin stride’ıyla ağırlıklandır."
+        ]
+      },
+      {
+        "phase": "guided",
+        "level": "E2",
+        "engine": "torch",
+        "title": "Storage adresini gerçek tensorda bul",
+        "prompt": "x ve geçerli indeks tuple’ından storage konumu hesapla.",
+        "starter": "import torch\n\ndef address(x, idx):\n    raise NotImplementedError\n",
+        "solution": "import torch\n\ndef address(x, idx):\n    return x.storage_offset()+sum(step*i for step,i in zip(x.stride(),idx))\n",
+        "tests": "x=torch.arange(24).reshape(4,6)\ny=x[1:,1::2].T\nassert address(y,(1,2)) == y[1,2].item() == 21\nassert address(x,(0,0)) == 0\n",
+        "hints": [
+          "Bu referans girdi storage konumuna eşit değerlerle dolduruldu."
+        ]
+      },
+      {
+        "phase": "debug",
+        "level": "E2",
+        "engine": "python",
+        "title": "Byte ve eleman birimini düzelt",
+        "prompt": "Byte konumu döndür. stride ve offset eleman cinsindendir.",
+        "starter": "def byte_position(stride, index, offset, itemsize):\n    return offset + sum(step*i for step,i in zip(stride,index)) * itemsize\n",
+        "solution": "def byte_position(stride, index, offset, itemsize):\n    return (offset + sum(step*i for step,i in zip(stride,index))) * itemsize\n",
+        "tests": "assert byte_position((3,1),(1,1),1,8) == 40\nassert byte_position((),(),5,4) == 20\n",
+        "hints": [
+          "Offset de eleman cinsinden verildi."
+        ]
+      },
+      {
+        "phase": "independent",
+        "level": "E3",
+        "engine": "torch",
+        "title": "Inspector kaydı oluştur",
+        "prompt": "x için shape, stride, offset ve byte sayısını döndür. byte sayısı mantıksal elemanların kapladığı yer.",
+        "starter": "import torch\n\ndef inspect(x):\n    raise NotImplementedError\n",
+        "solution": "import torch\n\ndef inspect(x):\n    return tuple(x.shape),x.stride(),x.storage_offset(),x.numel()*x.element_size()\n",
+        "tests": "x=torch.arange(12,dtype=torch.int64).reshape(3,4)\nassert inspect(x[1:3,1:]) == ((2,3),(4,1),5,48)\nassert inspect(x[:0,:]) == ((0,4),(4,1),0,0)\n",
+        "hints": [
+          "Shape her yeni view ile değişebilir; underlying storage daha büyük kalabilir."
+        ]
+      }
+    ],
+    "project": "4×6 sıralı bir görüntü için x[1:,1::2].T adres tablosunu üret. Seçtiğin iki hücreyi elle ve Inspector çıktısıyla karşılaştır.",
+    "tasks": [
+      "Asıl tensor, kesit ve transpose shape/stride/offset yaz.",
+      "Byte ve eleman konumunu ayrı göster.",
+      "Boş view’nin numel davranışını sınamaya ekle."
+    ],
+    "engineering": [
+      "Adres hesabı yalnız strided layout için geçerli.",
+      "View’nin mantıksal byte sayısı depolamanın tamamını ölçmez."
+    ],
+    "takeaways": [
+      "Adres = offset + indeks·stride toplamı.",
+      "Stride ve offset eleman cinsinden.",
+      "Shape ile bellek paylaşımı aynı bilgi değildir."
+    ],
+    "references": [
+      {
+        "title": "PyTorch · Tensor views",
+        "url": "https://docs.pytorch.org/docs/stable/tensor_view.html"
+      },
+      {
+        "title": "PyTorch · stride",
+        "url": "https://docs.pytorch.org/docs/stable/generated/torch.Tensor.stride.html"
+      },
+      {
+        "title": "PyTorch · storage_offset",
+        "url": "https://docs.pytorch.org/docs/stable/generated/torch.Tensor.storage_offset.html"
+      }
+    ],
+    "review": "0 offset’li tensor ve offset 1’li dilim için aynı mantıksal indekse giden storage adresini yeniden hesapla."
+  },
+  "3.2": {
+    "title": "view, reshape, flatten ve singleton eksenler",
+    "lead": "Görüntü batch’ini doğrusal katmana hazırlarken örnek eksenini korumak istiyoruz. View, reshape ve flatten ile aynı boyut sözleşmesini karşılaştır, batch=1 hatasını düzelt.",
+    "goals": [
+      "Aynı numel ile shape dönüşümü kur.",
+      "Görünüm ve kopya ihtimalini ayır.",
+      "Singleton eksenin semantiğini koru."
+    ],
+    "prior": [
+      "2.1",
+      "3.1"
+    ],
+    "refresh": "x[H,W] için eleman sayısı H·W. Transpose uygulandığında eleman sayısı sabit, stride sırası değişir.",
+    "scenario": "Görüntü batch’ini doğrusal katmana hazırlarken örnek eksenini korumak istiyoruz. View, reshape ve flatten ile aynı boyut sözleşmesini karşılaştır, batch=1 hatasını düzelt.",
+    "intuition": [
+      [
+        "X[4,3,2,2] flatten(1)",
+        "Örnek ekseni kalır, diğerleri çarpılır. Çıktı [4,12]."
+      ],
+      [
+        "X[1,3,1,1] squeeze()",
+        "Bütün singleton eksenler gider. Çıktı [3]."
+      ],
+      [
+        "X[1,3,1,1] squeeze(-1)",
+        "Yalnız son eksen gider. Çıktı [1,3,1]."
+      ]
+    ],
+    "sections": [
+      [
+        "View için ardışıklık",
+        "view shape’i değiştirir ve depolamayı paylaşır. Birleştirilen giriş eksenlerinde stride ilişkisi, ilgili alt aralığın adreslenmesini mümkün kılmalı. Transpose sonrası view(-1) bu nedenle hata verebilir. Her non-contiguous tensor bütün view çağrılarını reddetmez."
+      ],
+      [
+        "Reshape ve flatten",
+        "reshape gerekirse kopya oluşturabilir. Çıktının paylaşımına dayanma. flatten(start_dim,end_dim) aralıktaki boyutları çarpar. Hiç boyut birleşmiyorsa aynı tensor, uygun stride’da view, aksi durumda kopya dönebilir."
+      ],
+      [
+        "Singleton ekseni",
+        "unsqueeze yeni uzunluğu 1 olan eksen açar. squeeze() bütün singleton eksenleri, squeeze(dim) seçilen boyut 1 ise yalnız onu kaldırır. Batch semantiğini korumak için ekseni açık yaz."
+      ],
+      [
+        "Belirsiz -1",
+        "En fazla bir -1 ile eksen numel eşitliğinden çıkarılır. Boş tensor reshape(0,-1) için ikinci boyut belirsiz olabilir. [B,C,H,W] → [B,C·H·W] örneğinde açık iki boyut bu vakayı çözer."
+      ]
+    ],
+    "api": [
+      {
+        "name": "Tensor.view, reshape ve flatten",
+        "signature": "x.view(*shape)\nx.reshape(*shape)\nx.flatten(start_dim=0, end_dim=-1)",
+        "contract": "Numel korunur. view paylaşmayı zorunlu tutar, reshape ve flatten gerekirse kopyalar.",
+        "example": "import torch\nx = torch.arange(24).reshape(2,3,4)\nassert x.flatten(1).shape == (2,12)\nassert x.reshape(6,4).shape == (6,4)",
+        "edge": "-1 en fazla bir kez kullanılır. Boş tensorda 0 ile -1 birlikte belirsiz olabilir.",
+        "alternatives": "Kopyaya izin verirken reshape. Paylaşım gerekli ise view ve stride kontrolü.",
+        "url": "https://docs.pytorch.org/docs/stable/generated/torch.Tensor.reshape.html",
+        "depth": "D2–D4"
+      },
+      {
+        "name": "Tensor.squeeze ve unsqueeze",
+        "signature": "x.squeeze(dim=None) → Tensor\nx.unsqueeze(dim) → Tensor",
+        "contract": "Bir boyutu kaldırma yalnız uzunluk 1 ise gerçekleşir. unsqueeze rank’i 1 artırır.",
+        "example": "import torch\nx = torch.ones(1,3,1)\nassert x.squeeze(-1).shape == (1,3)\nassert x.unsqueeze(0).shape == (1,1,3,1)",
+        "edge": "squeeze() singleton batch eksenini de kaldırır.",
+        "alternatives": "Batch veya kanal semantiği varsa istenen dim’i açık ver.",
+        "url": "https://docs.pytorch.org/docs/stable/generated/torch.squeeze.html",
+        "depth": "D2–D4"
+      }
+    ],
+    "questions": [
+      {
+        "phase": "intuition",
+        "level": "E1",
+        "type": "Şekil tahmini",
+        "prompt": "X[4,3,2,2], flatten(1) sonucu?",
+        "answer": "(4,12)",
+        "explain": "Batch ekseni korunur."
+      },
+      {
+        "phase": "intuition",
+        "level": "E1",
+        "type": "Şekil tahmini",
+        "prompt": "X[1,3,1,1], squeeze() sonucu?",
+        "answer": "(3,)",
+        "explain": "Bütün uzunluğu 1 olan eksenler gider."
+      },
+      {
+        "phase": "micro",
+        "level": "E1",
+        "type": "Şekil tahmini",
+        "prompt": "X[2,3], unsqueeze(1) sonucu?",
+        "answer": "(2,1,3)",
+        "explain": "Yeni eksen indeks 1."
+      },
+      {
+        "phase": "micro",
+        "level": "E1",
+        "type": "Doğru/Yanlış",
+        "prompt": "reshape daima kaynak storage’ı paylaşır.",
+        "answer": "1",
+        "explain": "Gerekli olduğunda kopyalayabilir.",
+        "options": [
+          "Doğru",
+          "Yanlış"
+        ]
+      },
+      {
+        "phase": "micro",
+        "level": "E2",
+        "type": "Boşluk doldurma",
+        "prompt": "reshape ile otomatik çıkarılan boyut için yazılan özel değer?",
+        "answer": "-1",
+        "explain": "Sadece bir bilinmeyen boyut olabilir."
+      },
+      {
+        "phase": "debug",
+        "level": "E2",
+        "type": "Hata ayıklama",
+        "prompt": "Transpose ardından view(-1) hata veriyor. Paylaşım şartı yoksa ne seçersin?",
+        "answer": "0",
+        "explain": "reshape kopyaya izin verir.",
+        "options": [
+          "reshape(-1)",
+          "squeeze()",
+          "item()"
+        ]
+      },
+      {
+        "phase": "mastery",
+        "level": "E2",
+        "type": "Şekil tahmini",
+        "prompt": "Boş X[0,3,4] için flatten(1)?",
+        "answer": "(0,12)",
+        "explain": "Özellik sözleşmesi korunur."
+      },
+      {
+        "phase": "mastery",
+        "level": "E3",
+        "type": "Hata ayıklama",
+        "prompt": "reshape(0,-1) neden hata verebilir?",
+        "answer": "1",
+        "explain": "0·k = 0 farklı k’lar için doğrudur.",
+        "options": [
+          "Rank daima 0",
+          "Bilinmeyen boyut 0 numel’den tekil çıkarılamaz",
+          "Boş tensor yasak"
+        ]
+      }
+    ],
+    "exercises": [
+      {
+        "phase": "micro",
+        "level": "E1",
+        "engine": "torch",
+        "title": "Bir kanal ekseni ekle",
+        "prompt": "x [N,H,W] için [N,1,H,W] dön.",
+        "starter": "import torch\n\ndef add_channel(x):\n    raise NotImplementedError\n",
+        "solution": "import torch\n\ndef add_channel(x):\n    return x.unsqueeze(1)\n",
+        "tests": "assert add_channel(torch.zeros(1,2,3)).shape == (1,1,2,3)\nassert add_channel(torch.zeros(0,2,3)).shape == (0,1,2,3)\n",
+        "hints": [
+          "Yeni eksen ikinci konumdadır."
+        ]
+      },
+      {
+        "phase": "guided",
+        "level": "E2",
+        "engine": "torch",
+        "title": "Özellikleri düzleştir",
+        "prompt": "X [N,C,H,W] için [N,C·H·W] dön. N=0 da geçerli.",
+        "starter": "import torch\n\ndef flat_features(x):\n    raise NotImplementedError\n",
+        "solution": "import torch\n\ndef flat_features(x):\n    return x.flatten(1)\n",
+        "tests": "x = torch.arange(24).reshape(2,3,2,2)\nassert flat_features(x).shape == (2,12)\nassert flat_features(x)[1,0].item() == 12\nassert flat_features(x[:0]).shape == (0,12)\n",
+        "hints": [
+          "flatten işlemine başlangıç ekseni ver."
+        ]
+      },
+      {
+        "phase": "debug",
+        "level": "E2",
+        "engine": "torch",
+        "title": "Batch eksenini koru",
+        "prompt": "[N,D,1] şeklindeki son singleton ekseni kaldır. N=1 ve D=1 durumlarında [N,D] kalmalı.",
+        "starter": "import torch\ndef remove_tail(x):\n    return x.squeeze()\n",
+        "solution": "import torch\ndef remove_tail(x):\n    return x.squeeze(-1)\n",
+        "tests": "assert remove_tail(torch.ones(1,3,1)).shape == (1,3)\nassert remove_tail(torch.ones(4,1,1)).shape == (4,1)\nassert remove_tail(torch.empty(0,3,1)).shape == (0,3)\n",
+        "hints": [
+          "Yalnız son ekseni belirt."
+        ]
+      },
+      {
+        "phase": "independent",
+        "level": "E3",
+        "engine": "torch",
+        "title": "Kopya gerekse de şekli değiştir",
+        "prompt": "Matris x contiguous olsun veya olmasın, mantıksal satır sırasıyla [1,numel] tensor dön.",
+        "starter": "import torch\n\ndef as_row(x):\n    raise NotImplementedError\n",
+        "solution": "import torch\n\ndef as_row(x):\n    return x.reshape(1,x.numel())\n",
+        "tests": "x=torch.arange(6).reshape(2,3).T\nassert as_row(x).tolist() == [[0,3,1,4,2,5]]\nassert as_row(x[:0]).shape == (1,0)\n",
+        "hints": [
+          "Stride uyumu garanti değilse reshape kullan."
+        ]
+      }
+    ],
+    "project": "Bir mini görüntü batch’inden N eksenini koruyan özellik vektörleri üret. Non-contiguous ve boş batch örnekleri ekle.",
+    "tasks": [
+      "X[1,3,2,2], X[0,3,2,2] ve permute edilen girdi için değerlerle shape’i karşılaştır.",
+      "Kopya veya view olabileceğini ayrı testle raporla."
+    ],
+    "engineering": [
+      "Layer sınırında squeeze(dim) kullan.",
+      "Reshape kopyalayabilir. Zamanlama bunu kapsıyorsa rapora yaz."
+    ],
+    "takeaways": [
+      "view depolamayı paylaşır.",
+      "reshape gerekirse kopyalar.",
+      "flatten(1) batch’i korur."
+    ],
+    "references": [
+      {
+        "title": "PyTorch · view",
+        "url": "https://docs.pytorch.org/docs/stable/generated/torch.Tensor.view.html"
+      },
+      {
+        "title": "PyTorch · flatten",
+        "url": "https://docs.pytorch.org/docs/stable/generated/torch.flatten.html"
+      },
+      {
+        "title": "PyTorch · squeeze",
+        "url": "https://docs.pytorch.org/docs/stable/generated/torch.squeeze.html"
+      }
+    ],
+    "review": "Singleton batch için squeeze() ve squeeze(-1) arasındaki farkı çıkar. Boş batch’e flatten(1) uygula."
+  },
+  "3.3": {
+    "title": "Eksen permütasyonu ve contiguous düzen",
+    "lead": "Bir görüntü ön işleme hattı NCHW ve NHWC arasında gidip geliyor. İndeks ve layout ilişkisini açıkça doğrulayacak eksen dönüşümleri yaz.",
+    "goals": [
+      "İki eksen değişimi ile genel permütasyonu ayır.",
+      "Tek ekseni hedef konuma taşı.",
+      "Contiguous kopyanın maliyetini belirle."
+    ],
+    "prior": [
+      "2.1",
+      "3.1",
+      "3.2"
+    ],
+    "refresh": "Transpose edilmiş [2,3] view’nin shape ve stride’ını elle yaz. Hangi koordinatın eski (1,2) ile aynı değere ulaştığını bul.",
+    "scenario": "Bir görüntü ön işleme hattı NCHW ve NHWC arasında gidip geliyor. İndeks ve layout ilişkisini açıkça doğrulayacak eksen dönüşümleri yaz.",
+    "intuition": [
+      [
+        "CHW → HWC",
+        "permute(1,2,0) yeni [H,W,C] şekli verir."
+      ],
+      [
+        "NCHW → NHWC",
+        "movedim(1,-1) aynı işlemi batch üzerinde yapar."
+      ],
+      [
+        "Contiguous()",
+        "Bellek zaten hedef düzende ise aynı tensor, değilse uygun düzenli kopya dönebilir."
+      ]
+    ],
+    "sections": [
+      [
+        "Eksen permütasyonu",
+        "permute sırasındaki p[j], yeni j ekseninin eski hangi eksen olduğunu söyler. Yeni shape[j]=eski shape[p[j]], stride için de aynı eşleme. Kopya olmadan elde olan belleği farklı sırada adresler."
+      ],
+      [
+        "Transpose ve movedim",
+        "transpose(dim0,dim1) iki ekseni değiştirir. movedim(source,destination) belirtilen eksenleri hedefe taşır ve kalan eksenlerin göreli sırasını korur. HWC’ye dönüşürken kanal değerlerini indeksle doğrula."
+      ],
+      [
+        "Contiguous sözleşmesi",
+        "is_contiguous varsayılan veya verilen memory_format için adresleme düzenini sınar. contiguous() gerektiğinde uygun düzenli kopya üretir. NHWC shape ile NCHW shape üzerinde channels_last bellek formatı farklı kavramlardır."
+      ],
+      [
+        "Ölçüm sınırı",
+        "Eksen metadata’sını değiştiren işlem hızlı olabilir. Sonraki kernel’in stride’lı girdi performansı farklıdır. Permute ve contiguous kopyası zamanlarını ayrı ölç."
+      ]
+    ],
+    "api": [
+      {
+        "name": "torch.transpose · permute · movedim",
+        "signature": "x.transpose(dim0, dim1)\nx.permute(*dims)\ntorch.movedim(x, source, destination)",
+        "contract": "Eksenleri yeniden eşler. Dense strided girdide veriyi kopyalamadan view üretebilir.",
+        "example": "import torch\nx = torch.arange(24).reshape(2,3,4)\ny = x.permute(1,2,0)\nassert y.shape == (3,4,2) and y[0,1,1] == x[1,0,1]",
+        "edge": "permute bütün eksenleri bir defa vermeli. Yanlış order bazı eşit shape testlerinde gizlenebilir.",
+        "alternatives": "İki eksen için transpose; tek eksenin hedef konumu için movedim.",
+        "url": "https://docs.pytorch.org/docs/stable/generated/torch.permute.html",
+        "depth": "D2–D4"
+      },
+      {
+        "name": "Tensor.contiguous",
+        "signature": "x.contiguous(memory_format=torch.contiguous_format) → Tensor",
+        "contract": "İstenen bellek düzeninde tensor döndürür. Değer ve shape korunur.",
+        "example": "import torch\nx = torch.arange(6).reshape(2,3).T\ny = x.contiguous()\nassert y.is_contiguous() and torch.equal(x,y)",
+        "edge": "Tensor zaten istenen düzende ise yeni kopya zorunlu değildir.",
+        "alternatives": "Yalnız eksen düzenine ihtiyacın varsa permute yeterlidir.",
+        "url": "https://docs.pytorch.org/docs/stable/generated/torch.Tensor.contiguous.html",
+        "depth": "D2–D4"
+      }
+    ],
+    "questions": [
+      {
+        "phase": "intuition",
+        "level": "E1",
+        "type": "Şekil tahmini",
+        "prompt": "CHW=(3,4,5) → HWC shape?",
+        "answer": "(4,5,3)",
+        "explain": "Kanal sona taşınır."
+      },
+      {
+        "phase": "intuition",
+        "level": "E1",
+        "type": "Şekil tahmini",
+        "prompt": "NCHW=(2,3,4,5) için movedim(1,-1) shape?",
+        "answer": "(2,4,5,3)",
+        "explain": "Kalan eksenlerin sırası sabit."
+      },
+      {
+        "phase": "micro",
+        "level": "E1",
+        "type": "Boşluk doldurma",
+        "prompt": "Tensor’un varsayılan contiguous düzende olup olmadığını soran metot?",
+        "answer": "is_contiguous",
+        "explain": "Boolean sözleşmeyi sınar."
+      },
+      {
+        "phase": "micro",
+        "level": "E1",
+        "type": "Çoktan seçmeli",
+        "prompt": "Tam üç ekseni istediğin sırada yerleştirmek için? ",
+        "answer": "1",
+        "explain": "permute bütün eksen sırasını alır.",
+        "options": [
+          "item",
+          "permute",
+          "sum"
+        ]
+      },
+      {
+        "phase": "micro",
+        "level": "E2",
+        "type": "Doğru/Yanlış",
+        "prompt": "contiguous() her zaman yeni depolama ayırır.",
+        "answer": "1",
+        "explain": "Zaten uygun düzen kendi tensor’unu döndürebilir.",
+        "options": [
+          "Doğru",
+          "Yanlış"
+        ]
+      },
+      {
+        "phase": "debug",
+        "level": "E2",
+        "type": "Hata ayıklama",
+        "prompt": "Test yalnız kare görüntülerde H ve W değişimini yakalamıyor. Ne ekle?",
+        "answer": "0",
+        "explain": "Değer ve şekil sırasını sınar.",
+        "options": [
+          "H≠W ve benzersiz piksel değerleri",
+          "Daha büyük kare",
+          "Yalnız dtype"
+        ]
+      },
+      {
+        "phase": "mastery",
+        "level": "E2",
+        "type": "Şekil tahmini",
+        "prompt": "NCHW=(2,3,4,5) ve transpose(2,3) sonucu?",
+        "answer": "(2,3,5,4)",
+        "explain": "Yalnız iki uzamsal eksen yer değiştirir."
+      },
+      {
+        "phase": "mastery",
+        "level": "E3",
+        "type": "Kavramsal soru",
+        "prompt": "NHWC shape, torch.channels_last memory_format ile aynı şey mi?",
+        "answer": "1",
+        "explain": "Biri eksen sırası, diğeri stride düzeni.",
+        "options": [
+          "Evet",
+          "Hayır"
+        ]
+      }
+    ],
+    "exercises": [
+      {
+        "phase": "micro",
+        "level": "E1",
+        "engine": "torch",
+        "title": "Son iki ekseni değiştir",
+        "prompt": "x[N,H,W] için [N,W,H], değerler doğru eksen konumunda.",
+        "starter": "import torch\n\ndef swap_hw(x):\n    raise NotImplementedError\n",
+        "solution": "import torch\n\ndef swap_hw(x):\n    return x.transpose(-2,-1)\n",
+        "tests": "x=torch.arange(24).reshape(2,3,4)\ny=swap_hw(x)\nassert y.shape == (2,4,3) and y[1,3,2] == x[1,2,3]\n",
+        "hints": [
+          "transpose iki eksen alır."
+        ]
+      },
+      {
+        "phase": "guided",
+        "level": "E2",
+        "engine": "torch",
+        "title": "CHW görüntüyü HWC yap",
+        "prompt": "Üç eksen için H,W,C düzeni üret.",
+        "starter": "import torch\n\ndef as_hwc(x):\n    raise NotImplementedError\n",
+        "solution": "import torch\n\ndef as_hwc(x):\n    return x.permute(1,2,0)\n",
+        "tests": "x=torch.arange(24).reshape(2,3,4)\ny=as_hwc(x)\nassert y.shape == (3,4,2) and y[2,3,1] == x[1,2,3]\n",
+        "hints": [
+          "Yeni birinci eksen eski 1. eksendir."
+        ]
+      },
+      {
+        "phase": "debug",
+        "level": "E2",
+        "engine": "torch",
+        "title": "Batch ve kanal sırasını düzelt",
+        "prompt": "NCHW’yi NHWC’ye çevir. Batch eksenini ve piksel değerini koru.",
+        "starter": "import torch\ndef as_nhwc(x):\n    return x.permute(1,2,3,0)\n",
+        "solution": "import torch\ndef as_nhwc(x):\n    return x.movedim(1,-1)\n",
+        "tests": "x=torch.arange(120).reshape(2,3,4,5)\ny=as_nhwc(x)\nassert y.shape==(2,4,5,3) and y[1,2,4,0]==x[1,0,2,4]\n",
+        "hints": [
+          "Kanal ekseni 1’den sona gider."
+        ]
+      },
+      {
+        "phase": "independent",
+        "level": "E3",
+        "engine": "torch",
+        "title": "Kanal-son kopyayı üret",
+        "prompt": "NCHW girdiden standart contiguous NHWC tensor döndür.",
+        "starter": "import torch\n\ndef pack_nhwc(x):\n    raise NotImplementedError\n",
+        "solution": "import torch\n\ndef pack_nhwc(x):\n    return x.permute(0,2,3,1).contiguous()\n",
+        "tests": "x=torch.arange(120).reshape(2,3,4,5)\ny=pack_nhwc(x)\nassert y.shape==(2,4,5,3) and y.is_contiguous()\nassert y[1,2,4,0]==x[1,0,2,4]\ny[1,2,4,0]=-10\nassert x[1,0,2,4] != -10\n",
+        "hints": [
+          "Önce mantıksal eksen, sonra fiziksel düzen."
+        ]
+      }
+    ],
+    "project": "Benzersiz değer taşıyan NCHW tensor’u NHWC’ye ve geri dönüştür. Metadata-only view ve contiguous çıkışın ayrı zamanlarını ölç.",
+    "tasks": [
+      "İki dönüşüm için shape ve bir indeks paritesi göster.",
+      "Kare olmayan ve tek örnekli girdi kullan.",
+      "Yapılan kopyanın süre ve byte etkisini ayrı kaydet."
+    ],
+    "engineering": [
+      "Sıcak yolda gerekçesiz contiguous çağrısı ekleme.",
+      "Shape testi aynı boyutlu farklı eksenleri tek başına ayıramaz."
+    ],
+    "takeaways": [
+      "permute tüm eksen sırasını verir.",
+      "movedim seçili eksenin yerini değiştirir.",
+      "contiguous fiziksel düzeni sağlar."
+    ],
+    "references": [
+      {
+        "title": "PyTorch · permute",
+        "url": "https://docs.pytorch.org/docs/stable/generated/torch.permute.html"
+      },
+      {
+        "title": "PyTorch · movedim",
+        "url": "https://docs.pytorch.org/docs/stable/generated/torch.movedim.html"
+      },
+      {
+        "title": "PyTorch · Tensor views",
+        "url": "https://docs.pytorch.org/docs/stable/tensor_view.html"
+      }
+    ],
+    "review": "CHW→HWC→CHW ters permütasyonlarını ve değer paritesini bir örnekle yaz."
+  },
+  "3.4": {
+    "title": "View, kopya, aliasing ve in-place güncellemeler",
+    "lead": "Bir lazy batch’in ilk feature’ını değiştirirken kaynak verinin bozulmasını engelle. Storage paylaşımı, gradyan grafı ve in-place yazma ayrı ayrı sınanacak.",
+    "goals": [
+      "Bir alias üzerinden yapılan yazmanın etkisini takip et.",
+      "clone ve detach rollerini ayır.",
+      "Girdi mutasyonunu test eden regresyon yaz."
+    ],
+    "prior": [
+      "1.1",
+      "3.1",
+      "3.2"
+    ],
+    "refresh": "Bir Python listesinde dış kopyanın iç satırı paylaşabildiğini hatırla. NumPy ve Tensor diliminde benzer bir sahiplik sorusu storage düzeyinde oluşur.",
+    "scenario": "Bir lazy batch’in ilk feature’ını değiştirirken kaynak verinin bozulmasını engelle. Storage paylaşımı, gradyan grafı ve in-place yazma ayrı ayrı sınanacak.",
+    "intuition": [
+      [
+        "x[1:]",
+        "Basic slice kaynak storage’ı paylaşır. Alt parçaya yazmak kaynağı güncelleyebilir."
+      ],
+      [
+        "x[1:].clone()",
+        "Yeni storage. Bu kopyayı düzenlemek kaynağın değerlerini değiştirmez."
+      ],
+      [
+        "x.detach()",
+        "Gradient bağlantısı kopar, storage paylaşımı devam edebilir."
+      ]
+    ],
+    "sections": [
+      [
+        "Alias çeşitleri",
+        "b=x aynı Python nesnesi. b=x[1:] ayrı tensor nesnesi ama storage ortak olabilir. b=x[[1,2]] advanced indexing ile yeni veri üretir. Assignment x[[1,2]]=v özel yazma semantiğine sahiptir."
+      ],
+      [
+        "Clone ve detach",
+        "clone yeni değer depolaması ayırır. Gradient açısından differentiable bir kopyadır. detach yeni autograd kökü olarak kullanılabilecek bir tensor döndürür ve kaynakla storage paylaşır. İkisi birden gerekliyse detach().clone() bağımsız kopya verir."
+      ],
+      [
+        "In-place işlem",
+        "add_ ve copy_ mevcut değer arabelleğine yazar. Bu işlem alias sahibi başka çağıranları etkileyebilir. Autograd sonraki geri geçiş için kaydedilen ara değerler değiştiğinde version kontrolüyle hata verebilir. Ayrıntılı gradyan testi Ünite 7–8’de."
+      ],
+      [
+        "Paylaşım testi",
+        "Kopya sözleşmesi varsa çıktıya yaz ve girdinin değişmediğini doğrula. storage data_ptr aynı arabelleğe işaret edebilir ama farklı offsetler aynı elemanları kullanmayabilir. Null pointer taşıyan boş tensor’larda adres karşılaştırması tek başına sonuca götürmez."
+      ]
+    ],
+    "api": [
+      {
+        "name": "torch.clone ve Tensor.detach",
+        "signature": "torch.clone(input, *, memory_format=torch.preserve_format)\nx.detach()",
+        "contract": "clone depolamayı kopyalar ve gradient yolunu koruyabilir. detach gradient yolunu keser ve depolama paylaşabilir.",
+        "example": "import torch\nx = torch.tensor([2., 3.], requires_grad=True)\ny = x.clone()\nassert y.requires_grad\nz = x.detach()\nassert not z.requires_grad",
+        "edge": "detach salt okunur kopya sağlamaz. clone boş veya zero-stride girdinin stride’larını birebir tutmayabilir.",
+        "alternatives": "Veri snapshot’ı için x.detach().clone(). Sadece differentiable kopya için clone.",
+        "url": "https://docs.pytorch.org/docs/stable/generated/torch.clone.html",
+        "depth": "D2–D4"
+      }
+    ],
+    "questions": [
+      {
+        "phase": "intuition",
+        "level": "E1",
+        "type": "Çıktı tahmini",
+        "prompt": "x=[1,2,3], y=x[1:], y[0]=8. x[1]?",
+        "answer": "8",
+        "explain": "View aynı depolamaya yazar."
+      },
+      {
+        "phase": "intuition",
+        "level": "E1",
+        "type": "Çıktı tahmini",
+        "prompt": "Aynı işlemde y=x[1:].clone() ise x[1]?",
+        "answer": "2",
+        "explain": "Kopya bağımsız."
+      },
+      {
+        "phase": "micro",
+        "level": "E0",
+        "type": "Boşluk doldurma",
+        "prompt": "Yeni tensor depolamasıyla kopyalayan işlev?",
+        "answer": "clone",
+        "explain": "Graf bağlantısını kendi başına kesmez."
+      },
+      {
+        "phase": "micro",
+        "level": "E1",
+        "type": "Doğru/Yanlış",
+        "prompt": "detach çağrısı mutlaka bağımsız storage oluşturur.",
+        "answer": "1",
+        "explain": "Gradient ve depolama ayrı kavram.",
+        "options": [
+          "Doğru",
+          "Yanlış"
+        ]
+      },
+      {
+        "phase": "micro",
+        "level": "E2",
+        "type": "Kavramsal soru",
+        "prompt": "Gradient eşleşmesi gerekli işlevde clone öncesinde detach kullanılmalı mı?",
+        "answer": "1",
+        "explain": "detach yolu keser.",
+        "options": [
+          "Evet",
+          "Hayır"
+        ]
+      },
+      {
+        "phase": "debug",
+        "level": "E2",
+        "type": "Hata ayıklama",
+        "prompt": "Snapshot’a yazınca model verisi değişiyor. İlk bakacağın API?",
+        "answer": "0",
+        "explain": "Detachment kopya garantisi vermez.",
+        "options": [
+          "detach sonrası clone kullanımı",
+          "Girdinin shape tanımı",
+          "Modelin öğrenme oranı"
+        ]
+      },
+      {
+        "phase": "mastery",
+        "level": "E3",
+        "type": "Deney tasarımı",
+        "prompt": "Kopya kontratını doğrulamak için neyi test edersin?",
+        "answer": "1",
+        "explain": "Ayrı nesneler storage paylaşabilir.",
+        "options": [
+          "Sadece x is y",
+          "Çıktıya yaz ve kaynak değerlerini yeniden oku",
+          "Yalnız dtype"
+        ]
+      }
+    ],
+    "exercises": [
+      {
+        "phase": "micro",
+        "level": "E1",
+        "engine": "torch",
+        "title": "Bağımsız snapshot",
+        "prompt": "Graf bağlantısı ve depolama paylaşımı olmayan snapshot döndür.",
+        "starter": "import torch\n\ndef snapshot(x):\n    raise NotImplementedError\n",
+        "solution": "import torch\n\ndef snapshot(x):\n    return x.detach().clone()\n",
+        "tests": "x = torch.tensor([2.,3.],requires_grad=True)\ny = snapshot(x)\nassert not y.requires_grad and y.tolist() == [2.,3.]\ny[0] = 99\nassert x[0].item() == 2\n",
+        "hints": [
+          "detach ile clone farklı iki işi yapar."
+        ]
+      },
+      {
+        "phase": "guided",
+        "level": "E2",
+        "engine": "torch",
+        "title": "Kopyayı değiştir, girdiyi koru",
+        "prompt": "x’in klonunu al, ilk sütunu delta kadar kaydır ve kopyayı dön.",
+        "starter": "import torch\n\ndef shift_first(x, delta):\n    raise NotImplementedError\n",
+        "solution": "import torch\n\ndef shift_first(x, delta):\n    y=x.clone()\n    y[:,0]+=delta\n    return y\n",
+        "tests": "x=torch.tensor([[2.,3.],[4.,5.]])\nassert shift_first(x,10).tolist()==[[12.,3.],[14.,5.]]\nassert x.tolist()==[[2.,3.],[4.,5.]]\n",
+        "hints": [
+          "Yazmadan önce bağımsız depolama ayır."
+        ]
+      },
+      {
+        "phase": "debug",
+        "level": "E2",
+        "engine": "torch",
+        "title": "Detach alias’ını düzelt",
+        "prompt": "x’in veri snapshot’ı düzenlenebilir. Kaynak x değişmemeli.",
+        "starter": "import torch\ndef capture(x):\n    return x.detach()\n",
+        "solution": "import torch\ndef capture(x):\n    return x.detach().clone()\n",
+        "tests": "x=torch.tensor([1.,2.,3.],requires_grad=True)\ny=capture(x)\nassert not y.requires_grad\ny[1]=88\nassert x[1].item()==2\n",
+        "hints": [
+          "Autograd bağlantısı ve bellek iki ayrı eksendir."
+        ]
+      },
+      {
+        "phase": "independent",
+        "level": "E3",
+        "engine": "torch",
+        "title": "Train ve valid için izolasyon",
+        "prompt": "Kesiti aynı sıra ile böl, her bölme kendi bağımsız tensor’ı olsun. Türev gerekiyorsa mevcut graf bağlantısı korunur.",
+        "starter": "import torch\n\ndef split_copies(x, cut):\n    raise NotImplementedError\n",
+        "solution": "import torch\n\ndef split_copies(x, cut):\n    return x[:cut].clone(), x[cut:].clone()\n",
+        "tests": "x=torch.arange(6.).reshape(3,2).requires_grad_()\ntrain,valid=split_copies(x,2)\nassert train.shape==(2,2) and valid.shape==(1,2)\ntrain.sum().backward()\ntorch.testing.assert_close(x.grad,torch.tensor([[1.,1.],[1.,1.],[0.,0.]]))\nwith torch.no_grad():\n    valid[0,0]=-9\nassert x[2,0].item()==4\n",
+        "hints": [
+          "Grafın kalması için detach ekleme."
+        ]
+      }
+    ],
+    "project": "İki split’li bir batch ön işleyicisi yaz. Train düzenlemesi validation ve kaynağa sızmasın. Clone yolunda referans türevle pariteyi ölç.",
+    "tasks": [
+      "Dilim ve advanced indexing davranışını ayrı test et.",
+      "Detach sonrası yazma deneyini gerçek CPU tensor’unda çalıştır.",
+      "Kaynak tensor değişmediğini doğrula."
+    ],
+    "engineering": [
+      "Alias paylaşımını yalnız nesne kimliğinden çıkarma.",
+      "In-place işlemden önce arabelleğin sahipliğini belirle."
+    ],
+    "takeaways": [
+      "View ortak storage kullanabilir.",
+      "clone, detach ve in-place farklı işleri yapar.",
+      "Bağımsızlığı değer mutasyonu testiyle ölç."
+    ],
+    "references": [
+      {
+        "title": "PyTorch · Tensor views",
+        "url": "https://docs.pytorch.org/docs/stable/tensor_view.html"
+      },
+      {
+        "title": "PyTorch · clone",
+        "url": "https://docs.pytorch.org/docs/stable/generated/torch.clone.html"
+      },
+      {
+        "title": "PyTorch · detach",
+        "url": "https://docs.pytorch.org/docs/stable/generated/torch.Tensor.detach.html"
+      }
+    ],
+    "review": "clone, detach ve detach().clone() için hem storage hem gradient açısından üç beklenen davranış yaz."
+  },
+  "3.5": {
+    "title": "Bellek formatı ve örtüşen sliding window view’ları",
+    "lead": "Bir sinyal üzerinde 3 örneklik kaydırmalı pencere çıkar. Kopyalı referans ile stride tabanlı view sonuçlarını karşılaştır. Örtüşen pencereler için güvenli yazma politikasını belirle.",
+    "goals": [
+      "Sliding window shape, stride ve offset çıkar.",
+      "Overlapping storage’ı değer ve adres testiyle göster.",
+      "Channels-last düzenini shape sırasından ayır."
+    ],
+    "prior": [
+      "3.1",
+      "3.3",
+      "3.4"
+    ],
+    "refresh": "Lineer adres formülünü tekrar yaz. Adresleme birden çok mantıksal indeksi aynı storage hücresine eşleyebilir mi? 1B dizi için küçük örnek kur.",
+    "scenario": "Bir sinyal üzerinde 3 örneklik kaydırmalı pencere çıkar. Kopyalı referans ile stride tabanlı view sonuçlarını karşılaştır. Örtüşen pencereler için güvenli yazma politikasını belirle.",
+    "intuition": [
+      [
+        "Pencere w=3, adım 1, n=5",
+        "3 pencere: [0,1,2], [1,2,3], [2,3,4]. (0,1) ve (1,0) aynı adres."
+      ],
+      [
+        "Pencere w=2, adım 2, n=6",
+        "3 pencere, overlap yok. Çıktı shape [3,2]."
+      ],
+      [
+        "Channels-last",
+        "Mantıksal shape NCHW kalır. Fiziksel stride düzeni değişir."
+      ]
+    ],
+    "sections": [
+      [
+        "Pencere sayısı",
+        "Geçerli pencere için n≥w>0 ve step>0. K=1+⌊(n−w)/step⌋. Pencere [k,j] kaynak [k·step+j] değerini alır. Kaynak stride s ise çıktı stride (step·s,s)."
+      ],
+      [
+        "as_strided sözleşmesi",
+        "as_strided(input, size, stride, storage_offset) açık metadata verir. Offset belirtilmezse input offset’i kullanılır. Depolama sınırlarını aşan view hata verir. Örtüşen view’da in-place yazma tanımsız olabilir. Örnek pencereyi salt okunur kabul et ve yazacaksan clone kullan."
+      ],
+      [
+        "Unfold ve güvenli soyutlama",
+        "Tensor.unfold(dimension,size,step) sliding window view üretir, örnek formülü doğrulamak için kullan. Küçük basit örnekte saf Python dilimleri referanstır. Hem shape hem içerik hem de alias davranışını ayrı kontrol et."
+      ],
+      [
+        "Channels-last formatı",
+        "Bir NCHW tensor torch.channels_last ile kendi shape’ini korur. Genellikle ağır görsel işleme kernel’leri için farklı bellek sırası kullanılabilir. is_contiguous(memory_format=...) ölç. Kazancı donanım ve kernel ile birlikte raporla."
+      ]
+    ],
+    "api": [
+      {
+        "name": "Tensor.unfold ve torch.as_strided",
+        "signature": "x.unfold(dimension, size, step)\ntorch.as_strided(x, size, stride, storage_offset=None)",
+        "contract": "unfold yeni pencere ekseni ekler. 1B için [K,w]. as_strided açık shape/stride/offset sözleşmesi verir.",
+        "example": "import torch\nx=torch.arange(5)\na=x.unfold(0,3,1)\nb=torch.as_strided(x,(3,3),(1,1))\nassert a.tolist()==b.tolist()==[[0,1,2],[1,2,3],[2,3,4]]",
+        "edge": "n<w iken unfold hata verir. Overlap view üzerinde in-place hesap güvenli bir sözleşme değildir.",
+        "alternatives": "Kaydırmalı pencere için unfold tercih edilir; as_strided adreslemeyi öğretmek için kullanılabilir.",
+        "url": "https://docs.pytorch.org/docs/stable/generated/torch.as_strided.html",
+        "depth": "D2–D4"
+      }
+    ],
+    "questions": [
+      {
+        "phase": "intuition",
+        "level": "E1",
+        "type": "Çıktı tahmini",
+        "prompt": "n=6, w=3, step=2. Kaç tam pencere?",
+        "answer": "2",
+        "explain": "Başlangıç 0 ve 2."
+      },
+      {
+        "phase": "intuition",
+        "level": "E1",
+        "type": "Şekil tahmini",
+        "prompt": "n=5, w=3, step=1. Pencere çıktı shape’i?",
+        "answer": "(3,3)",
+        "explain": "Üç pencere, her birinde üç öğe."
+      },
+      {
+        "phase": "micro",
+        "level": "E1",
+        "type": "Çıktı tahmini",
+        "prompt": "1B stride=2 ve step=3 iken pencere satır stride’ı?",
+        "answer": "6",
+        "explain": "step·kaynak stride."
+      },
+      {
+        "phase": "micro",
+        "level": "E2",
+        "type": "Doğru/Yanlış",
+        "prompt": "step<w ise komşu pencereler depolamayı paylaşabilir.",
+        "answer": "0",
+        "explain": "Pencereler ortak öğe taşır.",
+        "options": [
+          "Doğru",
+          "Yanlış"
+        ]
+      },
+      {
+        "phase": "micro",
+        "level": "E1",
+        "type": "Boşluk doldurma",
+        "prompt": "Standart kayan pencere için Tensor.___()?",
+        "answer": "unfold",
+        "explain": "İlgili eksende pencereler açar."
+      },
+      {
+        "phase": "debug",
+        "level": "E2",
+        "type": "Hata ayıklama",
+        "prompt": "Bir penceredeki yazma diğerini bozdu. Düzenlenebilir pencereler için?",
+        "answer": "0",
+        "explain": "Depolama ayrılmalıdır.",
+        "options": [
+          "unfold sonrasında clone",
+          "stride değerini rastgele değiştir",
+          "detach ile bırak"
+        ]
+      },
+      {
+        "phase": "mastery",
+        "level": "E2",
+        "type": "Doğru/Yanlış",
+        "prompt": "channels_last seçince NCHW shape aynı kalabilir.",
+        "answer": "0",
+        "explain": "Bellek formatı mantıksal eksen sırası değildir.",
+        "options": [
+          "Doğru",
+          "Yanlış"
+        ]
+      },
+      {
+        "phase": "mastery",
+        "level": "E3",
+        "type": "Çıktı tahmini",
+        "prompt": "n=9,w=4,step=2. Son tam pencerenin başlangıcı?",
+        "answer": "4",
+        "explain": "Başlangıçlar 0,2,4."
+      }
+    ],
+    "exercises": [
+      {
+        "phase": "micro",
+        "level": "E1",
+        "engine": "python",
+        "title": "Pencere referanslarını çıkar",
+        "prompt": "Pozitif w ve step ile tam pencereleri liste olarak üret. n<w için boş liste.",
+        "starter": "def windows(seq, w, step):\n    raise NotImplementedError\n",
+        "solution": "def windows(seq, w, step):\n    return [seq[i:i+w] for i in range(0,len(seq)-w+1,step)]\n",
+        "tests": "assert windows(list(range(5)),3,1)==[[0,1,2],[1,2,3],[2,3,4]]\nassert windows(list(range(6)),2,2)==[[0,1],[2,3],[4,5]]\nassert windows([1],3,1)==[]\n",
+        "hints": [
+          "Son başlangıç indeksi len(seq)-w değeridir."
+        ]
+      },
+      {
+        "phase": "guided",
+        "level": "E2",
+        "engine": "torch",
+        "title": "Küçük stride penceresi",
+        "prompt": "1B x için n≥w, w>0, step>0. Kopyasız pencereyi as_strided ile üret. Girdi bir slice olabilir.",
+        "starter": "import torch\n\ndef window_view(x, w, step):\n    raise NotImplementedError\n",
+        "solution": "import torch\n\ndef window_view(x, w, step):\n    count=1+(x.numel()-w)//step\n    base=x.stride(0)\n    return torch.as_strided(x,(count,w),(step*base,base))\n",
+        "tests": "x=torch.arange(14)[1::2]\ny=window_view(x,3,2)\ntorch.testing.assert_close(y,x.unfold(0,3,2))\nassert y.stride()==(4,2) and y.storage_offset()==1\n",
+        "hints": [
+          "Kaynak stride’ını 1 varsayma."
+        ]
+      },
+      {
+        "phase": "debug",
+        "level": "E2",
+        "engine": "torch",
+        "title": "Örtüşen pencereye güvenli kopya ver",
+        "prompt": "Pencereler bağımsız düzenlenebilir olmalı. Girdi ve diğer pencere değişmemeli.",
+        "starter": "import torch\ndef editable(x, w, step):\n    return x.unfold(0,w,step)\n",
+        "solution": "import torch\ndef editable(x, w, step):\n    return x.unfold(0,w,step).clone()\n",
+        "tests": "x=torch.arange(5)\ny=editable(x,3,1)\ny[0,1]=99\nassert x[1].item()==1 and y[1,0].item()==1\n",
+        "hints": [
+          "Örtüşmeyi kaldırmak için değer kopyası al."
+        ]
+      },
+      {
+        "phase": "independent",
+        "level": "E3",
+        "engine": "torch",
+        "title": "Channels-last biçimini seç",
+        "prompt": "NCHW şekli koruyarak channels-last düzenli tensor döndür.",
+        "starter": "import torch\n\ndef as_channels_last(x):\n    raise NotImplementedError\n",
+        "solution": "import torch\n\ndef as_channels_last(x):\n    return x.contiguous(memory_format=torch.channels_last)\n",
+        "tests": "x=torch.arange(120).reshape(2,3,4,5)\ny=as_channels_last(x)\nassert y.shape==x.shape and y.is_contiguous(memory_format=torch.channels_last)\ntorch.testing.assert_close(y,x)\nassert y.stride()[1] == 1\n",
+        "hints": [
+          "Eksen permütasyonu yapma; memory_format argümanını ver."
+        ]
+      }
+    ],
+    "project": "Bir sinyalde kayan pencereyi döngü, unfold ve as_strided ile üret. Pencere değerleri ve storage adreslerini karşılaştır.",
+    "tasks": [
+      "Overlap olan ve olmayan step’leri sına.",
+      "Dilimle üretilmiş stride>1 kaynaktan pencere çıkar.",
+      "Düzenlenebilir çıktının clone ile bağımsızlığını test et."
+    ],
+    "engineering": [
+      "Overlapping view üzerine in-place yazma.",
+      "Channels-last performansını ölçerken shape, stride ve kernel türünü kaydet."
+    ],
+    "takeaways": [
+      "K=1+⌊(n−w)/step⌋.",
+      "Window stride kaynak stride ile çarpılır.",
+      "Channels-last düzeni shape değiştirmez."
+    ],
+    "references": [
+      {
+        "title": "PyTorch · as_strided",
+        "url": "https://docs.pytorch.org/docs/stable/generated/torch.as_strided.html"
+      },
+      {
+        "title": "PyTorch · unfold",
+        "url": "https://docs.pytorch.org/docs/stable/generated/torch.Tensor.unfold.html"
+      },
+      {
+        "title": "PyTorch · Memory format",
+        "url": "https://docs.pytorch.org/tutorials/intermediate/memory_format_tutorial.html"
+      }
+    ],
+    "review": "Dilimli bir kaynaktan unfold üret. İki pencerenin hangi koordinatlarının aynı storage konumuna gittiğini hesapla."
+  },
+  "4.1": {
+    "title": "Temel ve gelişmiş indeksleme",
+    "lead": "Bir görüntü batch’inden ROI kırpımı ve belirli örneklerin seçimini yap. Birinde shape ve storage korunurken diğerinde yeni veri oluşturulmasının nedenini göster.",
+    "goals": [
+      "Tamsayı ve slice seçimlerinin shape sonucunu ayır.",
+      "Ellipsis ile son ekseni güvenle seç.",
+      "Advanced indexing’de tekrarlı ve boş indeksleri sına."
+    ],
+    "prior": [
+      "3.1",
+      "3.4"
+    ],
+    "refresh": "Aynı sütunu x[:,1] ve x[:,1:2] ile seç. Her iki sonucun rank’ini ve kaynağı paylaşıp paylaşmadığını tahmin et.",
+    "scenario": "Bir görüntü batch’inden ROI kırpımı ve belirli örneklerin seçimini yap. Birinde shape ve storage korunurken diğerinde yeni veri oluşturulmasının nedenini göster.",
+    "intuition": [
+      [
+        "x[:,1] · x[3,4]",
+        "Çıktı [3]. Tamsayı sütun eksenini kaldırır."
+      ],
+      [
+        "x[:,1:2] · x[3,4]",
+        "Çıktı [3,1]. Dilim sütun eksenini korur."
+      ],
+      [
+        "x[[2,0,2]] · x[3,4]",
+        "Çıktı [3,4]. Sonuç satır sırası indeks listesini izler."
+      ]
+    ],
+    "sections": [
+      [
+        "Basic indexing",
+        "Tamsayı negatifse karşılık gelen eksenin sonundan sayılır. Dilimin stop ucu hariçtir. Ellipsis atlanan eksenleri ifade eder. x[...,0] son eksenin ilk öğesini seçer. Tensor slicing adımı pozitif olmalıdır."
+      ],
+      [
+        "Advanced indexing",
+        "Bir tamsayı tensor veya tamsayı listesi seçildiğinde veriye bağlı değerler yeni tensor’a toplanır. x[rows,cols] eş shape’li indekslerle koordinat çiftleri seçer. Satırların ve sütunların Kartezyen çarpımı istenirse broadcast edilecek iki ayrı indeks ekseni aç."
+      ],
+      [
+        "ROI sözleşmesi",
+        "X[N,C,H,W] için X[..., top:bottom,left:right] son iki uzamsal ekseni kırpar. Batch ve kanal korunur. Kırpım hiçbir pikseli kapsamazsa çıktı shape’inde 0 kalabilir."
+      ],
+      [
+        "Kopya ve mutasyon",
+        "Basic slice başvuru paylaşabilir. Advanced okuma kopya oluşturur. x[index]=v ise x’in içine yazan ayrı bir operasyondur. Yinelenen indekslerle yazarken hangi eylemin istendiğini açık seç; birikim için daha sonra scatter_add/index_add kullanacağız."
+      ]
+    ],
+    "api": [
+      {
+        "name": "Tensor indexing · slice · ellipsis",
+        "signature": "x[row, col]\nx[..., start:stop]\nx[rows, cols]",
+        "contract": "Basic slice ekseni korur. Tamsayı ekseni azaltabilir. İki ileri indeks çift koordinat seçer.",
+        "example": "import torch\nx = torch.arange(12).reshape(3,4)\nassert x[:,1:2].shape == (3,1)\nassert x[[0,2],[1,3]].tolist() == [1,11]",
+        "edge": "Sınır dışı tamsayı IndexError. Dilim sınırı kısaltılabilir. Torch negatif slice step desteklemez.",
+        "alternatives": "Bir eksendeki aynı indisleri bütün satırlara uygulamak için index_select; satır başına farklı seçim için gather.",
+        "url": "https://docs.pytorch.org/docs/stable/tensor_view.html",
+        "depth": "D1–D2"
+      }
+    ],
+    "questions": [
+      {
+        "phase": "intuition",
+        "level": "E1",
+        "type": "Şekil tahmini",
+        "prompt": "X[3,4], X[:,1].shape?",
+        "answer": "(3,)",
+        "explain": "Sütun ekseni tamsayıyla kaldırılır."
+      },
+      {
+        "phase": "intuition",
+        "level": "E1",
+        "type": "Şekil tahmini",
+        "prompt": "X[3,4], X[:,1:2].shape?",
+        "answer": "(3,1)",
+        "explain": "Slice ekseni korur."
+      },
+      {
+        "phase": "micro",
+        "level": "E1",
+        "type": "Boşluk doldurma",
+        "prompt": "Atlanan eksenleri temsil eden Python indisleme yazımı?",
+        "answer": "...",
+        "explain": "Ellipsis birden çok ekseni kapsar."
+      },
+      {
+        "phase": "micro",
+        "level": "E1",
+        "type": "Çıktı tahmini",
+        "prompt": "x=[10,20,30] için x[-2]?",
+        "answer": "20",
+        "explain": "Sondan ikinci eleman."
+      },
+      {
+        "phase": "micro",
+        "level": "E2",
+        "type": "Çıktı tahmini",
+        "prompt": "A=[[0,1],[2,3]], A[[1,0],[0,1]] ikinci değeri?",
+        "answer": "1",
+        "explain": "İkinci çift (0,1)."
+      },
+      {
+        "phase": "micro",
+        "level": "E2",
+        "type": "Doğru/Yanlış",
+        "prompt": "x[[1,2]] advanced okuma kopya oluşturabilir.",
+        "answer": "0",
+        "explain": "Değerler yeni arabelleğe toplanır.",
+        "options": [
+          "Doğru",
+          "Yanlış"
+        ]
+      },
+      {
+        "phase": "debug",
+        "level": "E2",
+        "type": "Hata ayıklama",
+        "prompt": "NCHW batch’te ilk iki eksen yanlış kırpılıyor. Hangi ifade? ",
+        "answer": "0",
+        "explain": "Ellipsis uzamsal eksenleri sona sabitler.",
+        "options": [
+          "`x[...,y0:y1,x0:x1]`",
+          "`x[y0:y1,x0:x1]`",
+          "`x[y0:x1]`"
+        ]
+      },
+      {
+        "phase": "mastery",
+        "level": "E3",
+        "type": "Şekil tahmini",
+        "prompt": "row [3,1] col [1,5] ile A[row,col] shape?",
+        "answer": "(3,5)",
+        "explain": "İndeks matrisleri yayınlanır."
+      }
+    ],
+    "exercises": [
+      {
+        "phase": "micro",
+        "level": "E1",
+        "engine": "torch",
+        "title": "Sütun eksenini koru",
+        "prompt": "X[N,D] içinde geçerli pozitif j sütununu [N,1] biçiminde seç.",
+        "starter": "import torch\n\ndef column(X, j):\n    raise NotImplementedError\n",
+        "solution": "import torch\n\ndef column(X,j):\n    return X[:,j:j+1]\n",
+        "tests": "x=torch.arange(12).reshape(3,4)\nassert column(x,2).tolist() == [[2],[6],[10]]\nassert column(x[:0], 2).shape==(0,1)\n",
+        "hints": [
+          "Tamsayı yerine tek öğelik slice."
+        ]
+      },
+      {
+        "phase": "guided",
+        "level": "E2",
+        "engine": "torch",
+        "title": "Koordinat çiftlerini seç",
+        "prompt": "A ve iki 1B long indeks tensor’ı için eşleşen (r,c) değerlerini döndür.",
+        "starter": "import torch\n\ndef lookup_pairs(A, rows, cols):\n    raise NotImplementedError\n",
+        "solution": "import torch\n\ndef lookup_pairs(A, rows, cols):\n    return A[rows,cols]\n",
+        "tests": "A=torch.arange(12).reshape(3,4)\nassert lookup_pairs(A,torch.tensor([2,0,2]),torch.tensor([3,1,0])).tolist()==[11,1,8]\ne=torch.empty(0,dtype=torch.long)\nassert lookup_pairs(A,e,e).shape==(0,)\n",
+        "hints": [
+          "Aynı uzunluktaki iki indeks her konumda eşleşir."
+        ]
+      },
+      {
+        "phase": "debug",
+        "level": "E2",
+        "engine": "torch",
+        "title": "ROI biçimini düzelt",
+        "prompt": "Son iki ekseni kırp. Önde gelen kaç eksen olursa olsun koru.",
+        "starter": "import torch\ndef crop(x, top, bottom, left, right):\n    return x[top:bottom,left:right]\n",
+        "solution": "import torch\ndef crop(x, top, bottom, left, right):\n    return x[...,top:bottom,left:right]\n",
+        "tests": "x=torch.arange(120).reshape(2,3,4,5)\ny=crop(x,1,3,2,5)\nassert y.shape==(2,3,2,3)\nassert y[1,2,0,0].item()==x[1,2,1,2].item()\n",
+        "hints": [
+          "Ellipsis önde gelen eksenleri korur."
+        ]
+      },
+      {
+        "phase": "independent",
+        "level": "E3",
+        "engine": "torch",
+        "title": "Kartezyen alt matris",
+        "prompt": "Her rows indisini her cols indisiyle eşleştir. Çıktı [len(rows),len(cols)].",
+        "starter": "import torch\n\ndef submatrix(x, rows, cols):\n    raise NotImplementedError\n",
+        "solution": "import torch\n\ndef submatrix(x, rows, cols):\n    return x[rows[:,None],cols[None,:]]\n",
+        "tests": "x=torch.arange(12).reshape(3,4)\ny=submatrix(x,torch.tensor([2,0]),torch.tensor([1,3,1]))\nassert y.tolist()==[[9,11,9],[1,3,1]]\nassert submatrix(x,torch.empty(0,dtype=torch.long),torch.tensor([1])).shape==(0,1)\n",
+        "hints": [
+          "İndeksleri [R,1] ve [1,C] biçimine getir."
+        ]
+      }
+    ],
+    "project": "Benzersiz değerli bir görüntü batch’inden aynı ROI’yi bütün örneklerde seç. İki ayrı görüntüde aynı sıradaki pikseli gelişmiş indekslemeyle al.",
+    "tasks": [
+      "4B ve 3B girdide ROI shape’ini göster.",
+      "Boş satır ve tekrarlı seçim indeksini dene.",
+      "ROI view olduğunda girdiye yazmadan güvenli kopya için karar ver."
+    ],
+    "engineering": [
+      "ROI kesitleri görüntü sınırına kadar kısaltılabilir.",
+      "Düzensiz örneklerde shape’i eğitim öncesi doğrula."
+    ],
+    "takeaways": [
+      "Int ekseni azaltır, slice korur.",
+      "Advanced indeks çifti koordinat seçer.",
+      "Ellipsis son eksenleri hedefler."
+    ],
+    "references": [
+      {
+        "title": "PyTorch · Tensor views",
+        "url": "https://docs.pytorch.org/docs/stable/tensor_view.html"
+      },
+      {
+        "title": "NumPy · İndeksleme",
+        "url": "https://numpy.org/doc/stable/user/basics.indexing.html"
+      }
+    ],
+    "review": "Eş şekilli iki indeks ile Kartezyen çarpım indekslemesinin çıktı biçimini karşılaştır."
+  },
+  "4.2": {
+    "title": "Boolean maskeler, where, nonzero ve masked_fill",
+    "lead": "Token batch’inde padding konumlarını maskeyle ayır. Değerleri aynı shape’te doldurmak, koordinatları çıkarmak ve geçerli öğeleri sıkıştırmak için üç farklı araç kullan.",
+    "goals": [
+      "Boolean maske ile tamsayı indeksleri ayır.",
+      "Şekil koruyan maskeli doldurma ve seçim yap.",
+      "Nonzero koordinat formatını doğrula."
+    ],
+    "prior": [
+      "2.5",
+      "4.1"
+    ],
+    "refresh": "Bir eşik koşulunun boolean tensor oluşturduğunu ve & ile iki koşulun birleştiğini hatırla. Boolean indexing hangi shape’i döndürür?",
+    "scenario": "Token batch’inde padding konumlarını maskeyle ayır. Değerleri aynı shape’te doldurmak, koordinatları çıkarmak ve geçerli öğeleri sıkıştırmak için üç farklı araç kullan.",
+    "intuition": [
+      [
+        "tokens=[7,0,3,0]",
+        "tokens != 0 → [True,False,True,False]."
+      ],
+      [
+        "where(mask,tokens,-1)",
+        "[7,−1,3,−1], uzunluk 4."
+      ],
+      [
+        "tokens[mask]",
+        "[7,3], uzunluk 2."
+      ]
+    ],
+    "sections": [
+      [
+        "Maske polaritesi",
+        "Bazı fonksiyonlar True konumları tutar, masked_fill True konumları doldurur. keep_mask ve pad_mask gibi adlar hangi eylemin seçildiğini belirtir. Padding id örnek sözlüğüyle çakışmayacak biçimde seçilir."
+      ],
+      [
+        "Where ve masked_fill",
+        "where(condition,input,other) iki dalı seçer. masked_fill(mask,value) yalnız True bölgelerini sabit değere çevirir. Maskenin shape’i girişe broadcast edilebilir olmalı."
+      ],
+      [
+        "Nonzero koordinatları",
+        "torch.nonzero(mask) [K,rank] biçiminde koordinat matrisi döndürür. as_tuple=True her eksen için [K] tamsayı tensor döndürür. Hiç True yoksa [0,rank] ve boş tuple bileşenleri beklenir."
+      ],
+      [
+        "CUDA senkronizasyonu",
+        "Nonzero çıktı uzunluğu veriye bağlı olduğundan GPU işlemlerinde host-device senkronizasyonu yaratabilir. Kernel sıcak yolunda mümkünse sabit shape’li maske işlemleri kullan. Ölçmeden performans iddiası kurma."
+      ]
+    ],
+    "api": [
+      {
+        "name": "Tensor.masked_fill",
+        "signature": "x.masked_fill(mask, value) → Tensor",
+        "contract": "mask True ise value yaz. Çıktı shape x’in shape’i.",
+        "example": "import torch\nx=torch.tensor([[7,0,3]])\nassert x.masked_fill(x==0,-1).tolist()==[[7,-1,3]]",
+        "edge": "Keep mask ve fill mask polaritesi ters olabilir. masked_fill_ in-place.",
+        "alternatives": "İki tensor dalını seçmek için where.",
+        "url": "https://docs.pytorch.org/docs/stable/generated/torch.Tensor.masked_fill.html",
+        "depth": "D2–D4"
+      },
+      {
+        "name": "torch.nonzero",
+        "signature": "torch.nonzero(input, *, as_tuple=False) → Tensor veya tuple",
+        "contract": "K sıfır olmayan öğenin koordinatlarını verir. Varsayılan shape [K,rank].",
+        "example": "import torch\nx=torch.tensor([[False,True],[True,False]])\nassert torch.nonzero(x).tolist()==[[0,1],[1,0]]",
+        "edge": "K=0 durumunda boş shape korunur. CUDA’da senkronizasyon olabilir.",
+        "alternatives": "Sabit shape’te koruma için bool maskeyi doğrudan kullan.",
+        "url": "https://docs.pytorch.org/docs/stable/generated/torch.nonzero.html",
+        "depth": "D2–D4"
+      }
+    ],
+    "questions": [
+      {
+        "phase": "intuition",
+        "level": "E0",
+        "type": "Çıktı tahmini",
+        "prompt": "tokens=[7,0,3,0]. Kaç padding token var?",
+        "answer": "2",
+        "explain": "İki tane 0."
+      },
+      {
+        "phase": "intuition",
+        "level": "E1",
+        "type": "Şekil tahmini",
+        "prompt": "[2,4] maskede 3 adet True. nonzero() shape?",
+        "answer": "(3,2)",
+        "explain": "Üç koordinat ve iki eksen."
+      },
+      {
+        "phase": "micro",
+        "level": "E1",
+        "type": "Doğru/Yanlış",
+        "prompt": "masked_fill(mask,v), mask False iken v yazar.",
+        "answer": "1",
+        "explain": "True konumlar doldurulur.",
+        "options": [
+          "Doğru",
+          "Yanlış"
+        ]
+      },
+      {
+        "phase": "micro",
+        "level": "E1",
+        "type": "Şekil tahmini",
+        "prompt": "2B maskenin hiç True değeri yoksa nonzero() shape?",
+        "answer": "(0,2)",
+        "explain": "Koordinat rank’i kalır."
+      },
+      {
+        "phase": "micro",
+        "level": "E1",
+        "type": "Kavramsal soru",
+        "prompt": "Nonzero(as_tuple=True) 2B maskede kaç tensor döndürür?",
+        "answer": "2",
+        "explain": "Her eksen için ayrı tensor."
+      },
+      {
+        "phase": "debug",
+        "level": "E2",
+        "type": "Hata ayıklama",
+        "prompt": "Sadece pad silinecekti ama diğer token’lar doluyor. Önce neye bakarsın?",
+        "answer": "0",
+        "explain": "True konumlar değişir.",
+        "options": [
+          "Maskenin polaritesine",
+          "dtype’a",
+          "Model boyutuna"
+        ]
+      },
+      {
+        "phase": "mastery",
+        "level": "E2",
+        "type": "Çoktan seçmeli",
+        "prompt": "Shape’i sabit tutmak için hangisi?",
+        "answer": "1",
+        "explain": "Sıkıştırma ve koordinat çıkarma uzunluğu değiştirir.",
+        "options": [
+          "x[mask]",
+          "where(mask,x,0)",
+          "mask.nonzero()"
+        ]
+      },
+      {
+        "phase": "mastery",
+        "level": "E3",
+        "type": "Hata ayıklama",
+        "prompt": "Masked mean’de tümü pad satır NaN. İlk düzeltme?",
+        "answer": "0",
+        "explain": "Geçerli öğe sayısı 0 olabilir.",
+        "options": [
+          "Paydanın 0 olmasını önle",
+          "Maskeyi tersle",
+          "Sırayı değiştir"
+        ]
+      }
+    ],
+    "exercises": [
+      {
+        "phase": "micro",
+        "level": "E1",
+        "engine": "torch",
+        "title": "Padding maskesini çıkar",
+        "prompt": "tokens[N,T] için padding konumları True olsun.",
+        "starter": "import torch\n\ndef padding(tokens, pad_id):\n    raise NotImplementedError\n",
+        "solution": "import torch\n\ndef padding(tokens, pad_id):\n    return tokens == pad_id\n",
+        "tests": "x=torch.tensor([[7,0,3],[1,2,0]])\nassert padding(x,0).tolist()==[[False,True,False],[False,False,True]]\nassert padding(x[:0],0).shape==(0,3)\n",
+        "hints": [
+          "Eşitlik True değer döndürür."
+        ]
+      },
+      {
+        "phase": "guided",
+        "level": "E2",
+        "engine": "torch",
+        "title": "Geçerli koordinatları bul",
+        "prompt": "Maskede True konumlarının [K,2] koordinatlarını döndür.",
+        "starter": "import torch\n\ndef positions(mask):\n    raise NotImplementedError\n",
+        "solution": "import torch\n\ndef positions(mask):\n    return mask.nonzero()\n",
+        "tests": "m=torch.tensor([[False,True],[True,False]])\nassert positions(m).tolist()==[[0,1],[1,0]]\nassert positions(torch.zeros(3,1,dtype=torch.bool)).shape==(0,2)\n",
+        "hints": [
+          "nonzero varsayılan olarak koordinat satırları verir."
+        ]
+      },
+      {
+        "phase": "debug",
+        "level": "E2",
+        "engine": "torch",
+        "title": "Maske polaritesini düzelt",
+        "prompt": "pad_id olan token’ları fill ile değiştir. Diğerleri olduğu gibi kalmalı.",
+        "starter": "import torch\ndef replace_padding(tokens,pad_id,fill):\n    return tokens.masked_fill(tokens!=pad_id,fill)\n",
+        "solution": "import torch\ndef replace_padding(tokens,pad_id,fill):\n    return tokens.masked_fill(tokens==pad_id,fill)\n",
+        "tests": "x=torch.tensor([[1,0,2]])\nassert replace_padding(x,0,-1).tolist()==[[1,-1,2]]\nassert x.tolist()==[[1,0,2]]\n",
+        "hints": [
+          "masked_fill True hücreleri doldurur."
+        ]
+      },
+      {
+        "phase": "independent",
+        "level": "E3",
+        "engine": "torch",
+        "title": "Maske ile satır ortalaması",
+        "prompt": "scores[N,T], keep[N,T] bool. Her satırın geçerli skorlarının ortalaması. Geçerli öğesi olmayan satırda 0. Boş N geçerli. Skorlar float ve sonlu.",
+        "starter": "import torch\n\ndef masked_mean(scores, keep):\n    raise NotImplementedError\n",
+        "solution": "import torch\n\ndef masked_mean(scores, keep):\n    return scores.masked_fill(~keep,0).sum(dim=1)/keep.sum(dim=1).clamp_min(1)\n",
+        "tests": "x=torch.tensor([[1.,9.,3.],[7.,8.,9.]])\nkeep=torch.tensor([[True,False,True],[False,False,False]])\ntorch.testing.assert_close(masked_mean(x,keep),torch.tensor([2.,0.]))\nassert masked_mean(x[:0],keep[:0]).shape==(0,)\n",
+        "hints": [
+          "Toplamı ve geçerli öğe sayısını ayrı hesapla. Boş payda için 1 seç."
+        ]
+      }
+    ],
+    "project": "Üç kısa token dizisini ortak uzunluğa tamamla. Batched geçerli token sayısını, padded koordinatları ve maskeli skor ortalamasını göster.",
+    "tasks": [
+      "Tamamen padding ve hiç padding olmayan satırları sına.",
+      "Keep ve pad maskelerinin iki farklı polaritesini isimlendir.",
+      "Orijinal token tensor’unu koru."
+    ],
+    "engineering": [
+      "CUDA sıcak yolunda değişken shape operasyonlarını ölç.",
+      "Maskelenen değerlerin özel NaN politikasını açık belirle."
+    ],
+    "takeaways": [
+      "Maskenin True tarafı sözleşmenin bir parçası.",
+      "masked_fill shape korur.",
+      "nonzero koordinat ve değişken uzunluk verir."
+    ],
+    "references": [
+      {
+        "title": "PyTorch · nonzero",
+        "url": "https://docs.pytorch.org/docs/stable/generated/torch.nonzero.html"
+      },
+      {
+        "title": "PyTorch · masked_fill",
+        "url": "https://docs.pytorch.org/docs/stable/generated/torch.Tensor.masked_fill.html"
+      }
+    ],
+    "review": "Tamamen boş satırda masked mean’in neden özel payda gerektirdiğini açıklayıp örnek ver."
+  },
   "4.3": {
     "title": "Gather, scatter ve scatter_add",
     "lead": "Modelin her örnek için farklı indekslere erişmesini sağla. Mini bir Q-value seçicisi yaz ve tekrar eden hedef indekslerin nasıl toplandığını gözlemle.",
     "goals": [
-      "Çıktı shape’ini index üzerinden hesapla.",
-      "Satıra göre seçim yap.",
-      "Birden fazla kaynağı aynı indekste biriktir."
+      "Girdi, dim ve indeks shape sözleşmesiyle gather yaz.",
+      "index_select, scatter ve scatter_add arasında seçim yap.",
+      "Tekrarlı seçimde gradient birikimini test et."
+    ],
+    "prior": [
+      "4.1",
+      "4.2"
+    ],
+    "refresh": "X[B,A] içinden her satır için tek (satır, eylem) koordinatı seç. Aynı sütun listesini tüm satırlarda kullanmakla satır başına değişen seçim arasındaki farkı gözden geçir.",
+    "scenario": "Bir Q-value batch’inde seçilmiş eylemin değerini çıkar ve tekrar eden indekslerden gelen gradient katkılarını izle. Sonra tersi yönde, kaynak değerlerini hedef kutulara yaz ve biriktir.",
+    "intuition": [
+      [
+        "X[3,4], index[3,1], dim=1",
+        "Her satır kendi sütununu seçer. Çıktı [3,1]."
+      ],
+      [
+        "X[3,4], index_select dim=1, [2,0]",
+        "Aynı sütun sırası tüm satırlara uygulanır. Çıktı [3,2]."
+      ],
+      [
+        "scatter_add · indeks [1,1,0]",
+        "Değer [2,3,4] için sıfır hedef [4,5] olur."
+      ]
     ],
     "sections": [
       [
-        "Gather yerel koordinatı",
-        "torch.gather(input, dim, index) çıktısının shape’i index ile aynıdır. İki boyutta dim=1 için y[i,j]=x[i,index[i,j]]. input ve index aynı rank’te olmalı. index torch.long olmalı ve negatif veya sınır dışı değer kullanmamalı. Bu işlem input ile index’i broadcast etmez."
+        "Gather sözleşmesi",
+        "Gather input ve index aynı rank’te. Çıktı shape index.shape. dim dışındaki index boyutları ilgili input boyutundan büyük olamaz. input ve index karşılıklı broadcast edilmez. Index long, değeri 0≤index<input.size(dim). Örnek out[i,j] = X[i,index[i,j]]."
       ],
       [
-        "Scatter ve yinelenen indeksler",
-        "scatter, kaynaktaki değerleri hedef koordinatlara yazar. Tekrarlı hedef koordinatlarında toplam gerekiyorsa scatter_add kullan. Örneğin [2,3,5] ve hedef [0,1,0] ile iki kovada [7,3] elde edilir."
+        "index_select farkı",
+        "1B indeks vektörünü tüm dilimlere ortak uygular. X[B,A] için iki ortak sütun X.index_select(1,ids) → [B,2]. Her satırda ayrı seçim için gather ya da advanced çift koordinat."
+      ],
+      [
+        "Scatter yönü",
+        "Scatter kaynak değerlerini index ile belirtilen hedefe yerleştirir. Aynı konuma iki değer yazmak seçimin deterministikliği ve gradient anlamı açısından güvenli sözleşme değildir. İstenen davranış toplama ise scatter_add kullan. Örneğin sıfır hedefte out[index[i]] += src[i]."
+      ],
+      [
+        "Gradient ve maliyet",
+        "Gather geri geçişi seçilmiş giriş hücrelerine gradient ekler. Yinelenen konum birden çok katkı alır. Index tamsayıdır ve gradient taşımaz. CUDA’da tekrar eden indekslerde sayısal toplama sırasını ve deterministik davranışı ayrı doğrula. Scatter_add geri geçişi için src ve index shape’ini eş tut."
       ]
     ],
-    "question": "X’in ilk satırı [10,20,30,40], indeksleri [0,2]. İkinci seçilen değer nedir?",
-    "answer": "30",
-    "reasoning": "Sıfırdan başlayan sütun indekslerinden 2, 30 değerine karşılık gelir.",
-    "project": "Her edge için kaynak node özelliğini seç, sonra hedef node’a topla. Yinelenen hedef ve hiç girdi almayan node içeren bir graf test et.",
-    "review": "İndeks tekrarlandığında gather backward sırasında gradient’in hangi kaynak elemanda biriktiğini elle hesapla.",
+    "api": [
+      {
+        "name": "torch.gather",
+        "signature": "torch.gather(input, dim, index, *, sparse_grad=False, out=None)",
+        "contract": "Index.shape çıktı shape’i. dim boyunca her öğenin seçim konumu değişebilir.",
+        "example": "import torch\nx=torch.tensor([[10,20,30],[40,50,60]])\nidx=torch.tensor([[2],[0]])\nassert torch.gather(x,1,idx).tolist()==[[30],[40]]",
+        "edge": "Index long, negatif değil ve sınır içinde. Empty index boş sonuç üretir. Shape ve aygıtı açık doğrula.",
+        "alternatives": "Ortak 1B sütun listesi için index_select.",
+        "url": "https://docs.pytorch.org/docs/stable/generated/torch.gather.html",
+        "depth": "D2–D4"
+      },
+      {
+        "name": "torch.index_select",
+        "signature": "torch.index_select(input, dim, index, *, out=None)",
+        "contract": "1B index, seçilen eksenin yeni uzunluğu olur.",
+        "example": "import torch\nx=torch.arange(6).reshape(2,3)\nassert x.index_select(1,torch.tensor([2,0])).tolist()==[[2,0],[5,3]]",
+        "edge": "Girdiye göre dim seç. Satır başına farklı liste için tek index_select yeterli değil.",
+        "alternatives": "Satır başına indeks matrisi için gather.",
+        "url": "https://docs.pytorch.org/docs/stable/generated/torch.index_select.html",
+        "depth": "D2–D4"
+      },
+      {
+        "name": "Tensor.scatter ve scatter_add",
+        "signature": "target.scatter(dim, index, src)\ntarget.scatter_add(dim, index, src)",
+        "contract": "Target şekli korunur. scatter yazma, scatter_add aynı adreslere katkı toplamadır.",
+        "example": "import torch\nout=torch.zeros(2)\nidx=torch.tensor([1,1,0])\nsrc=torch.tensor([2.,3.,4.])\nassert out.scatter_add(0,idx,src).tolist()==[4.,5.]",
+        "edge": "Scatter’da tekrarlı adresler belirsiz yazma ve yanlış gradient doğurabilir. Scatter_add için src/index shape’ini aynı tut.",
+        "alternatives": "Yalnız pozisyon seçmek için gather. Tek eksen boyunca blok eklemek için index_add.",
+        "url": "https://docs.pytorch.org/docs/stable/generated/torch.Tensor.scatter_add.html",
+        "depth": "D2–D4"
+      }
+    ],
+    "questions": [
+      {
+        "phase": "intuition",
+        "level": "E1",
+        "type": "Çıktı tahmini",
+        "prompt": "[10,20,30] satırında index=2. Seçilen değer?",
+        "answer": "30",
+        "explain": "İndeksler 0’dan başlar."
+      },
+      {
+        "phase": "intuition",
+        "level": "E1",
+        "type": "Şekil tahmini",
+        "prompt": "X[4,8], index[4,3], dim=1. Gather çıktı shape?",
+        "answer": "(4,3)",
+        "explain": "Index shape’i."
+      },
+      {
+        "phase": "micro",
+        "level": "E1",
+        "type": "Boşluk doldurma",
+        "prompt": "Gather index için tamsayı dtype? ",
+        "answer": "torch.long",
+        "explain": "Tensor index long olmalı."
+      },
+      {
+        "phase": "micro",
+        "level": "E1",
+        "type": "Çoktan seçmeli",
+        "prompt": "Her satır için aynı iki sütunu ayrı parametreyle seçmek?",
+        "answer": "0",
+        "explain": "1B ortak indis kullanır.",
+        "options": [
+          "index_select",
+          "scatter_add",
+          "nonzero"
+        ]
+      },
+      {
+        "phase": "micro",
+        "level": "E2",
+        "type": "Çıktı tahmini",
+        "prompt": "Scatter_add, sıfır hedef, idx=[1,1,0], src=[2,3,4]. Hedefte index 1?",
+        "answer": "5",
+        "explain": "İki katkı toplanır."
+      },
+      {
+        "phase": "micro",
+        "level": "E2",
+        "type": "Doğru/Yanlış",
+        "prompt": "Gather kaynağı index ile birbirine broadcast eder.",
+        "answer": "1",
+        "explain": "Rank ve boyut koşullarını açık sağla.",
+        "options": [
+          "Doğru",
+          "Yanlış"
+        ]
+      },
+      {
+        "phase": "debug",
+        "level": "E2",
+        "type": "Hata ayıklama",
+        "prompt": "X[B,A], idx[B] ile gather rank hatası. Ne eklenir?",
+        "answer": "0",
+        "explain": "Index için [B,1] gerekir.",
+        "options": [
+          "idx.unsqueeze(1)",
+          "X.item()",
+          "idx.float()"
+        ]
+      },
+      {
+        "phase": "mastery",
+        "level": "E3",
+        "type": "Gradient tahmini",
+        "prompt": "[4,7] içinden index [1,1,1] seçilip toplam alınır. İkinci öğenin gradient’i?",
+        "answer": "3",
+        "explain": "Üç eş seçim aynı girişe geri yayılır."
+      },
+      {
+        "phase": "mastery",
+        "level": "E3",
+        "type": "Kavramsal soru",
+        "prompt": "Bir hedefe eklenen tekrarlı src değerlerinin toplamı istenir. Ne seçersin?",
+        "answer": "1",
+        "explain": "Scatter toplam garantisi vermez.",
+        "options": [
+          "scatter",
+          "scatter_add",
+          "gather"
+        ]
+      }
+    ],
     "exercises": [
       {
         "title": "Satıra göre aksiyon seç",
@@ -3012,7 +4726,9 @@
         "solution": "def select(rows, actions):\n    return [row[index] for row, index in zip(rows, actions)]\n",
         "tests": "assert select([[1.2, .3, 2.1], [.5, 1.8, .7], [2.3, 1.1, .4]], [2,1,0]) == [2.1,1.8,2.3]\nassert select([], []) == []\n",
         "hint": "zip ile row ve index eşleştir.",
-        "engine": "python"
+        "engine": "python",
+        "phase": "guided",
+        "level": "E2"
       },
       {
         "title": "Vektörize Q-value ve gradient",
@@ -3021,9 +4737,551 @@
         "solution": "import torch\ndef select(q, actions):\n    return q.gather(1, actions[:, None]).squeeze(1)\n",
         "tests": "q = torch.arange(6., requires_grad=True)\nchosen = select(q.reshape(2,3), torch.tensor([2,2]))\nassert chosen.shape == (2,)\nassert torch.equal(chosen, torch.tensor([2.,5.]))\nchosen.sum().backward()\nassert torch.equal(q.grad, torch.tensor([0.,0.,1.,0.,0.,1.]))\n",
         "hint": "actions rank’ini [:, None] ile 2 yap. Son ekseni squeeze(1) ile çıkar.",
-        "engine": "torch"
+        "engine": "torch",
+        "phase": "independent",
+        "level": "E3"
+      },
+      {
+        "phase": "micro",
+        "level": "E1",
+        "engine": "torch",
+        "title": "Ortak sütunları seç",
+        "prompt": "X[B,A] içinden aynı sütunları verilen 1B long indekslerle al.",
+        "starter": "import torch\n\ndef common_cols(X, columns):\n    raise NotImplementedError\n",
+        "solution": "import torch\n\ndef common_cols(X, columns):\n    return X.index_select(1, columns)\n",
+        "tests": "X=torch.arange(12).reshape(3,4)\nassert common_cols(X,torch.tensor([2,0])).tolist()==[[2,0],[6,4],[10,8]]\nassert common_cols(X,torch.empty(0,dtype=torch.long)).shape==(3,0)\n",
+        "hints": [
+          "Index_select’te indeks vektörü bütün satırlara ortak."
+        ]
+      },
+      {
+        "phase": "debug",
+        "level": "E2",
+        "engine": "torch",
+        "title": "Rank uyuşmazlığını gider",
+        "prompt": "actions[B] ile X[B,A] satır başına bir değer al. Sonuç [B].",
+        "starter": "import torch\ndef select_action(X, actions):\n    return torch.gather(X, 1, actions)\n",
+        "solution": "import torch\ndef select_action(X, actions):\n    return torch.gather(X, 1, actions.unsqueeze(1)).squeeze(1)\n",
+        "tests": "X=torch.tensor([[1.,5.],[8.,7.]])\nassert select_action(X,torch.tensor([1,0])).tolist()==[5.,8.]\nassert select_action(X[:0],torch.empty(0,dtype=torch.long)).shape==(0,)\n",
+        "hints": [
+          "Rank eşitle, sonra yalnız yeni singleton ekseni kaldır."
+        ]
+      },
+      {
+        "phase": "project",
+        "level": "E3",
+        "engine": "torch",
+        "title": "Tekrarlı yönlendirme ağırlıklarını biriktir",
+        "prompt": "idx ve weights 1B. n kutuda ağırlıkları topla. Target’ı weights dtype/device ile oluştur.",
+        "starter": "import torch\n\ndef route_counts(idx, weights, n):\n    raise NotImplementedError\n",
+        "solution": "import torch\n\ndef route_counts(idx, weights, n):\n    return weights.new_zeros(n).scatter_add(0,idx,weights)\n",
+        "tests": "idx=torch.tensor([1,1,0,1])\nw=torch.tensor([2.,3.,4.,5.],requires_grad=True)\ny=route_counts(idx,w,3)\ntorch.testing.assert_close(y,torch.tensor([4.,10.,0.]))\n(y*torch.tensor([2.,3.,4.])).sum().backward()\ntorch.testing.assert_close(w.grad,torch.tensor([3.,3.,2.,3.]))\nassert route_counts(idx[:0],w[:0],3).tolist()==[0.,0.,0.]\n",
+        "hints": [
+          "Aynı indekse birden fazla katkı için scatter_add kullan."
+        ]
       }
-    ]
+    ],
+    "project": "Küçük bir Q-value batch’inde seçilen eylem skorunu al. İkinci senaryoda kaynak ağırlıklarını kutu bazında biriktir ve geri geçişi elle doğrula.",
+    "tasks": [
+      "Yinelenen ve boş indeksleri test et.",
+      "X ve index shape’lerini formülün yanında yaz.",
+      "Forward sonucu ve en az bir gradient vektörünü karşılaştır."
+    ],
+    "engineering": [
+      "Index sözleşmesi ve dim’i çağrının yanında yaz.",
+      "GPU’da duplicate write için belirli bir toplama politikası seç."
+    ],
+    "takeaways": [
+      "Gather seçim, scatter yazma, scatter_add ekleme yapar.",
+      "Gather çıktı shape’i index shape’idir.",
+      "Tekrarlı seçim geri geçişte katkıları toplar."
+    ],
+    "references": [
+      {
+        "title": "PyTorch · gather",
+        "url": "https://docs.pytorch.org/docs/stable/generated/torch.gather.html"
+      },
+      {
+        "title": "PyTorch · index_select",
+        "url": "https://docs.pytorch.org/docs/stable/generated/torch.index_select.html"
+      },
+      {
+        "title": "PyTorch · scatter_add",
+        "url": "https://docs.pytorch.org/docs/stable/generated/torch.Tensor.scatter_add.html"
+      }
+    ],
+    "review": "İndeks tekrarlandığında gather backward sırasında gradient’in hangi kaynak elemanda biriktiğini elle hesapla."
+  },
+  "4.4": {
+    "title": "Index add, scatter reduce, take_along_dim ve embedding",
+    "lead": "Gruplara yönlendirilen örneklerin özelliklerini topla ve en yüksek skoru sakla. Aynı indisleme fikrini embedding tablosu ve sınıf seçimiyle karşılaştır.",
+    "goals": [
+      "Bir eksen boyunca blok ekle.",
+      "Toplama ve maksimum gibi reduce politikalarını ayır.",
+      "Embedding lookup ve gradient birikimini sına."
+    ],
+    "prior": [
+      "4.3"
+    ],
+    "refresh": "Yinelenen indeksli scatter_add sonucunu elle çıkar. Şimdi bir skaler yerine [D] özellik vektörü hedef satıra eklenecek.",
+    "scenario": "Gruplara yönlendirilen örneklerin özelliklerini topla ve en yüksek skoru sakla. Aynı indisleme fikrini embedding tablosu ve sınıf seçimiyle karşılaştır.",
+    "intuition": [
+      [
+        "index_add, ids=[1,0,1]",
+        "1. kutu kaynak 0 ve 2. satırları toplar."
+      ],
+      [
+        "scatter_reduce amax",
+        "Tekrarlı hedefe en büyük değer kalır. Başlangıç değerinin hesaba katılması include_self ile seçilir."
+      ],
+      [
+        "Embedding [V,D], ids [B,T]",
+        "Çıktı [B,T,D]. Aynı token kimliği aynı satırı seçer."
+      ]
+    ],
+    "sections": [
+      [
+        "Index add",
+        "target.index_add(dim,index,source,alpha=1) source’ın dim dilimlerini target’ın 1B index’teki adreslerine ekler. Diğer boyutlar eş olmalı. [K,D] kaynak ve [K] slot indeksi ile [G,D] çıktı elde edilir."
+      ],
+      [
+        "Scatter reduce",
+        "Her kaynak öğeyi index’e göre yönlendir ve sum, prod, mean, amax veya amin politikasını uygula. include_self=True hedefteki başlangıç değerini kapsar. Dokunulmayan hedefler eski değerini korur. Argüman türü ve variant için API sürümünü doğrula."
+      ],
+      [
+        "Take along dimension",
+        "Argmax/argsort çıktısını ait olduğu eksenden okumak için uygun. Gather’dan ayrı indeks yayınlama kuralları bulunur. X[B,A] ve indices[B,1] için dim=1 seçimi [B,1] döndürür."
+      ],
+      [
+        "Embedding",
+        "Tablo [V,D] ile indeks shape’ine D eklenir. Backward aynı ID için ağırlık gradient’ini biriktirir. padding_idx o satırın gradient katkısını engeller. Bu derste tabloyu elle indexle ve F.embedding ile karşılaştır; eğitimli modül Ünite 9’da."
+      ]
+    ],
+    "api": [
+      {
+        "name": "Tensor.index_add ve scatter_reduce",
+        "signature": "target.index_add(dim, index, source, *, alpha=1)\ntarget.scatter_reduce(dim, index, src, reduce, *, include_self=True)",
+        "contract": "İlki 1B index ile bloklar ekler. İkincisi eleman bazında belirtilen reduction uygular.",
+        "example": "import torch\nout=torch.zeros(2,2)\nsrc=torch.tensor([[1.,2.],[3.,4.],[5.,6.]])\nassert out.index_add(0,torch.tensor([1,0,1]),src).tolist()==[[3.,4.],[6.,8.]]",
+        "edge": "Amax için başlangıç 0 ise tüm girdiler negatif olduğunda yanlış sonuç doğabilir.",
+        "alternatives": "Bloklar için index_add, ayrı eleman hedefleri için scatter_reduce.",
+        "url": "https://docs.pytorch.org/docs/stable/generated/torch.Tensor.scatter_reduce.html",
+        "depth": "D2–D4"
+      },
+      {
+        "name": "torch.take_along_dim ve F.embedding",
+        "signature": "torch.take_along_dim(input, indices, dim=None, *, out=None)\nF.embedding(input, weight, padding_idx=None, ...)",
+        "contract": "take_along_dim seçili eksende değer okur. Embedding [V,D] tablosundan her id için D boyutlu satır seçer.",
+        "example": "import torch\nx=torch.tensor([[1.,3.,2.]])\nidx=x.argmax(dim=1,keepdim=True)\nassert torch.take_along_dim(x,idx,dim=1).tolist()==[[3.]]",
+        "edge": "Indices long olmalı ve sınır içinde kalmalı. Embedding’de padding davranışını açık seç.",
+        "alternatives": "Aynı rank kesin kontrol istersen gather. Vektör tablosu için embedding.",
+        "url": "https://docs.pytorch.org/docs/stable/generated/torch.take_along_dim.html",
+        "depth": "D2–D4"
+      }
+    ],
+    "questions": [
+      {
+        "phase": "intuition",
+        "level": "E1",
+        "type": "Şekil tahmini",
+        "prompt": "weight[20,5] ve ids[2,3] embedding shape?",
+        "answer": "(2,3,5)",
+        "explain": "İndeks şekline embedding boyutu eklenir."
+      },
+      {
+        "phase": "intuition",
+        "level": "E1",
+        "type": "Çıktı tahmini",
+        "prompt": "Kaynak [2,3,5], grup id [1,0,1]. Grup 1 toplamı?",
+        "answer": "7",
+        "explain": "2+5."
+      },
+      {
+        "phase": "micro",
+        "level": "E2",
+        "type": "Çoktan seçmeli",
+        "prompt": "[K,D] satırları grup numarasına göre toplamak için? ",
+        "answer": "0",
+        "explain": "1B indeks satır dilimlerini yönlendirir.",
+        "options": [
+          "index_add",
+          "item",
+          "reshape"
+        ]
+      },
+      {
+        "phase": "micro",
+        "level": "E1",
+        "type": "Boşluk doldurma",
+        "prompt": "Scatter reduce’da target değerini dahil eden argüman?",
+        "answer": "include_self",
+        "explain": "True ise başlangıç reduction’a katılır."
+      },
+      {
+        "phase": "micro",
+        "level": "E1",
+        "type": "Çoktan seçmeli",
+        "prompt": "Argmax çıktı indeksinden ilgili skoru alacak fonksiyon?",
+        "answer": "1",
+        "explain": "İlgili eksenden okur.",
+        "options": [
+          "nonzero",
+          "take_along_dim",
+          "empty"
+        ]
+      },
+      {
+        "phase": "debug",
+        "level": "E2",
+        "type": "Hata ayıklama",
+        "prompt": "Sadece negatif öğe içeren kutuda amax=0. Neye bakarsın?",
+        "answer": "0",
+        "explain": "Başlangıç değeri reduce’a dahil edilmiş olabilir.",
+        "options": [
+          "include_self ve başlangıç sıfırı",
+          "Tensor shape’i tek başına",
+          "dtype int64 şartı"
+        ]
+      },
+      {
+        "phase": "mastery",
+        "level": "E2",
+        "type": "Gradient tahmini",
+        "prompt": "Aynı embedding’de token 2 üç defa seçildi, tüm çıkış toplandı. w[2,0] gradyanı?",
+        "answer": "3",
+        "explain": "Üç eş lookup katkı üretir."
+      },
+      {
+        "phase": "mastery",
+        "level": "E3",
+        "type": "Doğru/Yanlış",
+        "prompt": "padding_idx olan satırın değerinin otomatik olarak her çağrıda 0 olması F.embedding için garantidir.",
+        "answer": "1",
+        "explain": "Embedding işlevi verilen ağırlığı okur; ilgili satır normal gradient almaz.",
+        "options": [
+          "Doğru",
+          "Yanlış"
+        ]
+      }
+    ],
+    "exercises": [
+      {
+        "phase": "micro",
+        "level": "E1",
+        "engine": "torch",
+        "title": "En büyük skorları al",
+        "prompt": "x[B,A] için ilk maximum değeri her satırdan [B,1] döndür.",
+        "starter": "import torch\n\ndef best_values(x):\n    raise NotImplementedError\n",
+        "solution": "import torch\n\ndef best_values(x):\n    indices=x.argmax(dim=1,keepdim=True)\n    return torch.take_along_dim(x,indices,dim=1)\n",
+        "tests": "assert best_values(torch.tensor([[1,9,9],[2,5,0]])).tolist()==[[9],[5]]\n",
+        "hints": [
+          "argmax ile ekseni keepdim kullanarak koru."
+        ]
+      },
+      {
+        "phase": "guided",
+        "level": "E2",
+        "engine": "torch",
+        "title": "Özellikleri grup bazında topla",
+        "prompt": "rows[K,D], ids[K]. Çıktı [groups,D].",
+        "starter": "import torch\n\ndef group_rows(rows, ids, groups):\n    raise NotImplementedError\n",
+        "solution": "import torch\n\ndef group_rows(rows,ids,groups):\n    return rows.new_zeros((groups, rows.shape[1])).index_add(0, ids, rows)\n",
+        "tests": "rows=torch.tensor([[1.,2.],[3.,4.],[5.,6.]])\nassert group_rows(rows,torch.tensor([1,0,1]),3).tolist()==[[3.,4.],[6.,8.],[0.,0.]]\n",
+        "hints": [
+          "Bir satıra D öğelik bütün kaynak bloğu eklenir."
+        ]
+      },
+      {
+        "phase": "debug",
+        "level": "E2",
+        "engine": "torch",
+        "title": "Negatif amax değerlerini koru",
+        "prompt": "Dolu kutuda maksimum kaynak değeri, boş kutuda sıfır kalsın.",
+        "starter": "import torch\ndef grouped_max(values,idx,n):\n    return values.new_zeros(n).scatter_reduce(0,idx,values,\"amax\")\n",
+        "solution": "import torch\ndef grouped_max(values,idx,n):\n    return values.new_zeros(n).scatter_reduce(0,idx,values,\"amax\",include_self=False)\n",
+        "tests": "x=torch.tensor([-2.,-3.,-1.])\nassert grouped_max(x,torch.tensor([0,0,1]),3).tolist()==[-2.,-1.,0.]\n",
+        "hints": [
+          "Başlangıç sıfırını dolu kutudaki maksimuma dahil etme."
+        ]
+      },
+      {
+        "phase": "independent",
+        "level": "E3",
+        "engine": "torch",
+        "title": "Token embedding lookup",
+        "prompt": "ids[B,T] ve weight[V,D] kullan. padding=0 satırı için gradient gelmesin. Çıktı [B,T,D].",
+        "starter": "import torch\n\ndef embed(ids, weight):\n    raise NotImplementedError\n",
+        "solution": "import torch\n\ndef embed(ids,weight):\n    return torch.nn.functional.embedding(ids,weight,padding_idx=0)\n",
+        "tests": "w=torch.arange(8.).reshape(4,2).requires_grad_()\nout=embed(torch.tensor([[0,2,2],[3,1,0]]),w)\nassert out.shape==(2,3,2) and out[0,1].tolist()==[4.,5.]\nout.sum().backward()\ntorch.testing.assert_close(w.grad,torch.tensor([[0.,0.],[1.,1.],[2.,2.],[1.,1.]]))\n",
+        "hints": [
+          "F.embedding’de padding_idx gradient birikiminden çıkar."
+        ]
+      }
+    ],
+    "project": "Token vektörlerini örnek başına veya sınıf başına gruplandır. Hem toplam hem maksimum skor üret ve boş kutu politikanı yaz.",
+    "tasks": [
+      "Tekrarlı grup numarasını kullan.",
+      "Tamamen negatif skor ve boş kutuyu karşılaştır.",
+      "Padding ve duplicate token için gradient’i test et."
+    ],
+    "engineering": [
+      "Tamsayı indis sırasını ve yönlendirilen ekseni belgeye ekle.",
+      "Amax ve mean için başlangıç değerinin etkisini kontrol et."
+    ],
+    "takeaways": [
+      "index_add blok ekler.",
+      "scatter_reduce reduction politikası seçer.",
+      "Embedding indis shape’ine vektör boyutu ekler."
+    ],
+    "references": [
+      {
+        "title": "PyTorch · index_add",
+        "url": "https://docs.pytorch.org/docs/stable/generated/torch.Tensor.index_add.html"
+      },
+      {
+        "title": "PyTorch · embedding",
+        "url": "https://docs.pytorch.org/docs/stable/generated/torch.nn.functional.embedding.html"
+      },
+      {
+        "title": "PyTorch · take_along_dim",
+        "url": "https://docs.pytorch.org/docs/stable/generated/torch.take_along_dim.html"
+      }
+    ],
+    "review": "Aynı id iki defa geçince index_add ve embedding gradient birikimi arasındaki ilişkiyi elle yaz."
+  },
+  "4.5": {
+    "title": "Birleştirme, bölme, repeat, expand ve padding",
+    "lead": "Farklı uzunluklu kısa dizileri ortak batch yap. Padding değerini ve maskeyi birlikte üret; split, chunk, expand ve repeat ile şekil ve bellek maliyetini karşılaştır.",
+    "goals": [
+      "cat ve stack şekillerini hesapla.",
+      "split ve chunk dönüşlerini karşılaştır.",
+      "Repeat, expand ve padding için bellek geleneğini seç."
+    ],
+    "prior": [
+      "3.4",
+      "4.1",
+      "4.2"
+    ],
+    "refresh": "stack yeni eksen açar. Mevcut örnek ekseni boyunca iki batch’i birleştirmek istiyorsan bu eksenin boyutu nasıl değişir?",
+    "scenario": "Farklı uzunluklu kısa dizileri ortak batch yap. Padding değerini ve maskeyi birlikte üret; split, chunk, expand ve repeat ile şekil ve bellek maliyetini karşılaştır.",
+    "intuition": [
+      [
+        "İki [2,3] tensor cat(0)",
+        "[4,3]. Örnek ekseni uzar."
+      ],
+      [
+        "İki [2,3] tensor stack(0)",
+        "[2,2,3]. Yeni grup ekseni açılır."
+      ],
+      [
+        "[1,3] expand(4,3)",
+        "[4,3], yayınlanan eksende stride 0. Hücreler alias olabilir."
+      ]
+    ],
+    "sections": [
+      [
+        "Cat ve stack",
+        "cat mevcut eksen boyunca boyutları toplar. Diğer boyutlar eş. stack önce yeni eksen açar, tam şekiller eş olmalı. Eksik son batch için cat, bütün gruplar eş boyutluysa üst grup ekseni için stack."
+      ],
+      [
+        "Split ve chunk",
+        "split(split_size) parçaların hedef uzunluğunu alır. Bir uzunluk listesi verdiğinde toplam eksene sığmalı. chunk(k) k parça denemesi yapar, bazı bölünebilirlik durumlarında daha az parça dönebilir. Tam k ve boş parçalar gerektiğinde tensor_split’e bak."
+      ],
+      [
+        "Expand ve repeat",
+        "expand singleton eksenleri stride 0 ile görünüm olarak uzatır. -1 boyutunu koru anlamına gelir. repeat değerleri fiziksel kopyalar. Expand sonucunda satırlar belleği paylaştığı için in-place yazıya dikkat et."
+      ],
+      [
+        "Padding ve maske",
+        "F.pad’in tuple’ı son eksenden başlar; örneğin (left,right) son ekseni doldurur. Değişen uzunluktaki dizilerde max uzunluğu seç ve gerçek token’ları True gösteren bir maske üret. Pad id’nin geçerli bir değerle çakışabileceği yerlerde maskeyi uzunluktan türet."
+      ]
+    ],
+    "api": [
+      {
+        "name": "torch.cat · stack · split · chunk",
+        "signature": "torch.cat(tensors, dim=0)\ntorch.stack(tensors, dim=0)\nx.split(split_size_or_sections, dim=0)\nx.chunk(chunks, dim=0)",
+        "contract": "cat var olan ekseni uzatır, stack yeni eksen. Split parça boyutunu, chunk hedef parça sayısını alır.",
+        "example": "import torch\nx=torch.arange(5)\nparts=x.split(2)\nassert [len(p) for p in parts]==[2,2,1]\nassert torch.equal(torch.cat(parts),x)",
+        "edge": "chunk her zaman istenen sayıda parça üretmeyebilir. Split parçaları view olabilir.",
+        "alternatives": "Tam sayıda parça gerekiyorsa tensor_split API’sini incele.",
+        "url": "https://docs.pytorch.org/docs/stable/generated/torch.split.html",
+        "depth": "D2–D4"
+      },
+      {
+        "name": "Tensor.expand · repeat · F.pad",
+        "signature": "x.expand(*sizes)\nx.repeat(*sizes)\nF.pad(input, pad, mode='constant', value=None)",
+        "contract": "Expand singleton boyutunu kopyasız yayınlar. Repeat fiziksel çoğaltır. Pad seçili kenarlara yeni değer ekler.",
+        "example": "import torch\nx=torch.tensor([[1,2]])\nassert x.expand(4,2).stride()[0] == 0\nassert x.repeat(4,1).shape==(4,2)",
+        "edge": "Expand’de genişleyen eksen uzunluğu 1 olmalı. Pad argümanları sağdaki eksenlerden başlar.",
+        "alternatives": "Yayınlama ile yazılabilir bağımsız kopyayı ayır.",
+        "url": "https://docs.pytorch.org/docs/stable/generated/torch.Tensor.expand.html",
+        "depth": "D2–D4"
+      }
+    ],
+    "questions": [
+      {
+        "phase": "intuition",
+        "level": "E1",
+        "type": "Şekil tahmini",
+        "prompt": "İki [2,3] tensor cat(0) ile birleşirse?",
+        "answer": "(4,3)",
+        "explain": "Var olan örnek ekseni büyür."
+      },
+      {
+        "phase": "intuition",
+        "level": "E1",
+        "type": "Şekil tahmini",
+        "prompt": "İki [2,3] tensor stack(0) ile birleşirse?",
+        "answer": "(2,2,3)",
+        "explain": "Üst grup ekseni eklenir."
+      },
+      {
+        "phase": "micro",
+        "level": "E1",
+        "type": "Çıktı tahmini",
+        "prompt": "5 eleman split(2) ile kaç parça?",
+        "answer": "3",
+        "explain": "2,2,1."
+      },
+      {
+        "phase": "micro",
+        "level": "E2",
+        "type": "Doğru/Yanlış",
+        "prompt": "chunk(4) her geçerli dizide tam 4 parça döndürür.",
+        "answer": "1",
+        "explain": "Bazı durumlarda daha az parça çıkar.",
+        "options": [
+          "Doğru",
+          "Yanlış"
+        ]
+      },
+      {
+        "phase": "micro",
+        "level": "E2",
+        "type": "Çıktı tahmini",
+        "prompt": "[1,3] tensor expand(4,3) sonrası ilk eksenin stride’ı?",
+        "answer": "0",
+        "explain": "Aynı satır tekrar adreslenir."
+      },
+      {
+        "phase": "debug",
+        "level": "E2",
+        "type": "Hata ayıklama",
+        "prompt": "Gerçek token id’si dolgu id ile aynı olabiliyor. Maskeyi nasıl kurarsın?",
+        "answer": "0",
+        "explain": "Gerçek öğeleri veri değerinden bağımsız belirle.",
+        "options": [
+          "Uzunlukla karşılaştır",
+          "tokens != pad_id",
+          "Rastgele maske"
+        ]
+      },
+      {
+        "phase": "mastery",
+        "level": "E2",
+        "type": "Çoktan seçmeli",
+        "prompt": "Bağımsız düzenlenebilir tekrarlar için? ",
+        "answer": "1",
+        "explain": "Repeat fiziksel kopya üretir.",
+        "options": [
+          "expand",
+          "repeat",
+          "squeeze"
+        ]
+      },
+      {
+        "phase": "mastery",
+        "level": "E3",
+        "type": "Şekil tahmini",
+        "prompt": "[3,5] input F.pad(x,(2,1)) sonucu?",
+        "answer": "(3,8)",
+        "explain": "Son eksene toplam 3 öğe eklenir."
+      }
+    ],
+    "exercises": [
+      {
+        "phase": "micro",
+        "level": "E1",
+        "engine": "torch",
+        "title": "Eksik batch’leri birleştir",
+        "prompt": "[N1,D] ve [N2,D] tensor’larını örnek ekseninde birleştir.",
+        "starter": "import torch\n\ndef merge_batches(a, b):\n    raise NotImplementedError\n",
+        "solution": "import torch\n\ndef merge_batches(a,b):\n    return torch.cat((a,b),dim=0)\n",
+        "tests": "a=torch.tensor([[1,2],[3,4]])\nb=torch.tensor([[5,6]])\nassert merge_batches(a,b).tolist()==[[1,2],[3,4],[5,6]]\nassert merge_batches(a[:0],b).shape==(1,2)\n",
+        "hints": [
+          "Var olan örnek eksenini uzat."
+        ]
+      },
+      {
+        "phase": "guided",
+        "level": "E2",
+        "engine": "torch",
+        "title": "Bağımsız özellik tekrarı",
+        "prompt": "[D] girdiden [N,D] değer kopyası yap. N>0. Satır üzerinde yazma kaynağı veya başka satırı değiştirmesin.",
+        "starter": "import torch\n\ndef tile(x,n):\n    raise NotImplementedError\n",
+        "solution": "import torch\n\ndef tile(x,n):\n    return x.unsqueeze(0).repeat(n,1)\n",
+        "tests": "x=torch.tensor([2,3])\ny=tile(x,3)\nassert y.tolist()==[[2,3],[2,3],[2,3]]\ny[0,0]=7\nassert x.tolist()==[2,3] and y[1,0].item()==2\n",
+        "hints": [
+          "Yazılabilir satır kopyaları gerekli. Expand view yeterli değil."
+        ]
+      },
+      {
+        "phase": "debug",
+        "level": "E2",
+        "engine": "torch",
+        "title": "Son eksene padding ekle",
+        "prompt": "X[N,T] sonunda k adet pad değeri olsun. Örnek sayısı korunmalı.",
+        "starter": "import torch\ndef pad_tail(x,k,pad):\n    return torch.nn.functional.pad(x,(0,0,0,k),value=pad)\n",
+        "solution": "import torch\ndef pad_tail(x,k,pad):\n    return torch.nn.functional.pad(x,(0,k),value=pad)\n",
+        "tests": "x=torch.tensor([[1,2],[3,4]])\nassert pad_tail(x,2,-1).tolist()==[[1,2,-1,-1],[3,4,-1,-1]]\nassert pad_tail(x,0,0).shape==x.shape\n",
+        "hints": [
+          "Pad tuple son eksenle başlar."
+        ]
+      },
+      {
+        "phase": "independent",
+        "level": "E3",
+        "engine": "torch",
+        "title": "Değişken boylu token batch",
+        "prompt": "Aynı aygıtta en az bir 1B long tensor’dan [N,T] padded batch ve [N,T] geçerlilik maskesi üret. T en uzun dizi. Boş diziler geçerli.",
+        "starter": "import torch\n\ndef batch_tokens(seqs,pad_id):\n    raise NotImplementedError\n",
+        "solution": "import torch\n\ndef batch_tokens(seqs,pad_id):\n    length=max(x.numel() for x in seqs)\n    batch=torch.stack([torch.nn.functional.pad(x,(0,length-x.numel()),value=pad_id) for x in seqs])\n    sizes=torch.tensor([x.numel() for x in seqs],device=batch.device)\n    mask=torch.arange(length,device=batch.device)[None,:] < sizes[:,None]\n    return batch,mask\n",
+        "tests": "a=torch.tensor([7,0,3])\nb=torch.tensor([8])\nc=torch.empty(0,dtype=torch.long)\ntokens,mask=batch_tokens([a,b,c],0)\nassert tokens.tolist()==[[7,0,3],[8,0,0],[0,0,0]]\nassert mask.tolist()==[[True,True,True],[True,False,False],[False,False,False]]\nassert batch_tokens([c,c],0)[0].shape==(2,0)\n",
+        "hints": [
+          "Maskeyi token değerinden değil gerçek uzunluktan oluştur."
+        ]
+      }
+    ],
+    "project": "Değişken boylu üç token dizisini aynı batch’e al ve maskeyle geçerli token’ları belirt. Batch’i yeniden özgün dizilere ayır.",
+    "tasks": [
+      "Uzunluk 0,1 ve 3 örnekleri kullan.",
+      "Gerçek dizide pad_id ile aynı değeri test et.",
+      "Ayrılan dizilerin değerlerini özgünlerle karşılaştır."
+    ],
+    "engineering": [
+      "Repeat bellek ayırır. Expand üzerindeki yazmayı önce clone ile ayır.",
+      "Concat sıcak yolunda tekrar kopya oluşuyorsa liste oluşturup sonda birleştir."
+    ],
+    "takeaways": [
+      "cat mevcut ekseni, stack yeni ekseni kullanır.",
+      "Pad tuple son eksenden başlar.",
+      "Split parça boyutu, chunk hedef parça sayısı."
+    ],
+    "references": [
+      {
+        "title": "PyTorch · cat",
+        "url": "https://docs.pytorch.org/docs/stable/generated/torch.cat.html"
+      },
+      {
+        "title": "PyTorch · chunk",
+        "url": "https://docs.pytorch.org/docs/stable/generated/torch.chunk.html"
+      },
+      {
+        "title": "PyTorch · pad",
+        "url": "https://docs.pytorch.org/docs/stable/generated/torch.nn.functional.pad.html"
+      }
+    ],
+    "review": "Üç farklı uzunluk için padding sonucu ve True maskeyi kâğıtta çiz."
   },
   "5.1": {
     "title": "Yayınlama ve son eksenden hizalama",

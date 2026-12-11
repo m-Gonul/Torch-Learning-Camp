@@ -57,5 +57,63 @@
         "url": "https://docs.pytorch.org/docs/stable/torch.html#creation-ops"
       }
     ]
+  },
+  "3": {
+    "data": "Tensor Inspector’ı native CPU PyTorch ile geliştir. Sentetik strided tensor’lar ve isteğe bağlı TorchVision MNIST görüntüleri kullan.",
+    "steps": [
+      "Bir inceleme fonksiyonuyla shape, dtype, device, stride, offset, numel ve element_size alanlarını ver.",
+      "Bir mantıksal koordinat için storage konumunu hesapla. Sınır dışı indeksleri reddet.",
+      "View, clone, channels-last, transpose ve pencere görünümünü karşılaştır."
+    ],
+    "criteria": [
+      "Contiguous, boş, singleton, non-contiguous ve offset’li en az bir fixture’ın beklenen değerleri ayrı test edilir.",
+      "Paylaşım sonucu yalnız pointer eşitliğine dayanmaz. Mutasyon ve örtüşme ayrı örneklerde doğrulanır.",
+      "Veri depolaması ile mantıksal tensor byte sayısı ayrı alanlarda raporlanır."
+    ],
+    "report": [
+      "Sentetik 2B ve NCHW örneğinde alternatif işlemleri ölç.",
+      "Cihaz, dtype, shape, stride ve ölçüm tekrarlarını raporla.",
+      "Overlapping ve channels-last her ikisi için bir örnek, bir kullanım sınırı yaz."
+    ],
+    "links": [
+      {
+        "title": "PyTorch · Tensor views",
+        "url": "https://docs.pytorch.org/docs/stable/tensor_view.html"
+      },
+      {
+        "title": "TorchVision · MNIST",
+        "url": "https://docs.pytorch.org/vision/stable/generated/torchvision.datasets.MNIST.html"
+      }
+    ]
+  },
+  "4": {
+    "data": "Vectorized Data Processing Engine’i native PyTorch’ta geliştir. İlk doğrulama sentetik [N,C,H,W] tensor’la, sonraki doğrulama TorchVision MNIST veya CIFAR-10 alt kümesiyle yapılabilir.",
+    "steps": [
+      "Sabit seed ile eğitim alt kümesini seç. Her sınıfın kaç örnek içerdiğini kaydet.",
+      "Maske tabanlı augmentation, ROI patch extraction ve dengeli örnek seçimini ayrı modüllere ayır.",
+      "Seçilen ve padding eklenen örneklerin bağını koruyan batch reconstruction yaz.",
+      "Önce saf Python veya NumPy küçük referansla eşleştir, ardından tensor ile vektörize et."
+    ],
+    "criteria": [
+      "N=0/1, maskede hiç True olmaması, tekrarlı indeks ve eksik son batch durumları testli.",
+      "Kanal düzeni ve patch shape’i ayrı test edilir.",
+      "Maske veya padding sonrası gerçek örnekler yeniden doğru sırada elde edilir.",
+      "Aynı seed ve kaynak split için örnek indisleri tekrarlanabilir."
+    ],
+    "report": [
+      "Her operatörün giriş ve çıktı shape zincirini yaz.",
+      "Forward değerleri, dtype ve işlem sırasında kaynak mutasyonunu raporla.",
+      "Tekrarlı indeks kullanan yol için toplama veya yazma politikasını açıkla."
+    ],
+    "links": [
+      {
+        "title": "TorchVision · MNIST",
+        "url": "https://docs.pytorch.org/vision/stable/generated/torchvision.datasets.MNIST.html"
+      },
+      {
+        "title": "PyTorch · gather",
+        "url": "https://docs.pytorch.org/docs/stable/generated/torch.gather.html"
+      }
+    ]
   }
 }
