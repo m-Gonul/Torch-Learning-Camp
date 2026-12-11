@@ -20990,5 +20990,1909 @@
       }
     ],
     "review": "Uygulamayı yardım almadan tekrar yaz. Elle hesapladığın küçük örneği, referans çıktıyı ve bir sınır durumu sınamasını birlikte kaydet."
+  },
+  "21.1": {
+    "title": "Sequence tensors, variable lengths ve sequence batching",
+    "lead": "Değişken uzunlukta token dizilerini bir batch’e koy. Next-token kaybını yalnız geçerli hedeflerde hesapla.",
+    "goals": [
+      "Batch-first diziyi [B,T,F] biçiminde oku.",
+      "Padding, length ve mask arasındaki ilişkiyi kur.",
+      "Hedef kaydırması ve geçerli token paydasını test et."
+    ],
+    "prior": [
+      "4.2",
+      "13.2",
+      "14.1"
+    ],
+    "refresh": "Geçerli maskeler [1,1,1,0] ve [1,0,0,0].",
+    "scenario": "Değişken uzunlukta token dizilerini bir batch’e koy. Next-token kaybını yalnız geçerli hedeflerde hesapla.",
+    "intuition": [
+      [
+        "Uzunluklar [3,1], T=4",
+        "Geçerli maskeler [1,1,1,0] ve [1,0,0,0]."
+      ],
+      [
+        "[4,6,9] dizisi",
+        "Next-token giriş [4,6], hedef [6,9]."
+      ]
+    ],
+    "sections": [
+      [
+        "Temsil",
+        "Token id [B,T] long, embedding [B,T,D] float. Zaman-major [T,B,D] bir seçenektir. RNN modülünün batch_first ayarı h_n eksenlerini değiştirmez."
+      ],
+      [
+        "Batch",
+        "Padding gerçek tokenlardan ayrı id taşır. Maskeyi lengths veya padding_id ile üret. Benzer boylu dizileri bucket’lamak gereksiz pad ve hesaplamayı azaltır."
+      ],
+      [
+        "Hizalama",
+        "Causal dil modelinde x=tokens[:-1], y=tokens[1:]. Kesme ve padding işlem sırasını açık tut. Padding hedefleri loss’tan çıkar."
+      ],
+      [
+        "Metrik",
+        "Toplam negatif log likelihood’u geçerli token sayısına böl. Batch ortalamalarının basit ortalaması değişken token sayısında farklı sonuç verir. PPL=exp(mean_nll)."
+      ]
+    ],
+    "api": [
+      {
+        "name": "torch.nn.utils.rnn.pad_sequence",
+        "signature": "pad_sequence(sequences,batch_first=False,padding_value=0.0)",
+        "contract": "Değişken uzunluklu tensörleri ortak T’ye doldurur.",
+        "example": "import torch\nfrom torch.nn.utils.rnn import pad_sequence\nx=pad_sequence([torch.tensor([1,2]),torch.tensor([3])],batch_first=True,padding_value=0)\nassert x.tolist()==[[1,2],[3,0]]",
+        "edge": "Seçilen pad id gerçek token ile karışmamalı.",
+        "alternatives": "Custom collate içinde lengths ve hedef maskesi döndür.",
+        "url": "https://docs.pytorch.org/docs/stable/generated/torch.nn.utils.rnn.pad_sequence.html",
+        "depth": "D1–D4"
+      }
+    ],
+    "questions": [
+      {
+        "phase": "intuition",
+        "level": "E1",
+        "type": "single",
+        "prompt": "B,T,F içindeki T nedir?",
+        "answer": "1",
+        "explain": "Dizi adımları T eksenindedir.",
+        "options": [
+          "Feature",
+          "Zaman veya token indeksi",
+          "Sınıf"
+        ]
+      },
+      {
+        "phase": "guided",
+        "level": "E2",
+        "type": "single",
+        "prompt": "Dil modelinde [a,b,c] için hedef?",
+        "answer": "1",
+        "explain": "Her girişin hedefi sonraki token.",
+        "options": [
+          "[a,b]",
+          "[b,c]",
+          "[c,c]"
+        ]
+      },
+      {
+        "phase": "independent",
+        "level": "E3",
+        "type": "single",
+        "prompt": "NLL paydasına hangi tokenlar girer?",
+        "answer": "1",
+        "explain": "Padding gözlem değildir.",
+        "options": [
+          "Tüm pad dahil",
+          "Geçerli hedefler",
+          "Yalnız ilk token"
+        ]
+      },
+      {
+        "phase": "debug",
+        "level": "E3",
+        "type": "single",
+        "prompt": "length=0 için valid mask ne olmalı?",
+        "answer": "1",
+        "explain": "Hiç geçerli token yok.",
+        "options": [
+          "İlk True",
+          "Tamamen False",
+          "Tamamen True"
+        ]
+      },
+      {
+        "phase": "mastery",
+        "level": "E4",
+        "type": "single",
+        "prompt": "Bucket batching neyi azaltır?",
+        "answer": "1",
+        "explain": "Benzer uzunlukları aynı batch’e koyar.",
+        "options": [
+          "Model parametreleri",
+          "Padding overhead’i",
+          "Vocabulary id aralığı"
+        ]
+      }
+    ],
+    "exercises": [
+      {
+        "phase": "micro",
+        "level": "E1",
+        "engine": "python",
+        "title": "Boyut ve indeks alıştırması",
+        "prompt": "Diziyi giriş ve sonraki token hedefi olarak kaydır.",
+        "starter": "def shift(ids):\n    raise NotImplementedError\n",
+        "solution": "def shift(ids):\n    return ids[:-1],ids[1:]\n",
+        "tests": "assert shift([4,6,9])==([4,6],[6,9])\nassert shift([1])==([],[])\n",
+        "hints": [
+          "Son token yalnız hedefte görünür."
+        ]
+      },
+      {
+        "phase": "independent",
+        "level": "E3",
+        "engine": "torch",
+        "title": "Geçerli zaman maskesi",
+        "prompt": "lengths [B] ve t ile bool [B,T] oluştur. True geçerli token. Boş diziye izin ver.",
+        "starter": "import torch\ndef valid_tokens(lengths,t):\n    raise NotImplementedError\n",
+        "solution": "import torch\ndef valid_tokens(lengths,t):\n    return torch.arange(t,device=lengths.device)[None,:]<lengths[:,None]\n",
+        "tests": "assert valid_tokens(torch.tensor([3,0,1]),4).tolist()==[[True,True,True,False],[False,False,False,False],[True,False,False,False]]\nassert valid_tokens(torch.tensor([0]),0).shape==(1,0)\n",
+        "hints": [
+          "Geçerli konumlar 0’dan length−1’e kadar."
+        ]
+      },
+      {
+        "phase": "debug",
+        "level": "E3",
+        "engine": "torch",
+        "title": "Hata ayıklama · Geçerli zaman maskesi",
+        "prompt": "Off-by-one hatası padding token’larını gerçek hedef sayıyor.",
+        "starter": "import torch\ndef valid_tokens(lengths,t):\n    return torch.arange(t,device=lengths.device)[None,:]<=lengths[:,None]\n",
+        "solution": "import torch\ndef valid_tokens(lengths,t):\n    return torch.arange(t,device=lengths.device)[None,:]<lengths[:,None]\n",
+        "tests": "assert valid_tokens(torch.tensor([3,0,1]),4).tolist()==[[True,True,True,False],[False,False,False,False],[True,False,False,False]]\nassert valid_tokens(torch.tensor([0]),0).shape==(1,0)\n",
+        "hints": [
+          "Geçerli konumlar 0’dan length−1’e kadar."
+        ]
+      }
+    ],
+    "project": "Dizi collate işlevi",
+    "tasks": [
+      "Tokenizer vocab ve padding id belirle.",
+      "Lengths, input, target ve target mask döndüren collate yaz.",
+      "Farklı uzunluklu iki batch’i token ağırlıklı özetle."
+    ],
+    "engineering": [
+      "Vocabulary’yi yalnız training üzerinde oluştur.",
+      "EOS ve pad id’lerini açık ayır."
+    ],
+    "takeaways": [
+      "Padding ve target kaydırması farklı işlemlerdir.",
+      "PPL raporu tokenizer ve token paydasına bağlıdır."
+    ],
+    "references": [
+      {
+        "title": "Pad sequence",
+        "url": "https://docs.pytorch.org/docs/stable/generated/torch.nn.utils.rnn.pad_sequence.html"
+      },
+      {
+        "title": "WikiText-2",
+        "url": "https://docs.pytorch.org/text/stable/datasets.html#wikitext-2"
+      }
+    ],
+    "review": "Uygulamayı yardım almadan tekrar yaz. Elle hesapladığın küçük örneği, referans çıktıyı ve bir sınır durumu sınamasını birlikte kaydet."
+  },
+  "21.2": {
+    "title": "RNN from scratch ve backpropagation through time",
+    "lead": "Vanilla RNN hücresini PyTorch tensor işlemleriyle yaz. Katlanmış recurrence boyunca türevin nasıl taşındığını incele.",
+    "goals": [
+      "Elman recurrence ve batch eksenini kur.",
+      "BPTT ile truncation sınırını açıkla.",
+      "RNN modülüyle ileri ve gradient eşleşmesini sına."
+    ],
+    "prior": [
+      "7.3",
+      "8.3",
+      "21.1"
+    ],
+    "refresh": "Bir önceki state tüm yeni adımları etkileyebilir.",
+    "scenario": "Vanilla RNN hücresini PyTorch tensor işlemleriyle yaz. Katlanmış recurrence boyunca türevin nasıl taşındığını incele.",
+    "intuition": [
+      [
+        "h_t=tanh(W_x x_t+W_h h_{t−1}+b)",
+        "Bir önceki state tüm yeni adımları etkileyebilir."
+      ],
+      [
+        "Detach",
+        "Forward state taşınır, önceki chunk’a gradient gitmez."
+      ]
+    ],
+    "sections": [
+      [
+        "Hücre",
+        "x_t [B,D], h_t [B,H]. F.linear(x_t,W_ih,b_ih) ve F.linear(h,W_hh,b_hh) toplanıp tanh uygulanır. bias’lar referans PyTorch katmanında ayrı parametrelerdir."
+      ],
+      [
+        "Unroll",
+        "x.unbind(dim=1) ile zaman sırasını takip et. Her h_t state’ini bir listeye koy ve [B,T,H] için dim=1 ile stack et."
+      ],
+      [
+        "BPTT",
+        "Aynı ağırlıklar her adımda kullanıldığı için toplam kayıp her adımlardan katkı üretir. Uzun Jacobian zincirleri vanishing veya exploding gradient gösterebilir."
+      ],
+      [
+        "Truncated BPTT",
+        "Chunk’lar arasında h.detach() ile geçmiş gradient’ini kes, forward state’i sakla. Bağımsız dizilerde state sıfırlanır. Gradient clipping taşmayı sınırlar ama uzun bağımlılığı tek başına çözmez."
+      ]
+    ],
+    "api": [
+      {
+        "name": "torch.nn.RNN",
+        "signature": "RNN(input_size,hidden_size,batch_first=True,nonlinearity=\"tanh\")",
+        "contract": "Elman recurrence ödünç referans.",
+        "example": "import torch\nm=torch.nn.RNN(3,4,batch_first=True)\ny,h=m(torch.zeros(2,5,3))\nassert y.shape==(2,5,4) and h.shape==(1,2,4)",
+        "edge": "batch_first h_n için uygulanmaz.",
+        "alternatives": "Ağırlıkları alıp hücreyi F.linear ile yaz.",
+        "url": "https://docs.pytorch.org/docs/stable/generated/torch.nn.RNN.html",
+        "depth": "D1–D4"
+      }
+    ],
+    "questions": [
+      {
+        "phase": "intuition",
+        "level": "E1",
+        "type": "single",
+        "prompt": "Tek ağırlık matrisi kaç zaman adımında kullanılır?",
+        "answer": "1",
+        "explain": "Parametreler zaman boyunca paylaşımlıdır.",
+        "options": [
+          "Yalnız ilk",
+          "Tüm geçerli adımlarda",
+          "Yalnız son"
+        ]
+      },
+      {
+        "phase": "guided",
+        "level": "E2",
+        "type": "single",
+        "prompt": "Gradients çok büyürse hangi araç sınır koyabilir?",
+        "answer": "1",
+        "explain": "Normu belirlenen eşiğe kırpar.",
+        "options": [
+          "Pad id",
+          "Gradient clipping",
+          "Batch-first"
+        ]
+      },
+      {
+        "phase": "independent",
+        "level": "E3",
+        "type": "single",
+        "prompt": "[B,T,H] çıkışında stack ekseni?",
+        "answer": "1",
+        "explain": "Her adım [B,H] üretir.",
+        "options": [
+          "0",
+          "1",
+          "2"
+        ]
+      },
+      {
+        "phase": "debug",
+        "level": "E3",
+        "type": "single",
+        "prompt": "Her adım h0 kullanılıyorsa ne kaybolur?",
+        "answer": "1",
+        "explain": "Recurrence önceki h’yi okumalı.",
+        "options": [
+          "Bias",
+          "Geçmiş adım bilgisi",
+          "Girdi batch’i"
+        ]
+      },
+      {
+        "phase": "mastery",
+        "level": "E4",
+        "type": "single",
+        "prompt": "Detach chunk sınırında neyi değiştirir?",
+        "answer": "1",
+        "explain": "Forward sayısal değer taşınır.",
+        "options": [
+          "H değerini sıfırlar",
+          "Gradyan geçmişini keser",
+          "Token sırasını ters çevirir"
+        ]
+      }
+    ],
+    "exercises": [
+      {
+        "phase": "micro",
+        "level": "E1",
+        "engine": "python",
+        "title": "Boyut ve indeks alıştırması",
+        "prompt": "Truncation için kapsama aralıklarını döndür.",
+        "starter": "def chunks(total,k):\n    raise NotImplementedError\n",
+        "solution": "def chunks(total,k):\n    return [(i,min(i+k,total)) for i in range(0,total,k)]\n",
+        "tests": "assert chunks(7,3)==[(0,3),(3,6),(6,7)]\n",
+        "hints": [
+          "Son chunk daha kısa olabilir."
+        ]
+      },
+      {
+        "phase": "independent",
+        "level": "E3",
+        "engine": "torch",
+        "title": "Elman RNN unroll",
+        "prompt": "Tek katmanlı, tek yönlü tanh nn.RNN ağırlıklarını kullan. x [B,T,D], h0 [B,H] ve T≥1. [B,T,H] döndür.",
+        "starter": "import torch\ndef elman(x,h0,m):\n    raise NotImplementedError\n",
+        "solution": "import torch\ndef elman(x,h0,m):\n    h=h0\n    ys=[]\n    for xt in x.unbind(1):\n        h=(torch.nn.functional.linear(xt,m.weight_ih_l0,m.bias_ih_l0)+torch.nn.functional.linear(h,m.weight_hh_l0,m.bias_hh_l0)).tanh()\n        ys.append(h)\n    return torch.stack(ys,1)\n",
+        "tests": "m=torch.nn.RNN(3,4,batch_first=True).double()\nx=torch.randn(2,5,3,dtype=torch.double,requires_grad=True)\nh=torch.randn(2,4,dtype=torch.double)\ny=elman(x,h,m)\nr=m(x,h[None])[0]\nassert torch.allclose(y,r)\nassert torch.allclose(torch.autograd.grad(y.square().sum(),x)[0],torch.autograd.grad(r.square().sum(),x)[0])\n",
+        "hints": [
+          "Her adım önceki h çıktısını kullanır."
+        ]
+      },
+      {
+        "phase": "debug",
+        "level": "E3",
+        "engine": "torch",
+        "title": "Hata ayıklama · Elman RNN unroll",
+        "prompt": "Uzun dizi paritesini bozan state güncellemesini düzelt.",
+        "starter": "import torch\ndef elman(x,h0,m):\n    h=h0\n    ys=[]\n    for xt in x.unbind(1):\n        h=(torch.nn.functional.linear(xt,m.weight_ih_l0,m.bias_ih_l0)+torch.nn.functional.linear(h0,m.weight_hh_l0,m.bias_hh_l0)).tanh()\n        ys.append(h)\n    return torch.stack(ys,1)\n",
+        "solution": "import torch\ndef elman(x,h0,m):\n    h=h0\n    ys=[]\n    for xt in x.unbind(1):\n        h=(torch.nn.functional.linear(xt,m.weight_ih_l0,m.bias_ih_l0)+torch.nn.functional.linear(h,m.weight_hh_l0,m.bias_hh_l0)).tanh()\n        ys.append(h)\n    return torch.stack(ys,1)\n",
+        "tests": "m=torch.nn.RNN(3,4,batch_first=True).double()\nx=torch.randn(2,5,3,dtype=torch.double,requires_grad=True)\nh=torch.randn(2,4,dtype=torch.double)\ny=elman(x,h,m)\nr=m(x,h[None])[0]\nassert torch.allclose(y,r)\nassert torch.allclose(torch.autograd.grad(y.square().sum(),x)[0],torch.autograd.grad(r.square().sum(),x)[0])\n",
+        "hints": [
+          "Her adım önceki h çıktısını kullanır."
+        ]
+      }
+    ],
+    "project": "Sekans tahmin RNN’i",
+    "tasks": [
+      "Bir sonraki karakteri tahmin eden embedding→RNN→linear kur.",
+      "Referans nn.RNN ve unroll için x gradient normlarını karşılaştır.",
+      "Truncation=8, 32 ve tam BPTT ile bellek ve hata ölç."
+    ],
+    "engineering": [
+      "Loss’tan sonra clipping, ardından optimizer step uygula.",
+      "Independent batch dizilerinde hidden state taşıma."
+    ],
+    "takeaways": [
+      "Recurrence gradient grafiğini zamana bağlar.",
+      "Truncation ile state değerini taşıyabilirsin."
+    ],
+    "references": [
+      {
+        "title": "PyTorch RNN",
+        "url": "https://docs.pytorch.org/docs/stable/generated/torch.nn.RNN.html"
+      },
+      {
+        "title": "Autograd",
+        "url": "https://docs.pytorch.org/docs/stable/notes/autograd.html"
+      }
+    ],
+    "review": "Uygulamayı yardım almadan tekrar yaz. Elle hesapladığın küçük örneği, referans çıktıyı ve bir sınır durumu sınamasını birlikte kaydet."
+  },
+  "21.3": {
+    "title": "LSTM ve GRU implementation",
+    "lead": "Vanilla RNN’de uzak token bilgisinin zayıfladığı örneği LSTM ve GRU ile yeniden değerlendir. Gate sırası ve state sözleşmesini native hücrelerle test et.",
+    "goals": [
+      "LSTM’in h ve c state’ini ayır.",
+      "GRU reset ve update gate’lerinin yerini uygula.",
+      "Parametre ve gradient ölçümünü eşleştir."
+    ],
+    "prior": [
+      "21.2"
+    ],
+    "refresh": "Bellek c önceki adımdan yaklaşık taşınır.",
+    "scenario": "Vanilla RNN’de uzak token bilgisinin zayıfladığı örneği LSTM ve GRU ile yeniden değerlendir. Gate sırası ve state sözleşmesini native hücrelerle test et.",
+    "intuition": [
+      [
+        "LSTM f≈1 ve i≈0",
+        "Bellek c önceki adımdan yaklaşık taşınır."
+      ],
+      [
+        "PyTorch GRU z≈1",
+        "h_t yaklaşık h_{t−1} olur."
+      ]
+    ],
+    "sections": [
+      [
+        "LSTM",
+        "i,f,g,o sırasıyla input, forget, candidate, output. i,f,o sigmoid, g tanh. c=f⊙c_prev+i⊙g ve h=o⊙tanh(c). PyTorch iki doğrusal dönüşümün birleşik çıktısını dört parçaya ayırır."
+      ],
+      [
+        "GRU",
+        "PyTorch reset r, update z ve candidate n sırasını kullanır. n=tanh(x_n+r⊙h_n_linear), h=(1−z)⊙n+z⊙h_prev. Bazı makalelerde reset ağırlıktan önce uygulanır; referans sözleşmesini açık seç."
+      ],
+      [
+        "Karşılaştırma",
+        "Bir LSTM hücresinin 4, GRU’nun 3, vanilla RNN’in 1 gate bloğu vardır. Aynı hidden genişliği benzer parametre bütçesi anlamına gelmez."
+      ],
+      [
+        "Stabilite",
+        "Gate aktivasyonları, sequence length ve clipping eşiği kaydedilebilir. Native pariteyi test ederken birden çok h/c başlangıcı ve double kullan."
+      ]
+    ],
+    "api": [
+      {
+        "name": "torch.nn.LSTMCell",
+        "signature": "LSTMCell(input_size,hidden_size,bias=True)",
+        "contract": "Bir adımda (h,c) durumu üretir.",
+        "example": "import torch\nm=torch.nn.LSTMCell(3,4)\nh,c=m(torch.randn(2,3),(torch.zeros(2,4),torch.zeros(2,4)))\nassert h.shape==c.shape==(2,4)",
+        "edge": "Chunk sırası i,f,g,o.",
+        "alternatives": "torch.nn.GRUCell tek recurrent state kullanır.",
+        "url": "https://docs.pytorch.org/docs/stable/generated/torch.nn.LSTMCell.html",
+        "depth": "D1–D4"
+      }
+    ],
+    "questions": [
+      {
+        "phase": "intuition",
+        "level": "E1",
+        "type": "single",
+        "prompt": "LSTM’de uzun bellek state’i hangisi?",
+        "answer": "1",
+        "explain": "Cell state c ayrı yol taşır.",
+        "options": [
+          "o",
+          "c",
+          "x"
+        ]
+      },
+      {
+        "phase": "guided",
+        "level": "E2",
+        "type": "single",
+        "prompt": "PyTorch GRU’da z→1 olunca?",
+        "answer": "1",
+        "explain": "Denklemde z, eski h’nin katsayısı.",
+        "options": [
+          "Yeni candidate baskın",
+          "Eski h baskın",
+          "h sıfır"
+        ]
+      },
+      {
+        "phase": "independent",
+        "level": "E3",
+        "type": "single",
+        "prompt": "LSTM c güncellemesinde hangi iki katkı var?",
+        "answer": "1",
+        "explain": "Bellek saklama ve yeni yazma kapıları.",
+        "options": [
+          "h+o",
+          "forget×c ve input×candidate",
+          "y×h"
+        ]
+      },
+      {
+        "phase": "debug",
+        "level": "E3",
+        "type": "single",
+        "prompt": "GRU reset’i H matrisinden önce uygulamak her zaman eşdeğer mi?",
+        "answer": "1",
+        "explain": "Eleman çarpımı genel matris çarpımıyla komütatif değildir.",
+        "options": [
+          "Evet",
+          "Hayır",
+          "Yalnız BF16’da"
+        ]
+      },
+      {
+        "phase": "mastery",
+        "level": "E4",
+        "type": "single",
+        "prompt": "Aynı H ile adil parametre karşılaştırması ne ister?",
+        "answer": "1",
+        "explain": "Gate bloğu sayıları farklı.",
+        "options": [
+          "Hiçbir ek ölçü",
+          "Gerçek parametre sayısı raporu",
+          "Yalnız batch boyu"
+        ]
+      }
+    ],
+    "exercises": [
+      {
+        "phase": "micro",
+        "level": "E1",
+        "engine": "python",
+        "title": "Boyut ve indeks alıştırması",
+        "prompt": "GRU update karışımını skaler olarak uygula.",
+        "starter": "def mix(z,old,new):\n    raise NotImplementedError\n",
+        "solution": "def mix(z,old,new):\n    return (1-z)*new+z*old\n",
+        "tests": "assert mix(0,8,2)==2 and mix(1,8,2)==8\nassert mix(0.5,8,2)==5\n",
+        "hints": [
+          "z büyürse eski state baskın çıkar."
+        ]
+      },
+      {
+        "phase": "independent",
+        "level": "E3",
+        "engine": "torch",
+        "title": "LSTM hücresi paritesi",
+        "prompt": "nn.LSTMCell m’nin parametreleriyle x,h,c kullanıp (h_next,c_next) üret.",
+        "starter": "import torch\ndef lstm_step(x,h,c,m):\n    raise NotImplementedError\n",
+        "solution": "import torch\ndef lstm_step(x,h,c,m):\n    gates=torch.nn.functional.linear(x,m.weight_ih,m.bias_ih)+torch.nn.functional.linear(h,m.weight_hh,m.bias_hh)\n    i,f,g,o=gates.chunk(4,-1)\n    c1=f.sigmoid()*c+i.sigmoid()*g.tanh()\n    return o.sigmoid()*c1.tanh(),c1\n",
+        "tests": "m=torch.nn.LSTMCell(3,5).double()\nx=torch.randn(2,3,dtype=torch.double,requires_grad=True)\nh=torch.randn(2,5,dtype=torch.double)\nc=torch.randn(2,5,dtype=torch.double)\na,b=lstm_step(x,h,c,m)\nr,s=m(x,(h,c))\nassert torch.allclose(a,r) and torch.allclose(b,s)\nassert torch.allclose(torch.autograd.grad((a+b).sum(),x)[0],torch.autograd.grad((r+s).sum(),x)[0])\n",
+        "hints": [
+          "i ve f yer değiştirdiğinde genellikle c paritesi bozulur."
+        ]
+      },
+      {
+        "phase": "debug",
+        "level": "E3",
+        "engine": "torch",
+        "title": "Hata ayıklama · LSTM hücresi paritesi",
+        "prompt": "Gate sırasını referans PyTorch sözleşmesine göre düzelt.",
+        "starter": "import torch\ndef lstm_step(x,h,c,m):\n    gates=torch.nn.functional.linear(x,m.weight_ih,m.bias_ih)+torch.nn.functional.linear(h,m.weight_hh,m.bias_hh)\n    f,i,g,o=gates.chunk(4,-1)\n    c1=f.sigmoid()*c+i.sigmoid()*g.tanh()\n    return o.sigmoid()*c1.tanh(),c1\n",
+        "solution": "import torch\ndef lstm_step(x,h,c,m):\n    gates=torch.nn.functional.linear(x,m.weight_ih,m.bias_ih)+torch.nn.functional.linear(h,m.weight_hh,m.bias_hh)\n    i,f,g,o=gates.chunk(4,-1)\n    c1=f.sigmoid()*c+i.sigmoid()*g.tanh()\n    return o.sigmoid()*c1.tanh(),c1\n",
+        "tests": "m=torch.nn.LSTMCell(3,5).double()\nx=torch.randn(2,3,dtype=torch.double,requires_grad=True)\nh=torch.randn(2,5,dtype=torch.double)\nc=torch.randn(2,5,dtype=torch.double)\na,b=lstm_step(x,h,c,m)\nr,s=m(x,(h,c))\nassert torch.allclose(a,r) and torch.allclose(b,s)\nassert torch.allclose(torch.autograd.grad((a+b).sum(),x)[0],torch.autograd.grad((r+s).sum(),x)[0])\n",
+        "hints": [
+          "i ve f yer değiştirdiğinde genellikle c paritesi bozulur."
+        ]
+      },
+      {
+        "phase": "guided",
+        "level": "E2",
+        "engine": "torch",
+        "title": "GRU kapı işlemleri",
+        "prompt": "xg ve hg ayrı lineer projeksiyonları [B,3H] olarak al. h eski state. PyTorch gate sırasıyla sonraki h döndür.",
+        "starter": "import torch\ndef gru_step(xg,hg,h):\n    raise NotImplementedError\n",
+        "solution": "import torch\ndef gru_step(xg,hg,h):\n    xr,xz,xn=xg.chunk(3,-1)\n    hr,hz,hn=hg.chunk(3,-1)\n    r=(xr+hr).sigmoid()\n    z=(xz+hz).sigmoid()\n    n=(xn+r*hn).tanh()\n    return (1-z)*n+z*h\n",
+        "tests": "m=torch.nn.GRUCell(3,4)\nx=torch.randn(2,3)\nh=torch.randn(2,4)\na=torch.nn.functional.linear(x,m.weight_ih,m.bias_ih)\nb=torch.nn.functional.linear(h,m.weight_hh,m.bias_hh)\nassert torch.allclose(gru_step(a,b,h),m(x,h),atol=1e-6)\n",
+        "hints": [
+          "Reset candidate dalındaki h projeksiyonunu çarpar."
+        ]
+      }
+    ],
+    "project": "Gate dinamikleri",
+    "tasks": [
+      "Bir LSTM ve GRU’yu aynı sentetik kopyalama görevinde eğit.",
+      "Sekans boyuna göre validation hatası ve gradient normu çiz.",
+      "Aynı genişlik ve yaklaşık aynı parametre bütçesi sonuçlarını ayrı ver."
+    ],
+    "engineering": [
+      "Gate histogramlarını gerçek değer ve saturasyon aralığıyla raporla.",
+      "Gate sırası eşleşmesini checkpoint aktarımında test et."
+    ],
+    "takeaways": [
+      "LSTM iki recurrent state taşır, GRU bir tane.",
+      "Kütüphane denklem konvansiyonunu pariteyle doğrula."
+    ],
+    "references": [
+      {
+        "title": "LSTMCell",
+        "url": "https://docs.pytorch.org/docs/stable/generated/torch.nn.LSTMCell.html"
+      },
+      {
+        "title": "GRUCell",
+        "url": "https://docs.pytorch.org/docs/stable/generated/torch.nn.GRUCell.html"
+      },
+      {
+        "title": "GRU makalesi",
+        "url": "https://arxiv.org/abs/1406.1078"
+      }
+    ],
+    "review": "Uygulamayı yardım almadan tekrar yaz. Elle hesapladığın küçük örneği, referans çıktıyı ve bir sınır durumu sınamasını birlikte kaydet."
+  },
+  "21.4": {
+    "title": "Packed sequences, masking ve bidirectional models",
+    "lead": "Padding alanı büyük bir token batch’inde packed hesaplama ve maskeli hesaplamayı karşılaştır. İki yönlü final state’i doğru örnek sırasına koy.",
+    "goals": [
+      "Pack/unpack ve lengths sözleşmesini uygula.",
+      "Son geçerli timestep’i batch bazında al.",
+      "Bidirectional modelde yön eksenini ve kullanım sınırını açıkla."
+    ],
+    "prior": [
+      "14.1",
+      "21.1",
+      "21.3"
+    ],
+    "refresh": "Aynı T−1 indeksini almak ilk dizide padding sonucunu alır.",
+    "scenario": "Padding alanı büyük bir token batch’inde packed hesaplama ve maskeli hesaplamayı karşılaştır. İki yönlü final state’i doğru örnek sırasına koy.",
+    "intuition": [
+      [
+        "Uzunluklar [2,5]",
+        "Aynı T−1 indeksini almak ilk dizide padding sonucunu alır."
+      ],
+      [
+        "Bidirectional",
+        "Geri yön gelecek tokenları okur."
+      ]
+    ],
+    "sections": [
+      [
+        "Packing",
+        "pack_padded_sequence sağ pad’li tensörü length ile sıkıştırır. Tensor lengths CPU’da olmalı. Sırasız girdide enforce_sorted=False kullanılır. Sıfır uzunluklar pack öncesinde ele alınır."
+      ],
+      [
+        "Unpack",
+        "pad_packed_sequence, padding ve sıralamayı çözer. total_length ile belirli bir T’ye doldurulabilir. Maskeyi yine geçerli hedef kaybına uygula."
+      ],
+      [
+        "Son state",
+        "Unidirectional dense çıktıda last valid, lengths−1. Bidirectional output’un son ileri kısmı ve ilk zamanın geri kısmı iki yönün final değerleridir. Packed h_n [layers×directions,B,H] reshape ile [layers,directions,B,H] okunur."
+      ],
+      [
+        "Görev sınırı",
+        "Bidirectional classifier veya offline encoder iki yönlü bağlamdan yararlanır. Causal next-token tahmininde gelecek bilgisi erişimi ölçüme sızıntı olur."
+      ]
+    ],
+    "api": [
+      {
+        "name": "torch.nn.utils.rnn.pack_padded_sequence",
+        "signature": "pack_padded_sequence(input,lengths,batch_first=True,enforce_sorted=False)",
+        "contract": "Sağ pad’li değişken uzunlukları sıkıştırır.",
+        "example": "import torch\nfrom torch.nn.utils.rnn import pack_padded_sequence\np=pack_padded_sequence(torch.zeros(2,3,4),torch.tensor([1,3]),batch_first=True,enforce_sorted=False)\nassert p.data.shape==(4,4)",
+        "edge": "Lengths > 0 ve tensor ise CPU’da.",
+        "alternatives": "Maskeli recurrence ile geçersiz zamanlarda h’yi koru.",
+        "url": "https://docs.pytorch.org/docs/stable/generated/torch.nn.utils.rnn.pack_padded_sequence.html",
+        "depth": "D1–D4"
+      }
+    ],
+    "questions": [
+      {
+        "phase": "intuition",
+        "level": "E1",
+        "type": "single",
+        "prompt": "length=2 için son geçerli indeks?",
+        "answer": "1",
+        "explain": "Sıfır tabanlı indeks.",
+        "options": [
+          "2",
+          "1",
+          "3"
+        ]
+      },
+      {
+        "phase": "guided",
+        "level": "E2",
+        "type": "single",
+        "prompt": "Packed input için sırasız lengths ayarı?",
+        "answer": "1",
+        "explain": "Fonksiyon sıralamayı kendi yönetir.",
+        "options": [
+          "batch_first=False",
+          "enforce_sorted=False",
+          "padding_value=0"
+        ]
+      },
+      {
+        "phase": "independent",
+        "level": "E3",
+        "type": "single",
+        "prompt": "2 katmanlı bi-RNN’de h_n ilk ekseni?",
+        "answer": "1",
+        "explain": "layers×directions=4.",
+        "options": [
+          "2",
+          "4",
+          "B"
+        ]
+      },
+      {
+        "phase": "debug",
+        "level": "E3",
+        "type": "single",
+        "prompt": "Pad sonundaki state’i alıp sınıflama bozuluyor. Çözüm?",
+        "answer": "1",
+        "explain": "Gerçek dizinin sonu length ile belirlenir.",
+        "options": [
+          "Son indeksi büyüt",
+          "Last valid veya packed h_n kullan",
+          "Token ekle"
+        ]
+      },
+      {
+        "phase": "mastery",
+        "level": "E4",
+        "type": "single",
+        "prompt": "Bi-RNN’i causal LM’de kullanınca risk?",
+        "answer": "1",
+        "explain": "Geri yön geleceği işler.",
+        "options": [
+          "Parametre eksikliği",
+          "Gelecek token sızıntısı",
+          "Pad dtype değişimi"
+        ]
+      }
+    ],
+    "exercises": [
+      {
+        "phase": "micro",
+        "level": "E1",
+        "engine": "python",
+        "title": "Boyut ve indeks alıştırması",
+        "prompt": "Geçerli son indeksi veya boş dizi için None döndür.",
+        "starter": "def last_index(length):\n    raise NotImplementedError\n",
+        "solution": "def last_index(length):\n    return length-1 if length>0 else None\n",
+        "tests": "assert last_index(4)==3 and last_index(0) is None\n",
+        "hints": [
+          "İndeksler sıfırdan başlar."
+        ]
+      },
+      {
+        "phase": "independent",
+        "level": "E3",
+        "engine": "torch",
+        "title": "Son geçerli hidden",
+        "prompt": "y [B,T,H] ve lengths [B], T≥1. Boş dizi için 0 vektör, diğerleri için son geçerli h.",
+        "starter": "import torch\ndef last_valid(y,lengths):\n    raise NotImplementedError\n",
+        "solution": "import torch\ndef last_valid(y,lengths):\n    idx=(lengths-1).clamp_min(0).to(y.device)\n    last=y[torch.arange(y.shape[0],device=y.device),idx]\n    return torch.where((lengths.to(y.device)>0)[:,None],last,torch.zeros_like(last))\n",
+        "tests": "y=torch.arange(24.).reshape(3,4,2).requires_grad_()\nz=last_valid(y,torch.tensor([3,1,0]))\nassert z.tolist()==[[4.,5.],[8.,9.],[0.,0.]]\nz.sum().backward()\nassert torch.count_nonzero(y.grad[2])==0\n",
+        "hints": [
+          "Batch içindeki tüm diziler aynı uzunlukta olmayabilir."
+        ]
+      },
+      {
+        "phase": "debug",
+        "level": "E3",
+        "engine": "torch",
+        "title": "Hata ayıklama · Son geçerli hidden",
+        "prompt": "Batch’in en son zamanını kullanan kodu gerçek uzunluğa göre düzelt.",
+        "starter": "import torch\ndef last_valid(y,lengths):\n    return y[:,-1]\n",
+        "solution": "import torch\ndef last_valid(y,lengths):\n    idx=(lengths-1).clamp_min(0).to(y.device)\n    last=y[torch.arange(y.shape[0],device=y.device),idx]\n    return torch.where((lengths.to(y.device)>0)[:,None],last,torch.zeros_like(last))\n",
+        "tests": "y=torch.arange(24.).reshape(3,4,2).requires_grad_()\nz=last_valid(y,torch.tensor([3,1,0]))\nassert z.tolist()==[[4.,5.],[8.,9.],[0.,0.]]\nz.sum().backward()\nassert torch.count_nonzero(y.grad[2])==0\n",
+        "hints": [
+          "Batch içindeki tüm diziler aynı uzunlukta olmayabilir."
+        ]
+      }
+    ],
+    "project": "Packed ve maskeli BPTT",
+    "tasks": [
+      "Aynı dizileri değişken sayıda pad ile çalıştır.",
+      "Packed çıktıyı unpack edip geçerli adımları dense referans ile kıyasla.",
+      "Padding oranı ve iç işlem süresini ayrı kaydet."
+    ],
+    "engineering": [
+      "Zaman sıralamasını ve batch’in orijinal indekslerini koru.",
+      "Boş diziler için dışlama veya null vektör politikasını belgele."
+    ],
+    "takeaways": [
+      "Pack performansı ve mask kayıp doğruluğu ayrı konulardır.",
+      "İleri ve geri yönler h_n’de ayrı eksenlere açılır."
+    ],
+    "references": [
+      {
+        "title": "Packed sequence",
+        "url": "https://docs.pytorch.org/docs/stable/generated/torch.nn.utils.rnn.pack_padded_sequence.html"
+      },
+      {
+        "title": "Unpack",
+        "url": "https://docs.pytorch.org/docs/stable/generated/torch.nn.utils.rnn.pad_packed_sequence.html"
+      }
+    ],
+    "review": "Uygulamayı yardım almadan tekrar yaz. Elle hesapladığın küçük örneği, referans çıktıyı ve bir sınır durumu sınamasını birlikte kaydet."
+  },
+  "21.5": {
+    "title": "Temporal convolution, recurrent efficiency ve sequence prediction",
+    "lead": "Bir sensör dizisinin sonraki değerini causal dilated Conv1d ile tahmin et. Aynı görevde recurrence ve zaman konvolüsyonunun paralelliğini izle.",
+    "goals": [
+      "NCL ile batch-first diziyi güvenli dönüştür.",
+      "Causal padding ve dilated receptive field kur.",
+      "TCN ve RNN ölçümünde eğitim ile streaming’i ayır."
+    ],
+    "prior": [
+      "19.1",
+      "21.1",
+      "21.4"
+    ],
+    "refresh": "t konumunda t,t−2,t−4 okunur.",
+    "scenario": "Bir sensör dizisinin sonraki değerini causal dilated Conv1d ile tahmin et. Aynı görevde recurrence ve zaman konvolüsyonunun paralelliğini izle.",
+    "intuition": [
+      [
+        "Kernel 3, dilation 2",
+        "t konumunda t,t−2,t−4 okunur."
+      ],
+      [
+        "Conv1d girdi",
+        "Batch-first [B,T,C], transpose ile [B,C,T] olur."
+      ]
+    ],
+    "sections": [
+      [
+        "Causality",
+        "Stride 1 conv için sol pad p=d(K−1). Sağ pad eklenmez. Çıkış t yalnız t ve daha eski konumları görür. Next-step görevinde hedefi ayrıca bir adım kaydır."
+      ],
+      [
+        "Dilation",
+        "Dilation’ı katmanlar arasında 1,2,4,… artırarak az katmanla geniş alan kurulur. Stride 1’de alan 1+Σ (K−1)d. Aynı blokta kaç conv olduğunu hesaba kat."
+      ],
+      [
+        "Paralellik",
+        "Tüm tokenlar hazırken conv zaman boyunca paralel işler. RNN’in h_t bağımlılığı adım sıralamasını zorunlu kılar. Streaming’de RNN sabit state saklar; TCN her katmanın gerekli bağlamını cache’leyebilir."
+      ],
+      [
+        "Ölçüm",
+        "Aynı receptive field hedefi ve parametre bütçesine mümkün olduğunca yaklaş. Tam sequence throughput, tek adım gecikmesi ve saklanan state miktarını ayrı raporla."
+      ]
+    ],
+    "api": [
+      {
+        "name": "torch.nn.functional.pad",
+        "signature": "pad(input,(left,right),mode=\"constant\",value=0)",
+        "contract": "En son eksenin başına ve sonuna padding ekler.",
+        "example": "import torch\nx=torch.tensor([[[1.,2.,3.]]])\nassert torch.nn.functional.pad(x,(2,0)).tolist()==[[[0.,0.,1.,2.,3.]]]",
+        "edge": "Conv1d öncesi son eksen T olmalı.",
+        "alternatives": "Simetrik convolution padding’den sonra sağ taraftaki fazla zamanı kes.",
+        "url": "https://docs.pytorch.org/docs/stable/generated/torch.nn.functional.pad.html",
+        "depth": "D1–D4"
+      }
+    ],
+    "questions": [
+      {
+        "phase": "intuition",
+        "level": "E1",
+        "type": "single",
+        "prompt": "Sol pad k=3,d=2 için kaç?",
+        "answer": "1",
+        "explain": "d×(k−1)=4.",
+        "options": [
+          "2",
+          "4",
+          "6"
+        ]
+      },
+      {
+        "phase": "guided",
+        "level": "E2",
+        "type": "single",
+        "prompt": "Conv1d hangi yerleşimi bekler?",
+        "answer": "1",
+        "explain": "C kanal, T son eksen.",
+        "options": [
+          "BTC",
+          "BCT",
+          "CTB"
+        ]
+      },
+      {
+        "phase": "independent",
+        "level": "E3",
+        "type": "single",
+        "prompt": "k=3, d=[1,2,4] ve stride 1 için genişlik?",
+        "answer": "1",
+        "explain": "1+2×(1+2+4)=15.",
+        "options": [
+          "7",
+          "15",
+          "21"
+        ]
+      },
+      {
+        "phase": "debug",
+        "level": "E3",
+        "type": "single",
+        "prompt": "Gelecek token değişimi ilk çıktıları etkiliyor. Hangi test yakalar?",
+        "answer": "1",
+        "explain": "Causal önek geleceğe duyarsızdır.",
+        "options": [
+          "Sadece shape",
+          "Prefix invariance",
+          "Parametre sayımı"
+        ]
+      },
+      {
+        "phase": "mastery",
+        "level": "E4",
+        "type": "single",
+        "prompt": "Streaming benchmark neyi ayrı vermeli?",
+        "answer": "1",
+        "explain": "Eğitim throughput’u streaming maliyetini tarif etmez.",
+        "options": [
+          "Yalnız tam batch accuracy",
+          "Tek adım gecikme ve cache belleği",
+          "Yalnız model dosyası"
+        ]
+      }
+    ],
+    "exercises": [
+      {
+        "phase": "micro",
+        "level": "E1",
+        "engine": "python",
+        "title": "Boyut ve indeks alıştırması",
+        "prompt": "Causal çekirdeğin t’ye göre geçmiş ofsetlerini döndür.",
+        "starter": "def history(k,d):\n    raise NotImplementedError\n",
+        "solution": "def history(k,d):\n    return [(k-1-i)*d for i in range(k)]\n",
+        "tests": "assert history(3,2)==[4,2,0]\n",
+        "hints": [
+          "En sol kernel elemanı en eski zamandır."
+        ]
+      },
+      {
+        "phase": "independent",
+        "level": "E3",
+        "engine": "torch",
+        "title": "Causal dilated Conv1d",
+        "prompt": "x [B,T,C], m stride=1 padding=0 Conv1d. Çıktı tekrar [B,T,Cout].",
+        "starter": "import torch\ndef causal_conv(x,m):\n    raise NotImplementedError\n",
+        "solution": "import torch\ndef causal_conv(x,m):\n    p=m.dilation[0]*(m.kernel_size[0]-1)\n    z=torch.nn.functional.pad(x.transpose(1,2),(p,0))\n    return m(z).transpose(1,2)\n",
+        "tests": "m=torch.nn.Conv1d(2,4,3,dilation=2,padding=0)\nx=torch.randn(2,8,2)\na=causal_conv(x,m)\ny=x.clone()\ny[:,5:]+=99\nassert a.shape==(2,8,4)\nassert torch.allclose(a[:,:5],causal_conv(y,m)[:,:5])\n",
+        "hints": [
+          "Gelecek zamanları değiştir, ön ek çıktısının sabit kaldığını test et."
+        ]
+      },
+      {
+        "phase": "debug",
+        "level": "E3",
+        "engine": "torch",
+        "title": "Hata ayıklama · Causal dilated Conv1d",
+        "prompt": "Çıktı boyutu doğru ama gelecek bilgisi sızıyor. Padding’i düzelt.",
+        "starter": "import torch\ndef causal_conv(x,m):\n    p=m.dilation[0]*(m.kernel_size[0]-1)\n    z=torch.nn.functional.pad(x.transpose(1,2),(p//2,p-p//2))\n    return m(z).transpose(1,2)\n",
+        "solution": "import torch\ndef causal_conv(x,m):\n    p=m.dilation[0]*(m.kernel_size[0]-1)\n    z=torch.nn.functional.pad(x.transpose(1,2),(p,0))\n    return m(z).transpose(1,2)\n",
+        "tests": "m=torch.nn.Conv1d(2,4,3,dilation=2,padding=0)\nx=torch.randn(2,8,2)\na=causal_conv(x,m)\ny=x.clone()\ny[:,5:]+=99\nassert a.shape==(2,8,4)\nassert torch.allclose(a[:,:5],causal_conv(y,m)[:,:5])\n",
+        "hints": [
+          "Gelecek zamanları değiştir, ön ek çıktısının sabit kaldığını test et."
+        ]
+      }
+    ],
+    "project": "TCN ve RNN kıyası",
+    "tasks": [
+      "Gecikmeli sinyal tahmini için sentetik seri üret.",
+      "Causal TCN ve vanilla RNN’i aynı train/validation bölümüyle eğit.",
+      "Prefix invariance ve tam dizi/tek adım throughput ölçümlerini ekle."
+    ],
+    "engineering": [
+      "Zaman serisi validasyon bölümü eğitim sonrasından gelsin.",
+      "Yerel ölçümde warmup ve thread sayısını sabitle."
+    ],
+    "takeaways": [
+      "Sol-only padding causality sağlar.",
+      "Seri recurrence ve konvolüsyon farklı streaming state maliyetleri taşır."
+    ],
+    "references": [
+      {
+        "title": "TCN değerlendirmesi",
+        "url": "https://arxiv.org/abs/1803.01271"
+      },
+      {
+        "title": "Conv1d",
+        "url": "https://docs.pytorch.org/docs/stable/generated/torch.nn.Conv1d.html"
+      }
+    ],
+    "review": "Uygulamayı yardım almadan tekrar yaz. Elle hesapladığın küçük örneği, referans çıktıyı ve bir sınır durumu sınamasını birlikte kaydet."
+  },
+  "22.1": {
+    "title": "Query, key, value ve similarity-based retrieval",
+    "lead": "Bir sorgunun küçük bir anahtar-değer koleksiyonundan hangi bilgiyi çektiğini elle ve tensör koduyla izle.",
+    "goals": [
+      "Query, key ve value rollerini ayır.",
+      "QKᵀ skorları ve ağırlıklı V toplamasını yaz.",
+      "Q ve K uzunluklarının farklı olabileceğini doğrula."
+    ],
+    "prior": [
+      "5.3",
+      "9.1",
+      "21.1"
+    ],
+    "refresh": "İlk anahtar daha yüksek skor alır.",
+    "scenario": "Bir sorgunun küçük bir anahtar-değer koleksiyonundan hangi bilgiyi çektiğini elle ve tensör koduyla izle.",
+    "intuition": [
+      [
+        "Q=[1,0], K=[[1,0],[0,1]]",
+        "İlk anahtar daha yüksek skor alır."
+      ],
+      [
+        "Yüksek skor ve farklı value",
+        "Çıktı skorun kendisi yerine seçilen value yönüne yaklaşır."
+      ]
+    ],
+    "sections": [
+      [
+        "Şekil",
+        "Q [B,Lq,Dk], K [B,Lk,Dk], V [B,Lk,Dv]. Q @ K.transpose(−2,−1) [B,Lq,Lk] üretir. Her sorgu için son boyutta normalize edilir."
+      ],
+      [
+        "Bilgi çekme",
+        "Q ne arandığını, K eşleşme ölçütünün hangi içeriğine karşı bakıldığını, V taşınacak içeriği temsil eder. Bir token’dan ayrı öğrenilebilir projeksiyonlar çıkabilir."
+      ],
+      [
+        "Uç durum",
+        "Tüm anahtar skorları eşitse attention aynı ağırlığı dağıtır. Tek anahtar varsa her query o value’yu alır. Dv, Dk’den farklı olabilir."
+      ],
+      [
+        "Yorum",
+        "Attention ağırlığını retrieval incelemesi için görselleştir, nedensel önem çıkarımı için tek başına kullanma. Değer projeksiyonu ve sonraki katmanlar sonuç üzerinde etkilidir."
+      ]
+    ],
+    "api": [
+      {
+        "name": "torch.matmul",
+        "signature": "matmul(input,other)",
+        "contract": "Son iki eksende matris çarpımı, önde broadcast.",
+        "example": "import torch\nq=torch.ones(2,3,4)\nk=torch.ones(2,5,4)\nassert (q@k.transpose(-2,-1)).shape==(2,3,5)",
+        "edge": "K’nin token ve feature eksenlerini yer değiştir.",
+        "alternatives": "torch.einsum(\"bid,bjd->bij\",q,k).",
+        "url": "https://docs.pytorch.org/docs/stable/generated/torch.matmul.html",
+        "depth": "D1–D4"
+      }
+    ],
+    "questions": [
+      {
+        "phase": "intuition",
+        "level": "E1",
+        "type": "single",
+        "prompt": "Q=ne arıyorum, eşleşme hangi tensörle?",
+        "answer": "1",
+        "explain": "Skor sorgu ve anahtar nokta çarpımıdır.",
+        "options": [
+          "V",
+          "K",
+          "Y"
+        ]
+      },
+      {
+        "phase": "guided",
+        "level": "E2",
+        "type": "single",
+        "prompt": "İki query, üç key, beş V özelliği için çıktı?",
+        "answer": "1",
+        "explain": "Bir çıktı her query için Dv boyutunda.",
+        "options": [
+          "3×5",
+          "2×5",
+          "2×3"
+        ]
+      },
+      {
+        "phase": "independent",
+        "level": "E3",
+        "type": "single",
+        "prompt": "Tüm skorlar eşitse ağırlıklar?",
+        "answer": "1",
+        "explain": "Softmax tekdüze olur.",
+        "options": [
+          "İlk key 1",
+          "1/Lk",
+          "Her zaman 0"
+        ]
+      },
+      {
+        "phase": "debug",
+        "level": "E3",
+        "type": "single",
+        "prompt": "Ağırlıkların satır toplamı 1 değil. Hangi eksen?",
+        "answer": "1",
+        "explain": "Her query anahtar ağırlıklarını normalize eder.",
+        "options": [
+          "Batch",
+          "Key ekseni",
+          "Value feature"
+        ]
+      },
+      {
+        "phase": "mastery",
+        "level": "E4",
+        "type": "single",
+        "prompt": "V uzunluğu hangi diziyle eşleşir?",
+        "answer": "1",
+        "explain": "Her anahtarın eşlenmiş bir değeri vardır.",
+        "options": [
+          "Q",
+          "K",
+          "Dk"
+        ]
+      }
+    ],
+    "exercises": [
+      {
+        "phase": "micro",
+        "level": "E1",
+        "engine": "python",
+        "title": "Boyut ve indeks alıştırması",
+        "prompt": "Eş boyutlu iki vektörün nokta çarpımını döndür.",
+        "starter": "def dot(a,b):\n    raise NotImplementedError\n",
+        "solution": "def dot(a,b):\n    return sum(x*y for x,y in zip(a,b))\n",
+        "tests": "assert dot([1,0],[1,0])==1\nassert dot([1,0],[0,1])==0\n",
+        "hints": [
+          "Aynı indeksleri çarpıp topla."
+        ]
+      },
+      {
+        "phase": "independent",
+        "level": "E3",
+        "engine": "torch",
+        "title": "Anahtar-değer retrieval",
+        "prompt": "Q, K, V batch tensörleri ile ölçeklemesiz softmax retrieval yaz. (y,weights) döndür.",
+        "starter": "import torch\ndef retrieve(q,k,v):\n    raise NotImplementedError\n",
+        "solution": "import torch\ndef retrieve(q,k,v):\n    scores=q@k.transpose(-2,-1)\n    w=scores.softmax(-1)\n    return w@v,w\n",
+        "tests": "q=torch.tensor([[[10.,0.],[0.,10.]]])\nk=torch.tensor([[[1.,0.],[0.,1.],[0.,0.]]])\nv=torch.tensor([[[1.],[5.],[-7.]]])\ny,w=retrieve(q,k,v)\nassert y.shape==(1,2,1) and w.shape==(1,2,3)\nassert torch.allclose(w.sum(-1),torch.ones(1,2))\nassert torch.allclose(y,torch.tensor([[[1.],[5.]]]),atol=.001)\n",
+        "hints": [
+          "Son skor ekseni anahtar tokenlarıdır."
+        ]
+      },
+      {
+        "phase": "debug",
+        "level": "E3",
+        "engine": "torch",
+        "title": "Hata ayıklama · Anahtar-değer retrieval",
+        "prompt": "Softmax her sorgu için anahtarlar üzerinden çalışmalı.",
+        "starter": "import torch\ndef retrieve(q,k,v):\n    scores=q@k.transpose(-2,-1)\n    w=scores.softmax(-2)\n    return w@v,w\n",
+        "solution": "import torch\ndef retrieve(q,k,v):\n    scores=q@k.transpose(-2,-1)\n    w=scores.softmax(-1)\n    return w@v,w\n",
+        "tests": "q=torch.tensor([[[10.,0.],[0.,10.]]])\nk=torch.tensor([[[1.,0.],[0.,1.],[0.,0.]]])\nv=torch.tensor([[[1.],[5.],[-7.]]])\ny,w=retrieve(q,k,v)\nassert y.shape==(1,2,1) and w.shape==(1,2,3)\nassert torch.allclose(w.sum(-1),torch.ones(1,2))\nassert torch.allclose(y,torch.tensor([[[1.],[5.]]]),atol=.001)\n",
+        "hints": [
+          "Son skor ekseni anahtar tokenlarıdır."
+        ]
+      }
+    ],
+    "project": "Sözlük retrieval laboratuvarı",
+    "tasks": [
+      "Üç anahtar ve farklı Dv değerler kur.",
+      "Query yönü değişince skor ve çıktı tablosu üret.",
+      "Tek anahtar ve eşit skor durumlarını sınamaya ekle."
+    ],
+    "engineering": [
+      "Görselleştirmede skor, ağırlık ve çıktı eksenlerini etiketle.",
+      "Kare olmayan dizilerle eksen hatalarını ortaya çıkar."
+    ],
+    "takeaways": [
+      "Query başına ağırlıklar key üzerinden normalize edilir.",
+      "Value uzunluğu key, çıktı uzunluğu query ile eşleşir."
+    ],
+    "references": [
+      {
+        "title": "Attention Is All You Need",
+        "url": "https://arxiv.org/abs/1706.03762"
+      },
+      {
+        "title": "Matmul",
+        "url": "https://docs.pytorch.org/docs/stable/generated/torch.matmul.html"
+      }
+    ],
+    "review": "Uygulamayı yardım almadan tekrar yaz. Elle hesapladığın küçük örneği, referans çıktıyı ve bir sınır durumu sınamasını birlikte kaydet."
+  },
+  "22.2": {
+    "title": "Scaled dot-product attention from scratch",
+    "lead": "Scaled dot-product attention işlemini PyTorch primitifleriyle kur. Ölçeğin skor varyansına, softmax’ın da dağılıma etkisini ölç.",
+    "goals": [
+      "Dk ile ölçekleme gerekçesini kur.",
+      "Stabil softmax’ı ve float64 referansı uygula.",
+      "PyTorch SDPA ile ileri ve geri parite testi yaz."
+    ],
+    "prior": [
+      "10.2",
+      "22.1"
+    ],
+    "refresh": "Skorların standart sapması kaba varsayımla 8× büyüyebilir. Bölme 8’dir.",
+    "scenario": "Scaled dot-product attention işlemini PyTorch primitifleriyle kur. Ölçeğin skor varyansına, softmax’ın da dağılıma etkisini ölç.",
+    "intuition": [
+      [
+        "Dk=64",
+        "Skorların standart sapması kaba varsayımla 8× büyüyebilir. Bölme 8’dir."
+      ],
+      [
+        "[1000,1000]",
+        "Maksimumu çıkarmak eşit olasılıkları koruyup üstel taşmayı önler."
+      ]
+    ],
+    "sections": [
+      [
+        "Ölçek",
+        "Bağımsız, sıfır ortalamalı, birim varyanslı q ve k altında dot product varyansı Dk ile büyür. Standart sapma √Dk olur. Bu gerekçe başlangıç ve ölçek sezgisidir; gerçek projeksiyonlar bağımsız olmak zorunda değildir."
+      ],
+      [
+        "Stabilizasyon",
+        "s−max(s) üzerinden exp ve toplam al. torch.softmax sayısal ayrıntıları yönetir. Float16 ve bfloat16’da uzun dizilerle sütun farkları tolere edilerek kontrol edilir."
+      ],
+      [
+        "Tensör akışı",
+        "[B,H,Lq,D] × [B,H,D,Lk] → [B,H,Lq,Lk] → aynı skor eksenleri → [B,H,Lq,Dv]. Maske uygulaması sonraki derstedir."
+      ],
+      [
+        "Parite",
+        "Dropout’u 0’a al ve aynı dtype, scale, mask ile karşılaştır. Yalnız y değil q, k ve v gradient’lerinde de rtol/atol ölç."
+      ]
+    ],
+    "api": [
+      {
+        "name": "torch.nn.functional.scaled_dot_product_attention",
+        "signature": "scaled_dot_product_attention(query,key,value,attn_mask=None,dropout_p=0.0,is_causal=False)",
+        "contract": "Ölçek, opsiyonel maske ve ağırlıklı V toplamı.",
+        "example": "import torch\nq=torch.rand(2,3,4,8)\nk=torch.rand(2,3,5,8)\nv=torch.rand(2,3,5,6)\nassert torch.nn.functional.scaled_dot_product_attention(q,k,v).shape==(2,3,4,6)",
+        "edge": "Geri dönen tensör output’tur. Attention ağırlıklarını ayrı döndürmez.",
+        "alternatives": "Parite veya görselleştirme için açık matmul ve softmax.",
+        "url": "https://docs.pytorch.org/docs/stable/generated/torch.nn.functional.scaled_dot_product_attention.html",
+        "depth": "D1–D4"
+      }
+    ],
+    "questions": [
+      {
+        "phase": "intuition",
+        "level": "E1",
+        "type": "single",
+        "prompt": "Dk=64 için ölçek çarpanı?",
+        "answer": "1",
+        "explain": "√64=8 ile böl.",
+        "options": [
+          "1/64",
+          "1/8",
+          "8"
+        ]
+      },
+      {
+        "phase": "guided",
+        "level": "E2",
+        "type": "single",
+        "prompt": "Softmax öncesi satır maksimumunu çıkarmak?",
+        "answer": "1",
+        "explain": "Ortak çarpan normalizasyonla gider.",
+        "options": [
+          "Olasılığı değiştirir",
+          "Olasılığı koruyup overflow riskini azaltır",
+          "Tüm girdileri pozitif yapar"
+        ]
+      },
+      {
+        "phase": "independent",
+        "level": "E3",
+        "type": "single",
+        "prompt": "Skor tensörünün son iki boyutu?",
+        "answer": "1",
+        "explain": "Her query/key çiftine bir skor.",
+        "options": [
+          "Dk,Dv",
+          "Lq,Lk",
+          "Lk,Dv"
+        ]
+      },
+      {
+        "phase": "debug",
+        "level": "E3",
+        "type": "single",
+        "prompt": "SDPA paritesinde dropout ne olmalı?",
+        "answer": "1",
+        "explain": "Stokastik farkı kaldır.",
+        "options": [
+          "0.9",
+          "0",
+          "Mode’a bağlı varsayılsın"
+        ]
+      },
+      {
+        "phase": "mastery",
+        "level": "E4",
+        "type": "single",
+        "prompt": "İleri çıktılarla birlikte ne sınanır?",
+        "answer": "1",
+        "explain": "Geri geçişin de referansla uyumu gerekir.",
+        "options": [
+          "Vocab ID",
+          "Q,K,V gradient’leri",
+          "Yalnız runtime adı"
+        ]
+      }
+    ],
+    "exercises": [
+      {
+        "phase": "micro",
+        "level": "E1",
+        "engine": "python",
+        "title": "Boyut ve indeks alıştırması",
+        "prompt": "Boş olmayan liste için stabil softmax yaz.",
+        "starter": "def stable_probs(values):\n    raise NotImplementedError\n",
+        "solution": "def stable_probs(values):\n    import math\n    m=max(values)\n    numerators=[math.exp(x-m) for x in values]\n    return [x/sum(numerators) for x in numerators]\n",
+        "tests": "assert stable_probs([1000,1000])==[.5,.5]\nassert stable_probs([-10000,0])==[0.,1.]\n",
+        "hints": [
+          "Üstelin girdisinden maksimumu düş."
+        ]
+      },
+      {
+        "phase": "independent",
+        "level": "E3",
+        "engine": "torch",
+        "title": "Scaled Attention ve gradient",
+        "prompt": "Q,K,V son iki ekseni token ve özellik olan tensörler. Maskesiz attention döndür.",
+        "starter": "import torch\ndef sdpa_ref(q,k,v):\n    raise NotImplementedError\n",
+        "solution": "import torch\ndef sdpa_ref(q,k,v):\n    logits=(q@k.transpose(-2,-1))/(q.shape[-1]**0.5)\n    return logits.softmax(dim=-1)@v\n",
+        "tests": "torch.manual_seed(8)\nq=torch.randn(2,3,4,8,dtype=torch.double,requires_grad=True)\nk=torch.randn(2,3,5,8,dtype=torch.double,requires_grad=True)\nv=torch.randn(2,3,5,6,dtype=torch.double,requires_grad=True)\na=sdpa_ref(q,k,v)\nb=torch.nn.functional.scaled_dot_product_attention(q,k,v)\nassert torch.allclose(a,b,atol=1e-10)\nassert all(torch.allclose(x,y,atol=1e-10) for x,y in zip(torch.autograd.grad(a.square().sum(),(q,k,v)),torch.autograd.grad(b.square().sum(),(q,k,v))))\n",
+        "hints": [
+          "Boyut Q’nun son özellik eksenidir, anahtar sayısı değildir."
+        ]
+      },
+      {
+        "phase": "debug",
+        "level": "E3",
+        "engine": "torch",
+        "title": "Hata ayıklama · Scaled Attention ve gradient",
+        "prompt": "Anahtar uzunluğuyla yapılan ölçekleme parity testini bozuyor.",
+        "starter": "import torch\ndef sdpa_ref(q,k,v):\n    logits=(q@k.transpose(-2,-1))/(k.shape[-2]**0.5)\n    return logits.softmax(dim=-1)@v\n",
+        "solution": "import torch\ndef sdpa_ref(q,k,v):\n    logits=(q@k.transpose(-2,-1))/(q.shape[-1]**0.5)\n    return logits.softmax(dim=-1)@v\n",
+        "tests": "torch.manual_seed(8)\nq=torch.randn(2,3,4,8,dtype=torch.double,requires_grad=True)\nk=torch.randn(2,3,5,8,dtype=torch.double,requires_grad=True)\nv=torch.randn(2,3,5,6,dtype=torch.double,requires_grad=True)\na=sdpa_ref(q,k,v)\nb=torch.nn.functional.scaled_dot_product_attention(q,k,v)\nassert torch.allclose(a,b,atol=1e-10)\nassert all(torch.allclose(x,y,atol=1e-10) for x,y in zip(torch.autograd.grad(a.square().sum(),(q,k,v)),torch.autograd.grad(b.square().sum(),(q,k,v))))\n",
+        "hints": [
+          "Boyut Q’nun son özellik eksenidir, anahtar sayısı değildir."
+        ]
+      }
+    ],
+    "project": "SDPA referans defteri",
+    "tasks": [
+      "Dk 8,32,128 için rastgele q,k skor varyansını ölç.",
+      "Ölçekli ve ölçeklemesiz softmax dağılımını çiz.",
+      "Double, float32 ve desteklenen düşük hassaslık için hata tablosu üret."
+    ],
+    "engineering": [
+      "Önce küçük double referansı kur, sonra karma hassaslığa geç.",
+      "Aynı upstream gradient’i iki yola uygula."
+    ],
+    "takeaways": [
+      "Ölçek Dk’ye bağlıdır.",
+      "Parite değer ve gradient için ayrı kontrol edilir."
+    ],
+    "references": [
+      {
+        "title": "PyTorch SDPA",
+        "url": "https://docs.pytorch.org/docs/stable/generated/torch.nn.functional.scaled_dot_product_attention.html"
+      },
+      {
+        "title": "Attention makalesi",
+        "url": "https://arxiv.org/abs/1706.03762"
+      }
+    ],
+    "review": "Uygulamayı yardım almadan tekrar yaz. Elle hesapladığın küçük örneği, referans çıktıyı ve bir sınır durumu sınamasını birlikte kaydet."
+  },
+  "22.3": {
+    "title": "Attention masks, causal masking ve padding masks",
+    "lead": "Bir dil modeli batch’inde causal ve key-padding maskesini birlikte uygula. Maskelerin bool konvansiyonunu ve boş satır davranışını sına.",
+    "goals": [
+      "Causal ve padding izin matrislerinin birleşimini yaz.",
+      "SDPA ve MultiheadAttention bool semantiğini ayırt et.",
+      "Tamamen maskeli query için güvenli çıktı üret."
+    ],
+    "prior": [
+      "21.1",
+      "22.2"
+    ],
+    "refresh": "Causal maske j=0 ve j=1 anahtarlarına izin verir.",
+    "scenario": "Bir dil modeli batch’inde causal ve key-padding maskesini birlikte uygula. Maskelerin bool konvansiyonunu ve boş satır davranışını sına.",
+    "intuition": [
+      [
+        "Query i=1",
+        "Causal maske j=0 ve j=1 anahtarlarına izin verir."
+      ],
+      [
+        "İki izin kuralı",
+        "Hem geçmişte hem gerçek key token olan pozisyonlar kalır."
+      ]
+    ],
+    "sections": [
+      [
+        "İzin matrisi",
+        "A[i,j]=(j≤i) ile causal izin. Key padding [B,1,1,Lk] olarak broadcast edilir. İkisini bool AND ile birleştir. Padded query çıktılarını ayrıca kayıptan veya akıştan çıkar."
+      ],
+      [
+        "Kütüphane semantiği",
+        "F.scaled_dot_product_attention bool mask True=katılır. nn.MultiheadAttention bool attn_mask ve key_padding_mask True=engelle. Additive mask izinli için 0, engelli için −inf kullanabilir."
+      ],
+      [
+        "Boş satır",
+        "Softmax(−inf,…,−inf) elle yazılan sürümde NaN verir. Boş satırları softmax öncesi güvenli skorlarla değiştir ve son olasılıkları sıfırla. Bu davranışı uygulamanın mask sözleşmesinde belirt."
+      ],
+      [
+        "Cache ofseti",
+        "Lq kısa ama geçmiş K uzun olduğunda query konumlarını mutlak indeksle hesapla. Sol üst hizalı üçgen her cached adım için beklenen maskeyi temsil etmeyebilir."
+      ]
+    ],
+    "api": [
+      {
+        "name": "torch.Tensor.masked_fill",
+        "signature": "masked_fill(mask,value)",
+        "contract": "True konumlarını sabit değere değiştirir.",
+        "example": "import torch\nx=torch.tensor([1.,2.])\nallowed=torch.tensor([True,False])\nassert x.masked_fill(~allowed,float(\"-inf\")).softmax(-1).tolist()==[1.,0.]",
+        "edge": "PyTorch masked_fill True konumunda yazar.",
+        "alternatives": "SDPA için bool izin maskesini doğrudan ver.",
+        "url": "https://docs.pytorch.org/docs/stable/generated/torch.Tensor.masked_fill.html",
+        "depth": "D1–D4"
+      }
+    ],
+    "questions": [
+      {
+        "phase": "intuition",
+        "level": "E1",
+        "type": "single",
+        "prompt": "Causal için i=0,j=1 izinli mi?",
+        "answer": "1",
+        "explain": "Gelecek key maskelenir.",
+        "options": [
+          "Evet",
+          "Hayır",
+          "Dtype’a bağlı"
+        ]
+      },
+      {
+        "phase": "guided",
+        "level": "E2",
+        "type": "single",
+        "prompt": "SDPA bool attn_mask True ne yapar?",
+        "answer": "1",
+        "explain": "MultiheadAttention bool konvansiyonu tersidir.",
+        "options": [
+          "Engeller",
+          "İzin verir",
+          "Dtype değiştirir"
+        ]
+      },
+      {
+        "phase": "independent",
+        "level": "E3",
+        "type": "single",
+        "prompt": "Causal ve key-padding nasıl birleşir?",
+        "answer": "1",
+        "explain": "İki koşul birden sağlanmalı.",
+        "options": [
+          "OR",
+          "AND",
+          "XOR"
+        ]
+      },
+      {
+        "phase": "debug",
+        "level": "E3",
+        "type": "single",
+        "prompt": "Tamamen kapalı satır softmax sonucu?",
+        "answer": "1",
+        "explain": "Tüm exp değerleri 0, toplam 0 olabilir.",
+        "options": [
+          "Kesin 0",
+          "NaN oluşabilir",
+          "Kesin 1"
+        ]
+      },
+      {
+        "phase": "mastery",
+        "level": "E4",
+        "type": "single",
+        "prompt": "KV cache ile causal maske için gerekli bilgi?",
+        "answer": "1",
+        "explain": "Lq=1 adımında geçmiş görülebilmeli.",
+        "options": [
+          "Etiket adı",
+          "Mutlak query/key konumları",
+          "Dropout seed’i"
+        ]
+      }
+    ],
+    "exercises": [
+      {
+        "phase": "micro",
+        "level": "E1",
+        "engine": "python",
+        "title": "Boyut ve indeks alıştırması",
+        "prompt": "Causal offset ve key-padding izinlerini birleştir.",
+        "starter": "def allowed(i,key_valid,offset):\n    raise NotImplementedError\n",
+        "solution": "def allowed(i,key_valid,offset):\n    return [ok and j<=i+offset for j,ok in enumerate(key_valid)]\n",
+        "tests": "assert allowed(1,[True,False,True],0)==[True,False,False]\nassert allowed(0,[True,True,True],2)==[True,True,True]\n",
+        "hints": [
+          "Sorgu mutlak konumu i+offset."
+        ]
+      },
+      {
+        "phase": "independent",
+        "level": "E3",
+        "engine": "torch",
+        "title": "Boş satırı güvenli softmax",
+        "prompt": "scores ve broadcast edilebilir bool allowed. Sıfır izinli satırda 0, diğerlerinde key ekseninde olasılık döndür.",
+        "starter": "import torch\ndef masked_probs(scores,allowed):\n    raise NotImplementedError\n",
+        "solution": "import torch\ndef masked_probs(scores,allowed):\n    masked=scores.masked_fill(~allowed,float(\"-inf\"))\n    valid=allowed.any(dim=-1,keepdim=True)\n    safe=torch.where(valid,masked,torch.zeros_like(masked))\n    return safe.softmax(-1).masked_fill(~allowed,0)\n",
+        "tests": "x=torch.tensor([[1.,3.,5.],[2.,4.,6.]],requires_grad=True)\nm=torch.tensor([[True,False,True],[False,False,False]])\np=masked_probs(x,m)\nassert torch.isfinite(p).all() and torch.equal(p[1],torch.zeros(3))\nassert p[0,1]==0 and torch.allclose(p[0].sum(),torch.tensor(1.))\np.square().sum().backward()\nassert torch.isfinite(x.grad).all()\n",
+        "hints": [
+          "Satırı softmax öncesinde güvenli yap; sonrasında NaN maskesi gradient’i kurtarmayabilir."
+        ]
+      },
+      {
+        "phase": "debug",
+        "level": "E3",
+        "engine": "torch",
+        "title": "Hata ayıklama · Boş satırı güvenli softmax",
+        "prompt": "Tamamen kapalı satırda NaN üreten softmax’ı düzelt.",
+        "starter": "import torch\ndef masked_probs(scores,allowed):\n    return scores.masked_fill(~allowed,float(\"-inf\")).softmax(-1)\n",
+        "solution": "import torch\ndef masked_probs(scores,allowed):\n    masked=scores.masked_fill(~allowed,float(\"-inf\"))\n    valid=allowed.any(dim=-1,keepdim=True)\n    safe=torch.where(valid,masked,torch.zeros_like(masked))\n    return safe.softmax(-1).masked_fill(~allowed,0)\n",
+        "tests": "x=torch.tensor([[1.,3.,5.],[2.,4.,6.]],requires_grad=True)\nm=torch.tensor([[True,False,True],[False,False,False]])\np=masked_probs(x,m)\nassert torch.isfinite(p).all() and torch.equal(p[1],torch.zeros(3))\nassert p[0,1]==0 and torch.allclose(p[0].sum(),torch.tensor(1.))\np.square().sum().backward()\nassert torch.isfinite(x.grad).all()\n",
+        "hints": [
+          "Satırı softmax öncesinde güvenli yap; sonrasında NaN maskesi gradient’i kurtarmayabilir."
+        ]
+      }
+    ],
+    "project": "Maske parite paketi",
+    "tasks": [
+      "Bool ve additive maske üret.",
+      "Padding ve causal koşulları birleştirerek SDPA ile ileri parite bak.",
+      "Tam kapalı satır ve bir token’lık cached query örneği ekle."
+    ],
+    "engineering": [
+      "Maskenin konvansiyonunu sarmalayıcı girişinde açıkça adlandır.",
+      "Maskeden çıkan query’leri de loss sözleşmesine göre işle."
+    ],
+    "takeaways": [
+      "Maske eksenlerini ve True anlamını isimlendir.",
+      "Cached decode’da mutlak konum kontrolü yap."
+    ],
+    "references": [
+      {
+        "title": "SDPA maske sözleşmesi",
+        "url": "https://docs.pytorch.org/docs/stable/generated/torch.nn.functional.scaled_dot_product_attention.html"
+      },
+      {
+        "title": "MultiheadAttention",
+        "url": "https://docs.pytorch.org/docs/stable/generated/torch.nn.MultiheadAttention.html"
+      }
+    ],
+    "review": "Uygulamayı yardım almadan tekrar yaz. Elle hesapladığın küçük örneği, referans çıktıyı ve bir sınır durumu sınamasını birlikte kaydet."
+  },
+  "22.4": {
+    "title": "Multi-head attention, MQA ve GQA",
+    "lead": "Çok başlı, çok sorgulu ve gruplu sorgu attention’da baş eşlemesini elle kur. Aynı sequence boylarında KV cache maliyetini karşılaştır.",
+    "goals": [
+      "Head split ve merge şekillerini uygula.",
+      "MHA, MQA ve GQA için Hq/Hkv ayarını tanımla.",
+      "Hafıza formülü ve baş eşlemesini doğrula."
+    ],
+    "prior": [
+      "9.1",
+      "22.2",
+      "22.3"
+    ],
+    "refresh": "İlk dört query head ilk K/V head’i, sonraki dört ikinciyi paylaşabilir.",
+    "scenario": "Çok başlı, çok sorgulu ve gruplu sorgu attention’da baş eşlemesini elle kur. Aynı sequence boylarında KV cache maliyetini karşılaştır.",
+    "intuition": [
+      [
+        "8 query, 2 key/value head",
+        "İlk dört query head ilk K/V head’i, sonraki dört ikinciyi paylaşabilir."
+      ],
+      [
+        "MQA",
+        "Tüm query head’ler aynı K/V head’e bakar."
+      ]
+    ],
+    "sections": [
+      [
+        "Heads",
+        "X [B,L,Dmodel] → Q [B,Hq,L,Dh]. Wq ve Wo, query başlarını bağımsız projekte edip birleştirir. K,V baş sayısı GQA’da daha küçük olabilir."
+      ],
+      [
+        "Üç seçenek",
+        "MHA Hkv=Hq. MQA Hkv=1. GQA 1<Hkv<Hq, Hq % Hkv=0. Referansta repeat_interleave KV head’leri grup boyu kadar çoğaltabilir."
+      ],
+      [
+        "Cache",
+        "Aynı key/value head dim ve dtype ile tek katman için 2×B×L×Hkv×Dh×bytes. Tüm katmanlar için bu değer eklenir. GQA hızlı yolda K/V kopyası oluşturmayan uygulamadan yararlanır."
+      ],
+      [
+        "Tasarım",
+        "Projeksiyon sayısı, model kalitesi ve hız birlikte ölçülür. Gerçek hız kernel ve donanıma bağlıdır. Head maskesinin [B,Hq,Lq,Lk] ile broadcast uyumu test edilir."
+      ]
+    ],
+    "api": [
+      {
+        "name": "torch.repeat_interleave",
+        "signature": "repeat_interleave(input,repeats,dim=None)",
+        "contract": "Bir öğeyi veya eksen dilimini art arda tekrarlar.",
+        "example": "import torch\nx=torch.tensor([1,2])\nassert torch.repeat_interleave(x,3,dim=0).tolist()==[1,1,1,2,2,2]",
+        "edge": "repeat(3) dizinin tamamını tekrarlar ve başka bir eşleme oluşturur.",
+        "alternatives": "SDPA enable_gqa için runtime desteği ve constraints’i kontrol et.",
+        "url": "https://docs.pytorch.org/docs/stable/generated/torch.repeat_interleave.html",
+        "depth": "D1–D4"
+      }
+    ],
+    "questions": [
+      {
+        "phase": "intuition",
+        "level": "E1",
+        "type": "single",
+        "prompt": "MQA’da kaç KV head vardır?",
+        "answer": "1",
+        "explain": "Query’ler aynı K ve V başını paylaşır.",
+        "options": [
+          "Hq",
+          "1",
+          "0"
+        ]
+      },
+      {
+        "phase": "guided",
+        "level": "E2",
+        "type": "single",
+        "prompt": "Hq=12,Hkv=3 için grup boyu?",
+        "answer": "1",
+        "explain": "12/3=4.",
+        "options": [
+          "3",
+          "4",
+          "12"
+        ]
+      },
+      {
+        "phase": "independent",
+        "level": "E3",
+        "type": "single",
+        "prompt": "Cache bellek tasarrufu hangi head sayısı ile ölçeklenir?",
+        "answer": "1",
+        "explain": "Saklananlar yalnız K ve V.",
+        "options": [
+          "Hq",
+          "Hkv",
+          "Yalnız vocab"
+        ]
+      },
+      {
+        "phase": "debug",
+        "level": "E3",
+        "type": "single",
+        "prompt": "repeat çıktısı [1,7,1,7] oldu, hedef [1,1,7,7]. Çözüm?",
+        "answer": "1",
+        "explain": "Art arda tekrar grup eşlemesini korur.",
+        "options": [
+          "Transpose token",
+          "repeat_interleave",
+          "Pad başı"
+        ]
+      },
+      {
+        "phase": "mastery",
+        "level": "E4",
+        "type": "single",
+        "prompt": "Hq=10,Hkv=3 ile eşit gruplar?",
+        "answer": "1",
+        "explain": "Hq, Hkv’ye tam bölünmelidir.",
+        "options": [
+          "Geçerli",
+          "Geçersiz",
+          "Dtype seçimine bağlı"
+        ]
+      }
+    ],
+    "exercises": [
+      {
+        "phase": "micro",
+        "level": "E1",
+        "engine": "python",
+        "title": "Boyut ve indeks alıştırması",
+        "prompt": "K ve V için tek katman cache byte sayısını hesapla.",
+        "starter": "def kv_bytes(b,l,h,d,itemsize):\n    raise NotImplementedError\n",
+        "solution": "def kv_bytes(b,l,h,d,itemsize):\n    return 2*b*l*h*d*itemsize\n",
+        "tests": "assert kv_bytes(2,16,2,8,2)==2048\n",
+        "hints": [
+          "İki tensör saklanır."
+        ]
+      },
+      {
+        "phase": "independent",
+        "level": "E3",
+        "engine": "torch",
+        "title": "GQA head eşleme",
+        "prompt": "Q [B,Hq,Lq,D], K/V [B,Hkv,Lk,D]. Hq, Hkv katı. Tekrarlı KV ile SDPA çağır.",
+        "starter": "import torch\ndef grouped(q,k,v):\n    raise NotImplementedError\n",
+        "solution": "import torch\ndef grouped(q,k,v):\n    group=q.shape[1]//k.shape[1]\n    k=k.repeat_interleave(group,dim=1)\n    v=v.repeat_interleave(group,dim=1)\n    return torch.nn.functional.scaled_dot_product_attention(q,k,v)\n",
+        "tests": "q=torch.zeros(1,4,3,5)\nk=torch.zeros(1,2,2,5)\nv=torch.tensor([1.,7.]).view(1,2,1,1).expand(1,2,2,5)\ny=grouped(q,k,v)\nassert y.shape==(1,4,3,5)\nassert y[0,:,0,0].tolist()==[1.,1.,7.,7.]\n",
+        "hints": [
+          "Her K/V head’i arka arkaya group defa görünür."
+        ]
+      },
+      {
+        "phase": "debug",
+        "level": "E3",
+        "engine": "torch",
+        "title": "Hata ayıklama · GQA head eşleme",
+        "prompt": "Head sıralamasında alternating tekrar hatasını düzelt.",
+        "starter": "import torch\ndef grouped(q,k,v):\n    group=q.shape[1]//k.shape[1]\n    k=k.repeat(1,group,1,1)\n    v=v.repeat(1,group,1,1)\n    return torch.nn.functional.scaled_dot_product_attention(q,k,v)\n",
+        "solution": "import torch\ndef grouped(q,k,v):\n    group=q.shape[1]//k.shape[1]\n    k=k.repeat_interleave(group,dim=1)\n    v=v.repeat_interleave(group,dim=1)\n    return torch.nn.functional.scaled_dot_product_attention(q,k,v)\n",
+        "tests": "q=torch.zeros(1,4,3,5)\nk=torch.zeros(1,2,2,5)\nv=torch.tensor([1.,7.]).view(1,2,1,1).expand(1,2,2,5)\ny=grouped(q,k,v)\nassert y.shape==(1,4,3,5)\nassert y[0,:,0,0].tolist()==[1.,1.,7.,7.]\n",
+        "hints": [
+          "Her K/V head’i arka arkaya group defa görünür."
+        ]
+      }
+    ],
+    "project": "Head ve cache karşılaştırması",
+    "tasks": [
+      "Hq sabitken Hkv=Hq,Hq/2,1 için teorik cache’i hesapla.",
+      "En az iki Lq/Lk için explicit repeat ile SDPA paritesini kontrol et.",
+      "Head dizilimini etiketli vektörle doğrula."
+    ],
+    "engineering": [
+      "Cache saklama maliyetini geçici repeat bellek maliyetinden ayır.",
+      "Hız tablosunda backend ve aygıtı kaydet."
+    ],
+    "takeaways": [
+      "GQA, query gruplarına ortak K/V başları bağlar.",
+      "Cache byte hesabı katman, batch, token ve dtype içerir."
+    ],
+    "references": [
+      {
+        "title": "GQA makalesi",
+        "url": "https://arxiv.org/abs/2305.13245"
+      },
+      {
+        "title": "SDPA GQA",
+        "url": "https://docs.pytorch.org/docs/stable/generated/torch.nn.functional.scaled_dot_product_attention.html"
+      }
+    ],
+    "review": "Uygulamayı yardım almadan tekrar yaz. Elle hesapladığın küçük örneği, referans çıktıyı ve bir sınır durumu sınamasını birlikte kaydet."
+  },
+  "22.5": {
+    "title": "Cross-attention, `scaled_dot_product_attention` ve memory complexity",
+    "lead": "Decoder query’lerini encoder belleğine bağla. Lq≠Lk ile cross-attention çıktısı ve score matrisi belleğini ölç.",
+    "goals": [
+      "Self-attention ve cross-attention kaynaklarını tanımla.",
+      "Materialize edilen skor belleğini hesapla.",
+      "SDPA backend’leriyle adil benchmark çalıştır."
+    ],
+    "prior": [
+      "18.4",
+      "22.2",
+      "22.3",
+      "22.4"
+    ],
+    "refresh": "Her head için 3×20 skor üretilir.",
+    "scenario": "Decoder query’lerini encoder belleğine bağla. Lq≠Lk ile cross-attention çıktısı ve score matrisi belleğini ölç.",
+    "intuition": [
+      [
+        "Decoder üç token, encoder 20 token",
+        "Her head için 3×20 skor üretilir."
+      ],
+      [
+        "L iki kat artarsa",
+        "Kare self-attention skor alanı dört kat büyür."
+      ]
+    ],
+    "sections": [
+      [
+        "Cross-attention",
+        "Q decoder state’inden, K ve V encoder memory’den projekte edilir. Encoder padding maskesi Lk boyunca uygulanır. Cross-attention causal decoder self-attention’dan ayrı katmandır."
+      ],
+      [
+        "Karmaşıklık",
+        "Skor tensörü B×H×Lq×Lk. Naif süre O(BH Lq Lk (Dk+Dv)). Ağırlık tensörünü açıkça döndürmek bu belleği gerektirir."
+      ],
+      [
+        "Fused SDPA",
+        "Bloklu attention score/probability matrisinin tümünü global belleğe yazmadan hesaplayabilir. Kernel seçimi cihaz, dtype, head size, mask ve sürüme bağlıdır."
+      ],
+      [
+        "Ölçüm",
+        "Warmup, inference_mode, dropout=0 ve uygun cuda synchronize ile ölç. Median/p95 ve gerçek peak memory’yi ver. CPU ile GPU verilerini ayrı tablolarda raporla."
+      ]
+    ],
+    "api": [
+      {
+        "name": "torch.nn.attention.sdpa_kernel",
+        "signature": "sdpa_kernel(backends) → context manager",
+        "contract": "İzin verilen SDPA backend’lerini deney kapsamına alır.",
+        "example": "",
+        "edge": "Belirli bir backend verilen shape ve aygıtta desteklenmeyebilir.",
+        "alternatives": "Varsayılan kernel seçimi ile taşınabilir benchmark yap.",
+        "url": "https://docs.pytorch.org/docs/stable/generated/torch.nn.attention.sdpa_kernel.html",
+        "depth": "D1–D2"
+      }
+    ],
+    "questions": [
+      {
+        "phase": "intuition",
+        "level": "E1",
+        "type": "single",
+        "prompt": "Cross-attention’da key ve value kaynağı?",
+        "answer": "1",
+        "explain": "Query decoder’dan gelir.",
+        "options": [
+          "Decoder output her zaman",
+          "Encoder belleği",
+          "Loss"
+        ]
+      },
+      {
+        "phase": "guided",
+        "level": "E2",
+        "type": "single",
+        "prompt": "Skor shape son iki ekseni?",
+        "answer": "1",
+        "explain": "Her query satırı tüm key’leri puanlar.",
+        "options": [
+          "Dk,Dv",
+          "Lq,Lk",
+          "Lk,Lq"
+        ]
+      },
+      {
+        "phase": "independent",
+        "level": "E3",
+        "type": "single",
+        "prompt": "Self-attention length 128→256 score belleği?",
+        "answer": "1",
+        "explain": "İki eksen iki katına çıkar.",
+        "options": [
+          "2×",
+          "4×",
+          "8×"
+        ]
+      },
+      {
+        "phase": "debug",
+        "level": "E3",
+        "type": "single",
+        "prompt": "CUDA kernel zamanlaması aşırı kısa. Ne kontrol edilir?",
+        "answer": "1",
+        "explain": "CUDA işlemleri asenkron kuyruğa alınır.",
+        "options": [
+          "Vocab",
+          "Senkronizasyon",
+          "Etiket mapping"
+        ]
+      },
+      {
+        "phase": "mastery",
+        "level": "E4",
+        "type": "single",
+        "prompt": "Fused kernel neden daha az bellek kullanabilir?",
+        "answer": "1",
+        "explain": "Bloklu hesaplama ara tensörleri küçültür.",
+        "options": [
+          "Her zaman yaklaşık sonuç",
+          "Tam skor tensörünü global belleğe yazmaz",
+          "Yalnız CPU çalıştırır"
+        ]
+      }
+    ],
+    "exercises": [
+      {
+        "phase": "micro",
+        "level": "E1",
+        "engine": "python",
+        "title": "Boyut ve indeks alıştırması",
+        "prompt": "Yalnız açık score tensörü için byte sayısını hesapla.",
+        "starter": "def score_bytes(b,h,lq,lk,bytes_per):\n    raise NotImplementedError\n",
+        "solution": "def score_bytes(b,h,lq,lk,bytes_per):\n    return b*h*lq*lk*bytes_per\n",
+        "tests": "assert score_bytes(2,4,8,32,4)==8192\n",
+        "hints": [
+          "Bu sayı aktivasyon veya toplam bellek ölçüsü değildir."
+        ]
+      },
+      {
+        "phase": "independent",
+        "level": "E3",
+        "engine": "torch",
+        "title": "Cross-attention belleği",
+        "prompt": "Q decoder, K ve V encoder projeksiyonlarıdır. key_valid [B,Lk]. SDPA ile [B,H,Lq,Dv] üret.",
+        "starter": "import torch\ndef cross(q,k,v,key_valid):\n    raise NotImplementedError\n",
+        "solution": "import torch\ndef cross(q,k,v,key_valid):\n    mask=key_valid[:,None,None,:]\n    return torch.nn.functional.scaled_dot_product_attention(q,k,v,attn_mask=mask,dropout_p=0.0)\n",
+        "tests": "q=torch.zeros(2,1,3,4)\nk=torch.zeros(2,1,5,4)\nv=torch.ones(2,1,5,2)\nv[:,:,2:]=99\nm=torch.tensor([[True,True,False,False,False],[True,True,False,False,False]])\ny=cross(q,k,v,m)\nassert y.shape==(2,1,3,2) and torch.allclose(y,torch.ones_like(y))\n",
+        "hints": [
+          "K/V kaynağı encoder olduğu için maskenin son ekseni Lk."
+        ]
+      },
+      {
+        "phase": "debug",
+        "level": "E3",
+        "engine": "torch",
+        "title": "Hata ayıklama · Cross-attention belleği",
+        "prompt": "Padding maskesini query ekseninden key eksenine taşı.",
+        "starter": "import torch\ndef cross(q,k,v,key_valid):\n    mask=key_valid[:,None,:,None]\n    return torch.nn.functional.scaled_dot_product_attention(q,k,v,attn_mask=mask,dropout_p=0.0)\n",
+        "solution": "import torch\ndef cross(q,k,v,key_valid):\n    mask=key_valid[:,None,None,:]\n    return torch.nn.functional.scaled_dot_product_attention(q,k,v,attn_mask=mask,dropout_p=0.0)\n",
+        "tests": "q=torch.zeros(2,1,3,4)\nk=torch.zeros(2,1,5,4)\nv=torch.ones(2,1,5,2)\nv[:,:,2:]=99\nm=torch.tensor([[True,True,False,False,False],[True,True,False,False,False]])\ny=cross(q,k,v,m)\nassert y.shape==(2,1,3,2) and torch.allclose(y,torch.ones_like(y))\n",
+        "hints": [
+          "K/V kaynağı encoder olduğu için maskenin son ekseni Lk."
+        ]
+      }
+    ],
+    "project": "Attention Library",
+    "tasks": [
+      "MHA, MQA, GQA ve cross-attention arayüzü kur.",
+      "Causal/padding maskesi ve tümü maskeli satır testleri ekle.",
+      "Reference ve SDPA için gradient, latency ve score bellek tablosu üret."
+    ],
+    "engineering": [
+      "Metriklere gerçek peak allocation ve teorik skor byte değerlerini ayrı koy.",
+      "Kernel adı çıkarılamıyorsa cihaz/dtype ve etkin backends listesini raporla."
+    ],
+    "takeaways": [
+      "Cross-attention farklı Q ve KV uzunluklarını destekler.",
+      "Naif ara tensör maliyetini gerçek backend ölçümünden ayır."
+    ],
+    "references": [
+      {
+        "title": "SDPA",
+        "url": "https://docs.pytorch.org/docs/stable/generated/torch.nn.functional.scaled_dot_product_attention.html"
+      },
+      {
+        "title": "FlashAttention",
+        "url": "https://arxiv.org/abs/2205.14135"
+      }
+    ],
+    "review": "Uygulamayı yardım almadan tekrar yaz. Elle hesapladığın küçük örneği, referans çıktıyı ve bir sınır durumu sınamasını birlikte kaydet."
   }
 }

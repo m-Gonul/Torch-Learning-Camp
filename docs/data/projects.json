@@ -565,5 +565,73 @@
         "url": "https://arxiv.org/abs/1505.04597"
       }
     ]
+  },
+  "21": {
+    "data": "Tiny Shakespeare veya WikiText-2. Küçük karakter tabanlı korpusla başlayıp train, validation ve test sekanslarını bölünme sınırını aşmadan kur.",
+    "steps": [
+      "Tek vocabulary ve aynı next-token preprocessing uygula.",
+      "Vanilla RNN, LSTM ve GRU’yu tensor işlemlerinden yaz.",
+      "Native modüllerle tek adım ve çok adım gradient paritesi doğrula.",
+      "Ortak optimizer ve token bütçesiyle eğit. Truncation uzunluğunu ayrı ablation’da değiştir."
+    ],
+    "criteria": [
+      "Valid mask pad hedeflerini loss dışında tutar.",
+      "Seed başına token NLL, perplexity ve CPU/GPU throughput kaydedilir.",
+      "Her modelin parametre ve state boyutu raporlanır.",
+      "Reproducibility kaydı ve yeniden çalıştırılabilir checkpoint sağlanır."
+    ],
+    "report": [
+      "Kaynak metin ve tokenizer’ı belgeleyip aynı tokenizer içindeki PPL değerlerini karşılaştır.",
+      "Aynı genişlik ile benzer parametre bütçesini ayrı iki deney olarak değerlendir.",
+      "Gecikme ve hız metriklerini batch ve dizi uzunluğu ile birlikte ver."
+    ],
+    "links": [
+      {
+        "title": "Tiny Shakespeare kaynak metin",
+        "url": "https://github.com/karpathy/char-rnn/blob/master/data/tinyshakespeare/input.txt"
+      },
+      {
+        "title": "WikiText-2",
+        "url": "https://docs.pytorch.org/text/stable/datasets.html#wikitext-2"
+      },
+      {
+        "title": "RNN PyTorch belgesi",
+        "url": "https://docs.pytorch.org/docs/stable/generated/torch.nn.RNN.html"
+      }
+    ]
+  },
+  "22": {
+    "data": "Sentetik Q/K/V ile B,Hq,Hkv,Lq,Lk,Dk,Dv matrisi. Kare olmayan, padding’li, tümü maskeli ve bir token decode senaryolarını içerir.",
+    "steps": [
+      "MHA, MQA, GQA ve cross-attention için tek bir reference attention arayüzü kur.",
+      "Bool/additive mask, causal offset ve scale ayarlarını ayrı test et.",
+      "Dropout=0 ile SDPA output ve QKV gradient’lerini kıyasla.",
+      "Dizi uzunluğunu tarayıp latency ve peak memory ölç."
+    ],
+    "criteria": [
+      "Head eşlemesi farklı sentinel değerleriyle doğrulanır.",
+      "All-masked çıktı sıfır ve gradient sonlu.",
+      "Dtype, backend, cihaz ve tolerans raporda yer alır.",
+      "Her ölçümde aynı input shape, mask, seed ve ısınma sayısı kullanılır."
+    ],
+    "report": [
+      "Forward/backward için ayrı median değer ver.",
+      "Naif score belleği ve uygulama peak memory’sini ayır.",
+      "Desteklenmeyen backend/dtype kombinasyonlarını gözlem olarak kaydet."
+    ],
+    "links": [
+      {
+        "title": "PyTorch SDPA",
+        "url": "https://docs.pytorch.org/docs/stable/generated/torch.nn.functional.scaled_dot_product_attention.html"
+      },
+      {
+        "title": "Attention Is All You Need",
+        "url": "https://arxiv.org/abs/1706.03762"
+      },
+      {
+        "title": "GQA",
+        "url": "https://arxiv.org/abs/2305.13245"
+      }
+    ]
   }
 }
