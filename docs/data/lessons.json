@@ -15438,5 +15438,939 @@
       }
     ],
     "review": "n=7 dünya boyutu 3 iken drop_last iki durumda toplam ve benzersiz örnek sayısını hesapla."
+  },
+  "15.1": {
+    "title": "Forward, loss, backward, optimizer step ve validation",
+    "lead": "Bir sınıflandırma batch’i için çalışma adımlarını açıkça uygula. Ayrı validation adımında model ağırlıkları ve gradient’ler değişmeden loss ve örnek sayısı ölç.",
+    "goals": [
+      "Forward ile objective’i bağla.",
+      "Training ve validation state’ini ayır.",
+      "Sabit bir batch’te küçük adımla kaybın azaldığını test et."
+    ],
+    "prior": [
+      "7.3",
+      "9.1",
+      "11.2",
+      "12.1",
+      "14.2"
+    ],
+    "refresh": "Her bağımsız optimizer update’te doğru sırayı hatırla. Model ve loss arası shape/dtype sözleşmesini yaz.",
+    "scenario": "Bir sınıflandırma batch’i için çalışma adımlarını açıkça uygula. Ayrı validation adımında model ağırlıkları ve gradient’ler değişmeden loss ve örnek sayısı ölç.",
+    "intuition": [
+      [
+        "Train",
+        "zero_grad → forward → loss → backward → step."
+      ],
+      [
+        "Validation",
+        "eval → no_grad → forward → loss ve metric."
+      ],
+      [
+        "Geri dönüş",
+        "Sonraki train adımı için modelin training flag’ini geri yükle."
+      ]
+    ],
+    "sections": [
+      [
+        "Eğitim adımı",
+        "X[N,D], y[N] long, logits[N,C]. Parametreleri hazırlayıp model training modunda çağır. CE raw logits alır. Adım öncesi gradyanı temizle, backward ardından optimizer step."
+      ],
+      [
+        "Doğrulama yolu",
+        "eval, dropout/normalization davranışını ayarlar. no_grad gradyan kaydını kapatır. Optimizer step çağrılmaz ve state bozulmaz. Loss toplamı ve count kaydet, bölme sonunda ortala."
+      ],
+      [
+        "Küçük batch kontrolü",
+        "Sabit ve kolay bir veri üzerinde bir step’i bağımsız test et. Büyük LR kaybı artırabilir. Testte küçük LR ve kesin fixture ile amaçlanan yönü doğrula. Train ve validation istatistiklerini ayrı raporla."
+      ]
+    ],
+    "api": [
+      {
+        "name": "Model ve optimizer adımı",
+        "signature": "model.train() · optimizer.zero_grad(set_to_none=True)\nloss.backward() · optimizer.step()",
+        "contract": "Bağımsız training adımı. Eval yolu optimizer çalıştırmaz.",
+        "example": "import torch\nm=torch.nn.Linear(2,2)\noptimizer=torch.optim.SGD(m.parameters(),lr=.1)\noptimizer.zero_grad()\nloss=torch.nn.functional.cross_entropy(m(torch.ones(1,2)),torch.tensor([1]))\nloss.backward()\noptimizer.step()",
+        "edge": "Training adımının loss’unu float’a çevirip backward çağırma. Validation için no_grad ayrı.",
+        "alternatives": "Gradyan birikiminde zero ve step aralığını genişlet.",
+        "url": "https://docs.pytorch.org/docs/stable/generated/torch.optim.Optimizer.html",
+        "depth": "D1–D4"
+      }
+    ],
+    "questions": [
+      {
+        "phase": "intuition",
+        "level": "E1",
+        "type": "Kod sıralama",
+        "prompt": "A=zero, B=forward/loss, C=backward, D=step. Sıra?",
+        "answer": "ABCD",
+        "explain": "Doğru parametre update akışı."
+      },
+      {
+        "phase": "micro",
+        "level": "E1",
+        "type": "Boşluk doldurma",
+        "prompt": "Validation’da katman durumunu seçen metot?",
+        "answer": "eval",
+        "explain": "No_grad ayrı."
+      },
+      {
+        "phase": "micro",
+        "level": "E2",
+        "type": "Çıktı tahmini",
+        "prompt": "Batch ortalamaları 1 ve 3, boyutlar 1 ve 3. Epoch ortalama?",
+        "answer": "2.5",
+        "explain": "Ağırlıklı."
+      },
+      {
+        "phase": "debug",
+        "level": "E2",
+        "type": "Hata ayıklama",
+        "prompt": "Loss var, parametre değişmiyor ve w.grad=None. İlk bakılacak adım?",
+        "answer": "0",
+        "explain": "Gradient hesaplanmamış olabilir.",
+        "options": [
+          "Backward ve graph bağlantısı",
+          "Seed",
+          "Dataset sınıf adı"
+        ]
+      },
+      {
+        "phase": "mastery",
+        "level": "E2",
+        "type": "Doğru/Yanlış",
+        "prompt": "Validation sırasında optimizer.step çağrılmalı.",
+        "answer": "1",
+        "explain": "Model değerlendiriliyor.",
+        "options": [
+          "Doğru",
+          "Yanlış"
+        ]
+      },
+      {
+        "phase": "mastery",
+        "level": "E3",
+        "type": "Deney tasarımı",
+        "prompt": "Tek batch train loop fixture’ında hangi çıktı aranır?",
+        "answer": "0",
+        "explain": "Güncellemenin zincirini doğrula.",
+        "options": [
+          "Ağırlık değişimi ve beklenen loss yönü",
+          "Yalnız doğru dosya adı",
+          "Yalnız süre"
+        ]
+      }
+    ],
+    "exercises": [
+      {
+        "phase": "micro",
+        "level": "E1",
+        "engine": "python",
+        "title": "Örnek sayısına göre epoch ortalaması",
+        "prompt": "Her parça (mean,count). Örnek ortalaması; toplam count pozitif.",
+        "starter": "def sample_mean(parts):\n    raise NotImplementedError\n",
+        "solution": "def sample_mean(parts):\n    return sum(mean*count for mean,count in parts)/sum(count for _,count in parts)\n",
+        "tests": "assert sample_mean([(1.,1),(3.,3)])==2.5\n",
+        "hints": [
+          "Batch’lerin ağırlığı örnek sayısıdır."
+        ]
+      },
+      {
+        "phase": "debug",
+        "level": "E2",
+        "engine": "torch",
+        "title": "Eksik backward’ı düzelt",
+        "prompt": "Tek training batch’inde optimizer güncellemesi işlesin.",
+        "starter": "import torch\ndef train_batch(m,opt,X,y):\n    opt.zero_grad()\n    loss=torch.nn.functional.cross_entropy(m(X),y)\n    opt.step()\n    return loss.item()\n",
+        "solution": "import torch\ndef train_batch(m,opt,X,y):\n    m.train()\n    opt.zero_grad()\n    loss=torch.nn.functional.cross_entropy(m(X),y)\n    loss.backward()\n    opt.step()\n    return loss.item()\n",
+        "tests": "m=torch.nn.Linear(2,2,bias=False)\nwith torch.no_grad(): m.weight.zero_()\nopt=torch.optim.SGD(m.parameters(),lr=.1)\nX=torch.ones(1,2)\ny=torch.tensor([1])\nbefore=train_batch(m,opt,X,y)\nassert torch.nn.functional.cross_entropy(m(X),y).item()<before\n",
+        "hints": [
+          "Step öncesinde loss.backward gereklidir."
+        ]
+      },
+      {
+        "phase": "independent",
+        "level": "E3",
+        "engine": "torch",
+        "title": "Parametre değiştirmeyen eval batch",
+        "prompt": "CE sum, doğru sayısı ve örnek sayısını Python sayıları olarak dön. Training modu eskiye döner.",
+        "starter": "import torch\n\ndef eval_batch(m,X,y):\n    raise NotImplementedError\n",
+        "solution": "import torch\n\ndef eval_batch(m,X,y):\n    mode=m.training\n    m.eval()\n    try:\n        with torch.no_grad():\n            logits=m(X)\n            total=torch.nn.functional.cross_entropy(logits,y,reduction=\"sum\")\n            correct=(logits.argmax(1)==y).sum()\n            return total.item(),correct.item(),y.numel()\n    finally:\n        m.train(mode)\n",
+        "tests": "m=torch.nn.Linear(2,2,bias=False)\nwith torch.no_grad(): m.weight.zero_()\nsnapshot=m.weight.detach().clone()\ntotal,correct,n=eval_batch(m,torch.ones(3,2),torch.tensor([0,0,1]))\nassert n==3 and correct==2 and m.training\nassert m.weight.grad is None and torch.equal(m.weight,snapshot)\n",
+        "hints": [
+          "Özetleri batch üzerinden topla. Ortalamayı epoch sonunda ayır."
+        ]
+      }
+    ],
+    "project": "Sabit bir oyuncak sınıflandırma batch’inde üç training adımı ve bir validation adımı çalıştır. Loss, doğru sayısı ve değişen ağırlıkları kaydet.",
+    "tasks": [
+      "Başlangıç weight’leri sabit.",
+      "Validation sonrası ağırlık paritesi.",
+      "Epoch metric count’unu ayrıca sakla."
+    ],
+    "engineering": [
+      "Loglama için dönüş değeri float, backward için tensor.",
+      "Train ve eval başında mode’u açık seç."
+    ],
+    "takeaways": [
+      "Zero→forward→backward→step.",
+      "Eval+no_grad ayrı.",
+      "Metrik sayısını örnekle ağırlıklandır."
+    ],
+    "references": [
+      {
+        "title": "Türkçe PyTorch · Optimizasyon",
+        "url": "./sources/pytorch-basics-tr.html#optimizasyon"
+      }
+    ],
+    "review": "Bir train ve validation adımı için hangi tensor’ların değiştiğini yaz."
+  },
+  "15.2": {
+    "title": "Train/eval modu, gradient yaşam döngüsü ve metrikler",
+    "lead": "Bir epoch değerlendirmesinde accuracy ve loss’u örnek ağırlıklı topla. Eval sırasında geçmiş gradient ve running state’in değişmediğini sına.",
+    "goals": [
+      "Katman davranışı ve grad mode’u bağımsız yönet.",
+      "Accuracy pay ve paydasını doğru topla.",
+      "Model mode’unu kapsam sonunda onar."
+    ],
+    "prior": [
+      "7.5",
+      "9.1",
+      "10.4",
+      "15.1"
+    ],
+    "refresh": "Eval ve no_grad farkını tekrar et. Batch ortalaması ile örnek ortalaması neden eksik batch’te farklı?",
+    "scenario": "Bir epoch değerlendirmesinde accuracy ve loss’u örnek ağırlıklı topla. Eval sırasında geçmiş gradient ve running state’in değişmediğini sına.",
+    "intuition": [
+      [
+        "İki batch: 2/2 ve 0/1",
+        "Epoch accuracy 2/3. Batch ortalamalarının ortalaması 0.5 olur."
+      ],
+      [
+        "Eval + grad açık",
+        "Lineer skor yine gradient taşıyabilir."
+      ],
+      [
+        "Train + no_grad",
+        "Dropout yine train maskesi kullanabilir."
+      ]
+    ],
+    "sections": [
+      [
+        "Bağımsız kontroller",
+        "model.training dropout ve normalization gibi katmanlara bilgi verir. Torch grad mode autograd izleme durumudur. model.eval ve torch.no_grad ayrı çağrılar."
+      ],
+      [
+        "Metric aggregation",
+        "Accuracy=Σ correct / Σ samples. Token görevinde valid mask ile denominator seç. Mean loss her batch için sample veya token count ile ölçeklenmeli. State’e graf tutan tensor ekleme; metric için detach veya item kullan."
+      ],
+      [
+        "Durumun geri yüklenmesi",
+        "Validation sonunda training flag’i restore edilir. Karışık submodule mode kullanıyorsan tüm mode’ları ayrı kaydet. Optimizer adımı yoksa weights ve eski .grad değişmemeli."
+      ]
+    ],
+    "api": [
+      {
+        "name": "Module.train, eval ve no_grad",
+        "signature": "model.train(mode=True)\nmodel.eval()\nwith torch.no_grad(): ...",
+        "contract": "Training flag alt modüllere aktarılır. No_grad autograd kaydını bağlamsal kapatır.",
+        "example": "import torch\nm=torch.nn.Linear(2,1)\nm.eval()\nassert m(torch.ones(1,2)).requires_grad\nwith torch.no_grad():\n    assert not m(torch.ones(1,2)).requires_grad",
+        "edge": "Karışık mode’ları tek parent flag ile restore edersen child özel ayarları değişebilir.",
+        "alternatives": "Forward+metrics için inference_mode uygun olabilir; gradient isteyen analiz için no_grad kullanma.",
+        "url": "https://docs.pytorch.org/docs/stable/generated/torch.nn.Module.html",
+        "depth": "D1–D4"
+      }
+    ],
+    "questions": [
+      {
+        "phase": "intuition",
+        "level": "E1",
+        "type": "Çıktı tahmini",
+        "prompt": "Batch doğru sayısı 2/2 ve 0/1. Toplam accuracy’nin payı?",
+        "answer": "2",
+        "explain": "Toplam correct 2."
+      },
+      {
+        "phase": "micro",
+        "level": "E1",
+        "type": "Çıktı tahmini",
+        "prompt": "Aynı örneğin toplam paydası?",
+        "answer": "3",
+        "explain": "Toplam örnek sayısı."
+      },
+      {
+        "phase": "micro",
+        "level": "E2",
+        "type": "Doğru/Yanlış",
+        "prompt": "Train modunda no_grad, dropout’u otomatik kapatır.",
+        "answer": "1",
+        "explain": "Module training flag ayrı.",
+        "options": [
+          "Doğru",
+          "Yanlış"
+        ]
+      },
+      {
+        "phase": "debug",
+        "level": "E2",
+        "type": "Hata ayıklama",
+        "prompt": "Epoch log listesi her step bellek artışı yapıyor. İlk kontrol?",
+        "answer": "0",
+        "explain": "Detach ve item kullan.",
+        "options": [
+          "Graph taşıyan loss tensor’larını saklıyor mu",
+          "dtype boyutu 1 mi",
+          "Sınıf adı"
+        ]
+      },
+      {
+        "phase": "mastery",
+        "level": "E2",
+        "type": "Kavramsal soru",
+        "prompt": "Validation sırasında eski .grad alanı değişmeli mi?",
+        "answer": "1",
+        "explain": "Backward çağrılmıyor.",
+        "options": [
+          "Evet",
+          "Hayır"
+        ]
+      },
+      {
+        "phase": "mastery",
+        "level": "E3",
+        "type": "Deney tasarımı",
+        "prompt": "Karışık child mode ayarlarını koruduğunu nasıl sınarsın?",
+        "answer": "0",
+        "explain": "Recursion özel bayrağı değiştirebilir.",
+        "options": [
+          "Her child flag öncesi ve sonrası listesi",
+          "Yalnız parent flag",
+          "Sadece logits dtype"
+        ]
+      }
+    ],
+    "exercises": [
+      {
+        "phase": "micro",
+        "level": "E1",
+        "engine": "python",
+        "title": "Sayımlardan accuracy",
+        "prompt": "Nonempty batch sayımları [(correct,total)] için sample accuracy.",
+        "starter": "def accuracy(counts):\n    raise NotImplementedError\n",
+        "solution": "def accuracy(counts):\n    return sum(ok for ok,_ in counts)/sum(n for _,n in counts)\n",
+        "tests": "assert accuracy([(2,2),(0,1)])==2/3\n",
+        "hints": [
+          "Ortalama yerine toplam correct / toplam N."
+        ]
+      },
+      {
+        "phase": "debug",
+        "level": "E2",
+        "engine": "torch",
+        "title": "Metric kayıtlarını graf dışına al",
+        "prompt": "Input logits kaydından scalar mean ve Python float dön.",
+        "starter": "import torch\ndef note(logits,log):\n    log.append(logits.mean())\n",
+        "solution": "import torch\ndef note(logits,log):\n    log.append(logits.detach().mean().item())\n",
+        "tests": "log=[]\nnote(torch.tensor([1.,3.],requires_grad=True),log)\nassert type(log[0]) is float and log[0]==2.\n",
+        "hints": [
+          "Log listesi hesap grafını tutmamalı."
+        ]
+      },
+      {
+        "phase": "independent",
+        "level": "E3",
+        "engine": "torch",
+        "title": "Evaluation boyunca karma mode restore",
+        "prompt": "Modelin her child training flag’ini kaydet, no_grad eval çalıştır ve hepsini ayrı onar.",
+        "starter": "import torch\n\ndef strict_eval(m,x):\n    raise NotImplementedError\n",
+        "solution": "import torch\n\ndef strict_eval(m,x):\n    flags=[(child,child.training) for child in m.modules()]\n    m.eval()\n    try:\n        with torch.no_grad():\n            return m(x)\n    finally:\n        for child,mode in flags:\n            child.training=mode\n",
+        "tests": "m=torch.nn.Sequential(torch.nn.Linear(2,2),torch.nn.Dropout(.5))\nm.train()\nm[1].eval()\ny=strict_eval(m,torch.ones(1,2))\nassert not y.requires_grad and m.training and m[0].training and not m[1].training\n",
+        "hints": [
+          "Parent .train çağrısı child ayarlarını yeniden yazabilir."
+        ]
+      }
+    ],
+    "project": "Farklı boyda iki batch ile toplam loss ve accuracy üret. Dropout ve BatchNorm katmanlarının mode farklarını aynı input üzerinde gözlemle.",
+    "tasks": [
+      "Önceden var olan .grad’i kaydet ve eval’den sonra kıyasla.",
+      "Karma child mode fixture’ı ekle.",
+      "Sample ağırlıksız batch ortalamasıyla doğru oranı karşılaştır."
+    ],
+    "engineering": [
+      "Metric loglarında graf saklama.",
+      "Çıkış ve mod değişimini istek sınırında onar."
+    ],
+    "takeaways": [
+      "Train/eval katman davranışı.",
+      "No_grad kayıt davranışı.",
+      "Summed metrics / count."
+    ],
+    "references": [
+      {
+        "title": "PyTorch · Evaluation mode",
+        "url": "https://docs.pytorch.org/docs/stable/notes/autograd.html#evaluation-mode-nn-module-eval"
+      }
+    ],
+    "review": "Accuracy ve loss ortalaması için batch’ler arasında hangi ham sayımları saklayacağını yaz."
+  },
+  "15.3": {
+    "title": "Gradient accumulation ve effective batch size",
+    "lead": "Bellek bütçesi küçükken bir büyük batch’in gradient’ini mikro-batch ile yeniden üret. Son pencere eksikse normalization ve optimizer step sayısını doğru yönet.",
+    "goals": [
+      "Global sample/token normalizasyonunu uygula.",
+      "Accumulation penceresi ve update sınırı kur.",
+      "Tam batch paritesi için gerekli model varsayımlarını belirt."
+    ],
+    "prior": [
+      "7.3",
+      "11.5",
+      "12.4",
+      "15.1"
+    ],
+    "refresh": "Mikro-batch contribution’larını sıfırlamadan biriktir. Eşit olmayan grup boyutlarında neden parça ortalamalarını eşit ağırlıkla alamazsın?",
+    "scenario": "Bellek bütçesi küçükken bir büyük batch’in gradient’ini mikro-batch ile yeniden üret. Son pencere eksikse normalization ve optimizer step sayısını doğru yönet.",
+    "intuition": [
+      [
+        "2+3 örnek",
+        "Payda 5. Her mikro-batch loss toplamı 5’e bölünür."
+      ],
+      [
+        "5 batch, accumulation 2",
+        "Update grupları [2,2,1]. Son grup ayrı normalize."
+      ],
+      [
+        "BatchNorm ve dropout",
+        "Mikro-batch ile tek batch aynı fonksiyonu uygulamayabilir."
+      ]
+    ],
+    "sections": [
+      [
+        "Accumulation penceresi",
+        "Her pencere başında zero_grad, her parçanın uygun ölçekli loss’u için backward, pencere sonunda step. Effective batch sample sayısı mikro-batch boyutlarına ve rank sayısına göre büyür. Son eksik pencerede gerçek count kullan."
+      ],
+      [
+        "Token objective",
+        "Değişken valid token sayısında her loss_sum’u pencerenin toplam valid tokens sayısına böl. Ortalama loss’u accumulation adedine bölmek yalnız eşit ağırlıklı durumlarda doğru."
+      ],
+      [
+        "Parite koşulları",
+        "Additive objective, aynı model ağırlığı ve aynı forward davranışı gerekir. BatchNorm batch istatistiklerinden etkilenir. Dropout maskesi ve floating-point toplama sırası fark üretebilir."
+      ]
+    ],
+    "api": [
+      {
+        "name": "Loss sum ve gradient accumulation",
+        "signature": "loss_sum.backward() · parameter.grad\noptimizer.zero_grad() · optimizer.step()",
+        "contract": "Birden fazla backward leaf gradient’lerine toplar. Step yalnız pencere sonunda.",
+        "example": "import torch\nw=torch.tensor(2.,requires_grad=True)\nfor x in (torch.tensor([1.,2.]),torch.tensor([3.])):\n    ((w*x).square().sum()/3).backward()\ntorch.testing.assert_close(w.grad,torch.tensor(56./3))",
+        "edge": "Örnek ve token paydalarını karıştırma. Clip ve schedule step sınırında çalışır.",
+        "alternatives": "Tam batch referansıyla test et.",
+        "url": "https://docs.pytorch.org/docs/stable/generated/torch.Tensor.backward.html",
+        "depth": "D1–D4"
+      }
+    ],
+    "questions": [
+      {
+        "phase": "intuition",
+        "level": "E1",
+        "type": "Çıktı tahmini",
+        "prompt": "Mikro-batch boyları 2 ve 3. Global payda?",
+        "answer": "5",
+        "explain": "İşlenen örnek toplamı."
+      },
+      {
+        "phase": "micro",
+        "level": "E1",
+        "type": "Çıktı tahmini",
+        "prompt": "5 mikro-batch, pencere 2, kalan flush. Update kaç?",
+        "answer": "3",
+        "explain": "2,2,1."
+      },
+      {
+        "phase": "micro",
+        "level": "E2",
+        "type": "Doğru/Yanlış",
+        "prompt": "Optimizer her mikro-batch sonunda step yaparsa aynı weight penceresi kalır.",
+        "answer": "1",
+        "explain": "Ağırlık ara adımda değişir.",
+        "options": [
+          "Doğru",
+          "Yanlış"
+        ]
+      },
+      {
+        "phase": "debug",
+        "level": "E2",
+        "type": "Hata ayıklama",
+        "prompt": "Eşit olmayan batch’lerin ortalamalarını eşit topladın. Nasıl düzeltirsin?",
+        "answer": "0",
+        "explain": "Her örnek eş ağırlıkta.",
+        "options": [
+          "Loss sum / global count",
+          "Hepsini .detach yap",
+          "Yalnız örnekleri shuffle"
+        ]
+      },
+      {
+        "phase": "mastery",
+        "level": "E2",
+        "type": "Kavramsal soru",
+        "prompt": "BatchNorm tamponları mikro ve tam batch için kesin eş mi?",
+        "answer": "1",
+        "explain": "Forward istatistikleri batch’e bağlı.",
+        "options": [
+          "Evet",
+          "Hayır"
+        ]
+      },
+      {
+        "phase": "mastery",
+        "level": "E3",
+        "type": "Deney tasarımı",
+        "prompt": "Pencere parity testi neyi kıyaslar?",
+        "answer": "0",
+        "explain": "Aynı update hedefi sınanır.",
+        "options": [
+          "Aynı ağırlık ve örneklerle bir step sonrası parametre",
+          "Sadece toplam forward sayısı",
+          "Yalnız GPU adı"
+        ]
+      }
+    ],
+    "exercises": [
+      {
+        "phase": "micro",
+        "level": "E1",
+        "engine": "python",
+        "title": "Update penceresi sayısı",
+        "prompt": "n mikro-batch ve a pencere boyutu için toplam optimizer adım sayısı. Final pencere flush edilir.",
+        "starter": "def updates(n,a):\n    raise NotImplementedError\n",
+        "solution": "def updates(n,a):\n    return (n+a-1)//a\n",
+        "tests": "assert updates(5,2)==3 and updates(0,2)==0 and updates(4,2)==2\n",
+        "hints": [
+          "Ceiling division."
+        ]
+      },
+      {
+        "phase": "debug",
+        "level": "E2",
+        "engine": "torch",
+        "title": "Mikro-batch paydasını düzelt",
+        "prompt": "w üzerinde verilmiş (w*x)^2 için tüm örnek ortalaması gradient’i. batches nonempty.",
+        "starter": "import torch\ndef accumulate(w,batches):\n    w.grad=None\n    for batch in batches:\n        ((w*batch).square().mean()/len(batches)).backward()\n    return w.grad\n",
+        "solution": "import torch\ndef accumulate(w,batches):\n    w.grad=None\n    n=sum(b.numel() for b in batches)\n    for batch in batches:\n        ((w*batch).square().sum()/n).backward()\n    return w.grad\n",
+        "tests": "w=torch.tensor(2.,requires_grad=True)\ntorch.testing.assert_close(accumulate(w,[torch.tensor([1.]),torch.tensor([2.,3.,4.])]),torch.tensor(30.))\n",
+        "hints": [
+          "Global örnek sayısı 4, mikro-batch sayısı 2."
+        ]
+      },
+      {
+        "phase": "independent",
+        "level": "E3",
+        "engine": "torch",
+        "title": "Tek pencere optimizer update",
+        "prompt": "CPU Linear model, batches=(X,y) ikilileri. MSE per scalar, y[N,1]. Tüm pencere ortalamasına göre tek step.",
+        "starter": "import torch\n\ndef window(m,opt,batches):\n    raise NotImplementedError\n",
+        "solution": "import torch\n\ndef window(m,opt,batches):\n    opt.zero_grad()\n    n=sum(y.numel() for X,y in batches)\n    for X,y in batches:\n        ((m(X)-y).square().sum()/n).backward()\n    opt.step()\n",
+        "tests": "a=torch.nn.Linear(2,1)\nb=torch.nn.Linear(2,1)\nb.load_state_dict(a.state_dict())\nx=torch.arange(8.).reshape(4,2)\ny=torch.arange(4.).reshape(4,1)\nopta=torch.optim.SGD(a.parameters(),lr=.01)\noptb=torch.optim.SGD(b.parameters(),lr=.01)\nwindow(a,opta,[(x[:1],y[:1]),(x[1:],y[1:])])\noptb.zero_grad()\n((b(x)-y).square().mean()).backward()\noptb.step()\nfor p,q in zip(a.parameters(),b.parameters()):\n    torch.testing.assert_close(p,q)\n",
+        "hints": [
+          "Döngüde backward; step dışarıda."
+        ]
+      }
+    ],
+    "project": "Linear regresyonda tam batch ve iki eşit olmayan mikro-batch ile bir step çalıştır. Parametreleri ve gradient’leri eş örneklerle kıyasla.",
+    "tasks": [
+      "Son pencere tek batch kalsın.",
+      "Token ve örnek sayımı ayrı deney olsun.",
+      "BatchNorm ekleyince farkın nedenini açıkla."
+    ],
+    "engineering": [
+      "Gradient clipping ve schedule optimizer step sınırında.",
+      "İlk partide ağırlık adımı atma."
+    ],
+    "takeaways": [
+      "Global sayıyla normalize et.",
+      "Her pencere için tek update.",
+      "Forward parite varsayımlarını belirt."
+    ],
+    "references": [
+      {
+        "title": "PyTorch · Gradient accumulation",
+        "url": "https://docs.pytorch.org/tutorials/recipes/recipes/amp_recipe.html#inspecting-modifying-gradients-e-g-clipping"
+      }
+    ],
+    "review": "2+2+1 mikro-batch için valid token toplamı ve step sınırlarını yaz."
+  },
+  "15.4": {
+    "title": "Alternating optimization ve birden fazla optimizer",
+    "lead": "Ortak bir loss’taki a ve b parametrelerini sırayla güncelle. Her adımın graf sınırını ve aktif parameter setini açık tut.",
+    "goals": [
+      "Aktif parametreleri faz bazında seç.",
+      "Detach ve no_grad etkisini ayrı test et.",
+      "İki optimizer step ve state sınırını ayır."
+    ],
+    "prior": [
+      "7.5",
+      "9.3",
+      "12.3",
+      "15.1"
+    ],
+    "refresh": "Detach ile hangi dalın gradient’e katıldığını seçebildiğini hatırla. Aynı ağırlığı iki optimizer’a verirsen iki ayrı state oluşabilir.",
+    "scenario": "Ortak bir loss’taki a ve b parametrelerini sırayla güncelle. Her adımın graf sınırını ve aktif parameter setini açık tut.",
+    "intuition": [
+      [
+        "A fazı",
+        "b sabit değer, a gradient izler. Yalnız optimizer_a step."
+      ],
+      [
+        "B fazı",
+        "a güncel değerle sabit, b gradient izler."
+      ],
+      [
+        "Yeniden forward",
+        "A step’ten sonra eski grafı kullanmak yerine yeni parametrelerle hesapla."
+      ]
+    ],
+    "sections": [
+      [
+        "Alternating güncelleme",
+        "L(a,b) koordinat fazlarında diğer taraf sabit kabul edilir. detach ile bu joint objective’in bir parametre yolunu kapat. Güncellemeden sonra aktif grafı yeni değerlerle tekrar kur."
+      ],
+      [
+        "İki optimizer sahipliği",
+        "İki optimizer’ın parametre kümelerini bilerek ayrık tut. Aynı tensor iki state ve iki update alırsa amaçlanan yöntem olmalı ve test edilmeli. Aktif optimizer’ın zero_grad’ini doğru fazda uygula."
+      ],
+      [
+        "Dondurma sınırı",
+        "Bir dalı detach etmek gradient bağlantısını o çağrıda keser. requires_grad_(False) üzerine kayıt politikası daha kalıcıdır. Model.eval ayrı davranış. Dondurulan parametrenin değerini ve state’ini test et."
+      ]
+    ],
+    "api": [
+      {
+        "name": "Ayrık optimizer parametre kümeleri",
+        "signature": "opt_a=SGD([a],lr=...)\nopt_b=SGD([b],lr=...)\nb.detach()",
+        "contract": "Faz başına optimizer ve graf sahipliği.",
+        "example": "import torch\na=torch.nn.Parameter(torch.tensor(1.))\nb=torch.nn.Parameter(torch.tensor(2.))\nopt=torch.optim.SGD([a],lr=.1)\nopt.zero_grad()\n(a*b.detach()).square().backward()\nopt.step()\nassert b.grad is None and b.item()==2.",
+        "edge": "İki optimizer state’i ayrı. Step sonrası graph eski storage değerlerine dayanabilir.",
+        "alternatives": "Birden fazla loss tek optimizer ile birleşecekse objective’leri step öncesi birleştir.",
+        "url": "https://docs.pytorch.org/docs/stable/generated/torch.optim.Optimizer.html",
+        "depth": "D1–D4"
+      }
+    ],
+    "questions": [
+      {
+        "phase": "intuition",
+        "level": "E1",
+        "type": "Kavramsal soru",
+        "prompt": "A aşamasında b’nin state’i değişmeli mi?",
+        "answer": "1",
+        "explain": "Pasif optimizer adımı yok.",
+        "options": [
+          "Evet",
+          "Hayır"
+        ]
+      },
+      {
+        "phase": "micro",
+        "level": "E1",
+        "type": "Boşluk doldurma",
+        "prompt": "Bir tensor dalının gradient bağlantısını kesen metot?",
+        "answer": "detach",
+        "explain": "Forward değeri kalır."
+      },
+      {
+        "phase": "micro",
+        "level": "E2",
+        "type": "Doğru/Yanlış",
+        "prompt": "Bir parametreyi iki optimizer’a vermek iki ayrı state doğurabilir.",
+        "answer": "0",
+        "explain": "State optimizer’a ait.",
+        "options": [
+          "Doğru",
+          "Yanlış"
+        ]
+      },
+      {
+        "phase": "debug",
+        "level": "E2",
+        "type": "Hata ayıklama",
+        "prompt": "B adımı eski a forward’unu kullanıyor. Ne yapılır?",
+        "answer": "0",
+        "explain": "B fazı güncel a kullanmalı.",
+        "options": [
+          "A update sonrası yeniden forward",
+          "Batch boyutunu küçült",
+          "Lr’yi sıfırla"
+        ]
+      },
+      {
+        "phase": "mastery",
+        "level": "E2",
+        "type": "Gradient tahmini",
+        "prompt": "L=(ab)²,a=1,b=2. A fazı ∂L/∂a?",
+        "answer": "8",
+        "explain": "2ab²."
+      },
+      {
+        "phase": "mastery",
+        "level": "E3",
+        "type": "Deney tasarımı",
+        "prompt": "Faz izolasyonunu nasıl kontrol edersin?",
+        "answer": "0",
+        "explain": "State ve graf sınırı farklı.",
+        "options": [
+          "Pasif parametre değişimini ve grad’ini ayrıca test et",
+          "Tek loss yazdır",
+          "Yalnız dtype kıyasla"
+        ]
+      }
+    ],
+    "exercises": [
+      {
+        "phase": "micro",
+        "level": "E1",
+        "engine": "python",
+        "title": "Faz sahipliği kontrolü",
+        "prompt": "İki parametre kimliği listesi disjoint ve kendi içinde benzersiz mi?",
+        "starter": "def valid_groups(a,b):\n    raise NotImplementedError\n",
+        "solution": "def valid_groups(a,b):\n    return len(set(a))==len(a) and len(set(b))==len(b) and set(a).isdisjoint(b)\n",
+        "tests": "assert valid_groups([\"a\"],[\"b\"])\nassert not valid_groups([\"a\"],[\"a\"])\nassert not valid_groups([\"a\",\"a\"],[\"b\"])\n",
+        "hints": [
+          "Aynı kimliğin tek bir owner olduğundan emin ol."
+        ]
+      },
+      {
+        "phase": "debug",
+        "level": "E2",
+        "engine": "torch",
+        "title": "Pasif dalın gradient bağlantısını kes",
+        "prompt": "A fazında a grad ve update alır. b.grad None kalır.",
+        "starter": "import torch\ndef first(a,b,opt):\n    opt.zero_grad()\n    (a*b).square().backward()\n    opt.step()\n",
+        "solution": "import torch\ndef first(a,b,opt):\n    opt.zero_grad()\n    (a*b.detach()).square().backward()\n    opt.step()\n",
+        "tests": "a=torch.nn.Parameter(torch.tensor(1.))\nb=torch.nn.Parameter(torch.tensor(2.))\nfirst(a,b,torch.optim.SGD([a],lr=.1))\ntorch.testing.assert_close(a,torch.tensor(.2))\nassert b.grad is None and b.item()==2\n",
+        "hints": [
+          "Sabit b dalını detach."
+        ]
+      },
+      {
+        "phase": "independent",
+        "level": "E3",
+        "engine": "torch",
+        "title": "İki fazı art arda uygula",
+        "prompt": "L=(a*b)². A fazı opt_a, ardından güncel a ile B fazı opt_b.",
+        "starter": "import torch\n\ndef alternating(a,b,opt_a,opt_b):\n    raise NotImplementedError\n",
+        "solution": "import torch\n\ndef alternating(a,b,opt_a,opt_b):\n    opt_a.zero_grad()\n    (a*b.detach()).square().backward()\n    opt_a.step()\n    opt_b.zero_grad()\n    (a.detach()*b).square().backward()\n    opt_b.step()\n",
+        "tests": "a=torch.nn.Parameter(torch.tensor(1.))\nb=torch.nn.Parameter(torch.tensor(2.))\nalternating(a,b,torch.optim.SGD([a],lr=.1),torch.optim.SGD([b],lr=.1))\ntorch.testing.assert_close(a,torch.tensor(.2))\ntorch.testing.assert_close(b,torch.tensor(1.984))\n",
+        "hints": [
+          "B aşamasında güncel a kullan."
+        ]
+      }
+    ],
+    "project": "İki skaler öğrenilebilir parametreyi alternatif güncelle. Aynı hedef için eşzamanlı update ile karşılaştır.",
+    "tasks": [
+      "Her fazda ağırlık ve grad kaydı.",
+      "Pasif state’in değişmediğini göster.",
+      "Faz sonrası forward sonucunu yeniden ölç."
+    ],
+    "engineering": [
+      "Optimizer parametre ID’lerini logla.",
+      "Aynı parametre iki gruba giriyorsa tasarım gerekçesi ve test gerekli."
+    ],
+    "takeaways": [
+      "Alternating faz ayrı graph ve step.",
+      "Detach pasif dalı keser.",
+      "State her optimizer’a özgü."
+    ],
+    "references": [
+      {
+        "title": "PyTorch · Optimizer",
+        "url": "https://docs.pytorch.org/docs/stable/optim.html"
+      },
+      {
+        "title": "PyTorch · Autograd grad modes",
+        "url": "https://docs.pytorch.org/docs/stable/notes/autograd.html#grad-modes"
+      }
+    ],
+    "review": "A ve B adımlarının w başlangıç değerlerini, hangi backward grafını kullandıklarını yaz."
+  },
+  "15.5": {
+    "title": "Callbacks, trainer tasarımı ve training state machine",
+    "lead": "Bir trainer’ın adım, validation ve stop olaylarını küçük bir protokolle yönet. Early stopping politikası uygulayarak en iyi metrik, bad epoch ve checkpoint zamanını ayır.",
+    "goals": [
+      "Trainer lifecycle olaylarını sırala.",
+      "İzleme ve training güncellemesi rollerini ayır.",
+      "Early stopping state’ini yeniden üret."
+    ],
+    "prior": [
+      "1.2",
+      "12.4",
+      "15.1",
+      "15.2"
+    ],
+    "refresh": "Bir decorator’ın dönüş ve istisna akışını korumasını hatırla. Trainer’da callback çağrıları optimizer ve validation sırasını değiştirmemeli.",
+    "scenario": "Bir trainer’ın adım, validation ve stop olaylarını küçük bir protokolle yönet. Early stopping politikası uygulayarak en iyi metrik, bad epoch ve checkpoint zamanını ayır.",
+    "intuition": [
+      [
+        "Train step sonunda",
+        "Adım tamamlandı olayı; ölçüm ve log kaydedilir."
+      ],
+      [
+        "Validation sonunda",
+        "Loss/metric raporu; early-stop ve checkpoint kararı verilir."
+      ],
+      [
+        "Patience=2",
+        "İki üst üste iyileşmeyen validation sonrası stop koşulu."
+      ]
+    ],
+    "sections": [
+      [
+        "Olay yaşam döngüsü",
+        "Başlangıç, step tamamlandı, validation bitti, checkpoint kaydedildi ve kapanış olaylarını açık yaz. Callback’in ne okuyup yazabileceğini tanımla. Matematiksel update’i katmanlı event sistemi içinde saklama."
+      ],
+      [
+        "Early stopping",
+        "Minimize edilen kayıpta best’e göre min_delta kadar azalma iyileşmedir. İyileşme bad_count’u sıfırlar. Patience ve tie politikasını belirt. Best model checkpoint’i ile bitiş state’ini ayrı saklayabilirsin."
+      ],
+      [
+        "Kapanış ve hata",
+        "Finally ile kaynak temizliği ve callback close çalıştırılabilir. Başarı, stop ve hata durumlarını aynı kategoriye doldurma. Checkpoint dosyasında global step, bu ölçüm ve patience state birlikte bulunmalı."
+      ]
+    ],
+    "api": [
+      {
+        "name": "Callback callable ve training state",
+        "signature": "callback(event, state)\nstate = {step, epoch, best, bad_count}",
+        "contract": "Olay sırasında data taşır. Olay sırası ve hangi state’in değiştiği tasarımın parçasıdır.",
+        "example": "events=[]\nevents.append((\"step_end\", {\"step\": 1}))\nevents.append((\"validation_end\", {\"val_loss\": .42}))\nassert events[0][0]==\"step_end\"",
+        "edge": "Callback hatalarını yutmak gözlemlenebilirliği bozabilir. Graf taşıyan loss tensor’larını logda biriktirme.",
+        "alternatives": "Sabit protokolde basit fonksiyon listesi yeterlidir.",
+        "url": "https://docs.python.org/3/tutorial/classes.html",
+        "depth": "D2–D3"
+      }
+    ],
+    "questions": [
+      {
+        "phase": "intuition",
+        "level": "E1",
+        "type": "Kavramsal soru",
+        "prompt": "Early-stop kararını hangi olayda vermek daha uygun?",
+        "answer": "0",
+        "explain": "Metrik hesaplanmış olur.",
+        "options": [
+          "Validation sonu",
+          "İlk forward öncesi",
+          "Dataset oluşturma"
+        ]
+      },
+      {
+        "phase": "micro",
+        "level": "E1",
+        "type": "Çıktı tahmini",
+        "prompt": "Patience=2, best sonrası iki iyileşmeyen ölçüm. Bad count?",
+        "answer": "2",
+        "explain": "İki ardışık başarısız ölçüm."
+      },
+      {
+        "phase": "micro",
+        "level": "E2",
+        "type": "Doğru/Yanlış",
+        "prompt": "Best checkpoint ve son training state her zaman aynı epoch’tur.",
+        "answer": "1",
+        "explain": "Patience nedeniyle daha sonra durulur.",
+        "options": [
+          "Doğru",
+          "Yanlış"
+        ]
+      },
+      {
+        "phase": "debug",
+        "level": "E2",
+        "type": "Hata ayıklama",
+        "prompt": "Log callback her loss grafını listede tutuyor. Düzeltme?",
+        "answer": "0",
+        "explain": "Bellek ve graf sızıntısı önlenir.",
+        "options": [
+          "Detached scalar sakla",
+          "Daha fazla callbacks ekle",
+          "Her seferinde model.eval"
+        ]
+      },
+      {
+        "phase": "mastery",
+        "level": "E3",
+        "type": "Deney tasarımı",
+        "prompt": "Resume sonrası early stop parity için ne saklanır?",
+        "answer": "0",
+        "explain": "Devam eden state gerekir.",
+        "options": [
+          "Best, bad_count, global step",
+          "Sadece model adı",
+          "Sadece son batch"
+        ]
+      }
+    ],
+    "exercises": [
+      {
+        "phase": "micro",
+        "level": "E1",
+        "engine": "python",
+        "title": "Early stopping durumu güncelle",
+        "prompt": "Daha düşük metric best’ten min_delta’dan büyük farkla iyileşirse sıfırla. (best,bad_count) dön.",
+        "starter": "def update(best,bad_count,value,min_delta):\n    raise NotImplementedError\n",
+        "solution": "def update(best,bad_count,value,min_delta):\n    return (value,0) if value<best-min_delta else (best,bad_count+1)\n",
+        "tests": "assert update(.6,1,.4,.01)==(.4,0)\nassert update(.6,1,.6,.01)==(.6,2)\n",
+        "hints": [
+          "İyileşmeyi best ile karşılaştır."
+        ]
+      },
+      {
+        "phase": "debug",
+        "level": "E2",
+        "engine": "python",
+        "title": "Validation olayı erken geliyor",
+        "prompt": "Train bitti olayı validation başlamadan önce gelsin.",
+        "starter": "def event_order(train,validate,emit):\n    emit(\"validation_end\",validate())\n    emit(\"step_end\",train())\n",
+        "solution": "def event_order(train,validate,emit):\n    emit(\"step_end\",train())\n    emit(\"validation_end\",validate())\n",
+        "tests": "events=[]\nevent_order(lambda:1,lambda:.5,lambda label,value: events.append((label,value)))\nassert events==[(\"step_end\",1),(\"validation_end\",.5)]\n",
+        "hints": [
+          "Önce training update, ardından değerlendirme."
+        ]
+      },
+      {
+        "phase": "independent",
+        "level": "E3",
+        "engine": "python",
+        "title": "Stop kararları ve best checkpoint",
+        "prompt": "Metric listesinden ilk stop adedi (1 bazlı) ve best index (0 bazlı). Patience≥1. İyileşme strikt küçük.",
+        "starter": "def early_stop(values,patience):\n    raise NotImplementedError\n",
+        "solution": "def early_stop(values,patience):\n    best=float(\"inf\")\n    index=None\n    bad=0\n    for i,value in enumerate(values):\n        if value<best:\n            best,index,bad=value,i,0\n        else:\n            bad+=1\n        if bad>=patience:\n            return i+1,index\n    return len(values),index\n",
+        "tests": "assert early_stop([.8,.7,.7,.9,.1],2)==(4,1)\nassert early_stop([.8,.7,.6],2)==(3,2)\nassert early_stop([],2)==(0,None)\n",
+        "hints": [
+          "Her iyileşme yeni best dizinini saklar ve patience sayacını sıfırlar."
+        ]
+      }
+    ],
+    "project": "Küçük bir trainer protokolünde basit training, validation, log ve early stop callback’lerini bağla. Stop gerçekleştiğinde best model konumunu yaz.",
+    "tasks": [
+      "Başarı, hata ve erken durma olay dizilerini sına.",
+      "Best state ve son state’i ayrı göster.",
+      "Resume sonrası patience parity kontrolü planla."
+    ],
+    "engineering": [
+      "Training state’i tek yerde tanımla.",
+      "Callback sırasını küçük fixture ile denetle."
+    ],
+    "takeaways": [
+      "Event protokolü açık.",
+      "Early stop best ve bad_count tutar.",
+      "Checkpoint resume state içerir."
+    ],
+    "references": [
+      {
+        "title": "Türkçe PyTorch · Eğitim döngüsü",
+        "url": "./sources/pytorch-basics-tr.html#optimizasyon"
+      }
+    ],
+    "review": "Üç validation sonucunda patience=1 ile stop ve best epoch değerlerini çıkar."
   }
 }

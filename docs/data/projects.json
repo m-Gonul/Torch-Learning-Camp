@@ -397,5 +397,32 @@
         "url": "https://docs.pytorch.org/docs/stable/profiler.html"
       }
     ]
+  },
+  "15": {
+    "data": "ResearchTrainer v1’i native PyTorch ile yaz. CIFAR-10 üzerinde kısa ve aynı seed’li baseline deneyini kabul testi yap.",
+    "steps": [
+      "Train/validation adımlarının içine loss, metric, optimizer ve model bağımlılıklarını parametreyle geçir.",
+      "Accumulation, iki optimizer fazı ve callback yaşam döngüsü ekle.",
+      "Önce tek batch parity, sonra kısa CIFAR-10 çalıştır."
+    ],
+    "criteria": [
+      "Tam ve eksik accumulation penceresi beklenen update sayısını üretir.",
+      "Validation model ve optimizer state’ini bozmaz; callback’ler sırası testlidir.",
+      "Loss, accuracy, adım, örnek sayısı ve seed loglanır."
+    ],
+    "report": [
+      "Module veya wrapper kullanımını, model config, dataset split, epoch/adım bütçesini belirt.",
+      "Tek batch, normal eğitim, erken durma ve hata protokolünü test raporuna ekle."
+    ],
+    "links": [
+      {
+        "title": "Türkçe PyTorch · Optimizasyon",
+        "url": "./sources/pytorch-basics-tr.html#optimizasyon"
+      },
+      {
+        "title": "TorchVision · CIFAR-10",
+        "url": "https://docs.pytorch.org/vision/stable/generated/torchvision.datasets.CIFAR10.html"
+      }
+    ]
   }
 }

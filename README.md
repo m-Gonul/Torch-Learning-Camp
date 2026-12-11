@@ -4,6 +4,7 @@ Tensor programlamadan araştırma ve sistem mühendisliğine uzanan Türkçe PyT
 
 - 8 aşama, 48 ünite, 240 ders başlığı ve 48 ünite projesi.
 - İlk iki aşamanın 60 dersi Python ve tensor programlamadan autograd, sinir ağı modülleri, kayıp fonksiyonları ve optimizer’lara uzanır. Derslerde API kartları, alıştırmalar, mini projeler ve ustalık sınamaları bulunur.
+- Üçüncü aşamada dataset mühendisliği, DataLoader ve eğitim döngüsü üniteleri ayrıntılı olarak işlenir.
 - Python ve NumPy kodu Pyodide ile tarayıcıda çalışır. PyTorch egzersizleri testleriyle birlikte Python dosyası veya Colab notebook’u olarak indirilebilir.
 - Egzersiz bankası, API rehberi, aralıklı tekrar, hata defteri ve kaydedilmiş kodlar öğrenme akışını destekler. İlerleme tarayıcıdaki IndexedDB’de tutulur.
 - Veri kütüphanesindeki beş küçük sentetik set CSV olarak indirilebilir. Üretim kodu ve deneylerde önerilen veri bölmeleri de aynı sayfalardadır.
