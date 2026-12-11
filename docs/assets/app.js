@@ -125,7 +125,7 @@ function editor(exercise, key) {
     <h3>${inline(exercise.title)}</h3>${prose(exercise.prompt)}
     <label for="code-${key}">Kod</label><textarea id="code-${key}" spellcheck="false" autocapitalize="off" autocomplete="off" rows="8">${escapeHTML(state.code[key] ?? exercise.starter)}</textarea>
     <div class="actions">
-      ${isNative ? '<button class="button primary" data-act="download">Kontrollerle .py indir</button><button class="button" data-act="notebook">.ipynb indir</button><a href="https://colab.research.google.com/">Colab ↗</a>' :
+      ${isNative ? `<button class="button primary" data-act="download">${exercise.tests ? "Kontrollerle .py indir" : ".py indir"}</button><button class="button" data-act="notebook">.ipynb indir</button><a href="https://colab.research.google.com/">Colab ↗</a>` :
       '<button class="button primary" data-act="run">Çalıştır</button><button class="button" data-act="stop" disabled>Durdur</button><button class="button" data-act="download">.py indir</button>'}
       <button class="button" data-act="reset">Başlangıç kodu</button>
     </div>
