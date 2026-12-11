@@ -115,5 +115,62 @@
         "url": "https://docs.pytorch.org/docs/stable/generated/torch.gather.html"
       }
     ]
+  },
+  "5": {
+    "data": "Tensor Algorithms Library’yi PyTorch ile yerelde geliştir. Sentetik kümeler, düşük rank’lı matrisler ve gerekirse scikit-learn Iris’i kullan.",
+    "steps": [
+      "Pairwise cosine ve Öklid uzaklığını iki yolla yaz. K-means ve k-NN bu uzaklıkları kullansın.",
+      "PCA için önce merkezle, reduced SVD ile bileşenleri çıkar, dönüşüm ve yeniden kurmayı raporla.",
+      "Batch başına least squares için uygun çözüm API’sini seç."
+    ],
+    "criteria": [
+      "Her algoritma sabit seed ve küçük elle hesaplanabilir referansla doğrulanır.",
+      "Sıfır norm, tekrar eden örnek, boş küme ve rank deficient giriş için politika belgelenir.",
+      "PCA bileşenleri işaretlerinden bağımsız olarak alt uzay ve reconstruction ile sınanır."
+    ],
+    "report": [
+      "Scikit-learn ile accuracy veya açıklanan varyans gibi ortak ölçümü aynı split’te karşılaştır.",
+      "Broadcast fark tensörü ve contraction yaklaşımında en büyük ara shape’i yaz.",
+      "Isınma, dtype, aygıt, boyut, tekrar ve metrik raporla."
+    ],
+    "links": [
+      {
+        "title": "PyTorch · Linear algebra",
+        "url": "https://docs.pytorch.org/docs/stable/linalg.html"
+      },
+      {
+        "title": "Scikit-learn · PCA",
+        "url": "https://scikit-learn.org/stable/modules/generated/sklearn.decomposition.PCA.html"
+      }
+    ]
+  },
+  "6": {
+    "data": "Probabilistic Computing Toolkit’i native PyTorch ile geliştir. Veri kütüphanesindeki üç Gauss bileşeni ve küçük sentetik time-series ile başlayabilirsin.",
+    "steps": [
+      "Logsumexp, stable softmax, log olasılık ve masked probability hesaplarını yaz.",
+      "Seed’li Gaussian mixture örnekleyici ile batch likelihood ekle.",
+      "Aynı örneklerle Monte Carlo integrasyonu ve tahmin hatasını raporla."
+    ],
+    "criteria": [
+      "Büyük logit, eşit logit, tümü maskeli batch ve pozitif olmayan scale ayrı ayrı sına.",
+      "Doğrudan olasılık çarpımı yerine log likelihood kullan, referans değerlerle karşılaştır.",
+      "Reparameterized normal örneği için gradient shape ve değer testi içer.",
+      "Seed, dtype ve veri bölmesi yeniden üretilebilir."
+    ],
+    "report": [
+      "NumPy/PyTorch referansı, dtype, shape, cihaz, test toleransı ve ölçüm tekrarlarını kaydet.",
+      "Float32/float64 için sayısal hata ve örnekleme hatasını ayrı raporla.",
+      "Örnekleme, forward ve backward sürelerini ayrı izle."
+    ],
+    "links": [
+      {
+        "title": "PyTorch · Distribution API",
+        "url": "https://docs.pytorch.org/docs/stable/distributions.html"
+      },
+      {
+        "title": "Gauss karışımı örnek verisi",
+        "url": "#/veri/gaussian"
+      }
+    ]
   }
 }

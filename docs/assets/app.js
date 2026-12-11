@@ -10,7 +10,7 @@ const start = "#/ders/1.1";
 const repo = "https://github.com/m-Gonul/Torch-Learning-Camp";
 const mode = { python: "Python · tarayıcı", numpy: "NumPy · tarayıcı", torch: "PyTorch · yerel veya Colab" };
 const steps = ["Elle tahmin", "Python döngüsü", "NumPy", "PyTorch", "Vektörizasyon"];
-let curriculum, sources, research, lessons, projects, worker, timer, activeCancel;
+let curriculum, sources, research, lessons, projects, datasets, worker, timer, activeCancel;
 
 const escapeHTML = (value) => String(value).replace(/[&<>"']/g, (character) =>
   ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[character]));
@@ -307,7 +307,9 @@ function detailedLesson(lesson, id) {
     ${phases.slice(1, -1).map(([phase, title]) =>
       `<h2>${title}</h2>${renderChecks(phase)}${renderEditors(phase)}`).join("")}
     <h2 id="proje" tabindex="-1">Mini proje</h2>
-    <div class="card">${prose(lesson.project)}${bullets(lesson.tasks)}</div>${renderEditors("project")}
+    <div class="card">${prose(lesson.project)}${bullets(lesson.tasks)}
+    ${links(datasets.filter(dataset => dataset.lesson === id)
+      .map(dataset => ({ title: dataset.title, url: `#/veri/${dataset.id}` })))}</div>${renderEditors("project")}
     <h2>Mühendislik notları</h2>${bullets(lesson.engineering)}
     <h2 id="sinama" tabindex="-1">Ustalık sınaması</h2>${renderChecks("mastery")}
     <h2>Başvuru kartı</h2>
@@ -751,6 +753,36 @@ function dashboard() {
   }));
 }
 
+function datasetLibrary(id) {
+  if (!id) {
+    main.innerHTML = head("Laboratuvar", "Veri kütüphanesi", "Küçük sentetik veri setlerini incele ve CSV olarak indir.") + `
+      <div class="grid">${datasets.map(dataset => `<a class="card" href="#/veri/${dataset.id}">
+        <h3>${escapeHTML(dataset.title)}</h3><p>${escapeHTML(dataset.shape)}</p>
+        <p>${escapeHTML(dataset.usage)}</p></a>`).join("")}</div>
+      <div class="links"><a href="./datasets/generate.py" download>Üretim kodu · Python</a></div>`;
+    return;
+  }
+  const dataset = datasets.find(item => item.id === id);
+  if (!dataset) return missing();
+  const file = `./datasets/${dataset.id}.csv`;
+  main.innerHTML = `<article class="article"><a href="#/veri">← Veri kütüphanesi</a>
+    ${head("Sentetik veri", escapeHTML(dataset.title), escapeHTML(dataset.shape))}
+    ${prose(dataset.usage)}<h2>Veri bölmesi</h2>${prose(dataset.split)}
+    <div class="actions"><a class="button primary" href="${file}" download>CSV indir</a>
+    <a class="button" href="./datasets/generate.py" download>Üretim kodu</a>
+    <a href="#/ders/${dataset.lesson}/proje">İlgili ders →</a></div>
+    <h2>İlk satırlar</h2><div id="dataset-sample" class="table-wrap" role="status">Örnek yükleniyor…</div></article>`;
+  const preview = main.querySelector("#dataset-sample");
+  fetch(file).then(response => {
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    return response.text();
+  }).then(csv => {
+    const [columns, ...rows] = csv.trim().split("\n").slice(0, 9).map(row => row.split(","));
+    preview.innerHTML = `<table><thead><tr>${columns.map(value => `<th scope="col">${escapeHTML(value)}</th>`).join("")}</tr></thead>
+      <tbody>${rows.map(row => `<tr>${row.map(value => `<td>${escapeHTML(value)}</td>`).join("")}</tr>`).join("")}</tbody></table>`;
+  }).catch(() => { preview.textContent = "Örnek yüklenemedi. CSV bağlantısıyla tekrar deneyebilirsin."; });
+}
+
 function method() {
   main.innerHTML = `<div class="article">${head("Eğitim yöntemi","Nasıl çalışılır?","Bir çıktıyı önce tahmin et, sonra kodla ve test et. Uygulama türü, dersin konusuna göre değişir.")}
     ${stepList()}
@@ -773,7 +805,7 @@ function render() {
   if (location.hash === "#main") { main.focus(); return; }
   activeCancel?.();
   const [,path,id,detail] = location.hash.split("/");
-  const nav = {mufredat:"curriculum", ders:"curriculum", lab:"labs", projeler:"projects", kaynaklar:"sources", yontem:"method", egzersizler:"practice", api:"api", ilerleme:"dashboard"}[path] || "home";
+  const nav = {mufredat:"curriculum", ders:"curriculum", lab:"labs", projeler:"projects", kaynaklar:"sources", yontem:"method", egzersizler:"practice", api:"api", ilerleme:"dashboard", veri:"datasets"}[path] || "home";
   side.querySelectorAll("[data-nav]").forEach((link)=> {
     if (link.dataset.nav === nav) link.setAttribute("aria-current","page");
     else link.removeAttribute("aria-current");
@@ -788,6 +820,7 @@ function render() {
     case "egzersizler": practiceBank(); break;
     case "api": apiLibrary(id, detail); break;
     case "ilerleme": dashboard(); break;
+    case "veri": datasetLibrary(id); break;
     case "projeler": projectPage(id); break;
     case "kaynaklar":
       if (id === "arastirma" && detail) researchPage(detail);
@@ -805,6 +838,7 @@ function search() {
   const term = normalize(query.value.trim());
   if (!curriculum || !term) { results.innerHTML = ""; return; }
   const items = sources.map((source,i)=>[source.name,`#/kaynaklar/${i+1}`,source.topic])
+    .concat(datasets.map(item => [item.title, `#/veri/${item.id}`, item.usage]))
     .concat(apiEntries().map(item => [item.name, `#/api/${item.id}/${item.index}`, item.contract]))
     .concat(translatedSections.map(([title, url]) => [`${title} · Türkçe`, url, "PyTorch Tutorials"]))
     .concat(research.map(entry => [entry.heading, researchRoute(entry), entry.title]))
@@ -846,9 +880,9 @@ function focusRoute() {
 addEventListener("hashchange", () => { render(); focusRoute(); });
 
 try {
-  [curriculum,lessons,sources,research,projects] = await Promise.all([
+  [curriculum,lessons,sources,research,projects,datasets] = await Promise.all([
     json("../data/curriculum.json"),json("../data/lessons.json"),json("../data/sources.json"),json("../data/research.json"),
-    json("../data/projects.json"),restore(),
+    json("../data/projects.json"),json("../data/datasets.json"),restore(),
   ]);
   render();
   focusRoute();

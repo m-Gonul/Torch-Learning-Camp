@@ -1,0 +1,42 @@
+[
+  {
+    "id": "sensor",
+    "title": "Sentetik sensör verisi",
+    "shape": "24 örnek · 3 özellik",
+    "usage": "Eğitim istatistikleriyle normalizasyon. constant sütunu sıfır varyanslı sınır durumudur. sample kimlik sütunudur.",
+    "split": "Oluşturma sırasındaki ilk 16 satırı train, son 8 satırı validation olarak kullan.",
+    "lesson": "1.5"
+  },
+  {
+    "id": "sine",
+    "title": "Gürültülü sinüs",
+    "shape": "96 zaman noktası · 2 sinyal",
+    "usage": "clean = sin(t), noisy = clean + Gauss(0, 0.1²). Örnekleme aralığı [0, 2π].",
+    "split": "Zaman tahmini için ilk 72 satırı eğitim, son 24 satırı doğrulama olarak ayır. Gürültü analizi için iki sütunu aynı örnekte kıyasla.",
+    "lesson": "2.3"
+  },
+  {
+    "id": "gaussian",
+    "title": "Üç bileşenli Gauss karışımı",
+    "shape": "192 örnek · 2 özellik · 3 grup",
+    "usage": "Her grupta 64 örnek. Merkezler (−2, 0), (2, 0), (0, 3). İki eksenin koşullu standart sapması 0.45.",
+    "split": "Satırlar grup sırasındadır. Bir sınıflandırma deneyi için her grubun ilk 48 örneğini train, kalan 16’sını validation yap.",
+    "lesson": "6.4"
+  },
+  {
+    "id": "two-moons",
+    "title": "Two Moons",
+    "shape": "192 örnek · 2 özellik · 2 sınıf",
+    "usage": "İki yarım çember ve eksen başına 0.04 standart sapmalı gürültü. k-NN ve doğrusal model karşılaştırması için.",
+    "split": "Kayıtlar sınıf sırasındadır. Her sınıf içinde ayrı bölme yap, eğitim sırasını sabit seed ile karıştır.",
+    "lesson": "5.5"
+  },
+  {
+    "id": "xor",
+    "title": "XOR",
+    "shape": "4 örnek · 2 özellik · 2 sınıf",
+    "usage": "Etiket, iki giriş farklıysa 1. İleri geçişi ve kapalı form gradient’leri elle incelemek için doğruluk tablosu.",
+    "split": "Dört kombinasyonun tümü öğretim örneğidir. Genelleme performansı için ayrı veri kümesi gerekir.",
+    "lesson": "7.1"
+  }
+]

@@ -3,9 +3,10 @@
 Tensor programlamadan araştırma ve sistem mühendisliğine uzanan Türkçe PyTorch çalışma alanı. Öğrenme akışı [PyTorch Lab](https://github.com/m-Gonul/pytorch-lab) projesindeki elle hesaplama, Python, NumPy, PyTorch ve vektörizasyon adımlarını temel alır.
 
 - 8 aşama, 48 ünite, 240 ders başlığı ve 48 ünite projesi.
-- İlk dört ünitede Python, Tensor Temelleri, Shape ve Bellek ile İndeksleme ve Maskeleme konuları ayrıntılı ders anlatımı, API kartları, alıştırmalar, mini projeler ve ustalık sınamalarıyla işlenir. Yayınlama ve autograd için ek dersler vardır.
+- İlk aşamanın 30 dersi Python, tensor temelleri, bellek, indeksleme, lineer cebir ve sayısal hesaplamayı API kartları, alıştırmalar, mini projeler ve ustalık sınamalarıyla işler.
 - Python ve NumPy kodu Pyodide ile tarayıcıda çalışır. PyTorch egzersizleri testleriyle birlikte Python dosyası veya Colab notebook’u olarak indirilebilir.
 - Egzersiz bankası, API rehberi, aralıklı tekrar, hata defteri ve kaydedilmiş kodlar öğrenme akışını destekler. İlerleme tarayıcıdaki IndexedDB’de tutulur.
+- Veri kütüphanesindeki beş küçük sentetik set CSV olarak indirilebilir. Üretim kodu ve deneylerde önerilen veri bölmeleri de aynı sayfalardadır.
 - Kaynak kütüphanesinde 15 Türkçe çalışma rehberi ve 24 araştırma okuması yer alır.
 - PyTorch Tutorials’ın Temel Bilgiler dizisi, micrograd rehberi ve 21 Tensor Puzzles bulmacası Türkçe okunabilir. PyTorch örnekleri Python dosyası olarak, çeviriler ve rehberler Markdown olarak indirilebilir.
 

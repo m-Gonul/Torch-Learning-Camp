@@ -5284,28 +5284,139 @@
     "review": "Üç farklı uzunluk için padding sonucu ve True maskeyi kâğıtta çiz."
   },
   "5.1": {
-    "title": "Yayınlama ve son eksenden hizalama",
+    "title": "Yayınlama kuralları ve sanal genişletme",
     "lead": "İki tensor’un şekillerini sağdan hizala. Boyutu 1 olan eksenlerin sonuca nasıl yayıldığını elle ve kodla doğrula.",
     "goals": [
-      "Yayınlama kuralını son eksenden başlayarak uygula.",
-      "Uyumsuz şekilleri kodu çalıştırmadan belirle.",
-      "Aynı hesabı döngü, NumPy ve PyTorch ile karşılaştır."
+      "Sağdan hizalayarak yayınlama shape’ini çıkar.",
+      "Boş boyut ve uyumsuz shape’i ele al.",
+      "Yayınlanan değişkenin gradient’inde eksenleri topla."
+    ],
+    "prior": [
+      "2.5",
+      "3.5",
+      "4.5"
+    ],
+    "refresh": "Bir ekseni unsqueeze ile aç. [3] → [3,1] ve [3] → [1,3] dönüşümlerini ayrı çiz. Expand’in stride 0 olabileceğini hatırla.",
+    "scenario": "N örneğin her birine bir örnek offset’i ve D özelliğin her birine bir feature offset’i ekle. Kendi shape doğrulayıcınla hesapla, NumPy ve PyTorch’ta sonucu karşılaştır.",
+    "intuition": [
+      [
+        "[2,1] + [1,3]",
+        "Sonuç [2,3]. Her satır kendi değerini her sütunla toplar."
+      ],
+      [
+        "[4,3] + [4]",
+        "Uyumsuz. Sağda 3 ve 4 eşit değil ve hiçbiri 1 değil."
+      ],
+      [
+        "[0,3] + [1,3]",
+        "Sonuç [0,3]. Sıfır, singleton ile eşleşince sonuç sıfır uzunluktadır."
+      ]
     ],
     "sections": [
       [
-        "Şekil kuralı",
-        "Boyutları sağdan hizala. Eksik sol eksenleri 1 say. Her eşleşen eksende iki boyut ya eşit olmalı ya da biri 1 olmalı. Bir boyut 1 ise sonuç o eksende diğer boyutu alır. Örneğin (2,1) ve (3,) için sonuç (2,3)."
+        "Sağdan hizalama",
+        "Eksik sol eksenleri 1 kabul et. Eş boyutlar korunur. Biri 1 ise diğeri sonuç olur. Bu kuralda max kullanmak yanlıştır; 0 ve 1 için sonuç 0. Farklı iki boyut da 1 değilse uyumsuz."
       ],
       [
-        "Döngüden vektörize ifadeye",
-        "Bir sütun ve bir satır toplanırken her sütun elemanı her satır elemanıyla birleştirilir. `a[:, None] + b[None, :]` formu yeni eksenleri açıkça gösterir. Bir boyutu 1 olan tensor’u genişletmek için fiziksel olarak kopyalamak gerekmez."
+        "Matris dış toplamı",
+        "a[N] ve b[D] için a[:,None]+b[None,:] → [N,D]. Her (i,j)=a[i]+b[j]. Her girdi görünümü bir singleton eksen açar. Tam broadcasting çıktısının [N,D] belleği yine ayrılabilir."
+      ],
+      [
+        "Zero-stride ve yazma",
+        "Expand aynı değeri farklı mantıksal konumlara eşleyebilir. Sonuç üzerinde bağımsız in-place yazma gerekiyorsa önce clone kullan. Broadcast edilen her ara girdi fiziksel olarak kopyalanmaz."
+      ],
+      [
+        "Gradient geriye indirgeme",
+        "Bias b[D], X[N,D]+b[D]. Çıktı toplamını alırsan ∂L/∂bⱼ=N. Yayınlanan eksenler boyunca katkılar toplanır. X ve b’nin gradient shape’i kendi özgün shape’leridir."
       ]
     ],
-    "question": "[10, 20] sütunu ile [1, 2, 3] satırının yayınlama toplamında son satırın son değeri nedir?",
-    "answer": "23",
-    "reasoning": "İkinci satırın değeri 20 ve üçüncü sütunun değeri 3’tür.",
-    "project": "Bir batch’teki satırlara örnek başına offset ve sütunlara özellik başına offset ekle. Çıktı elemanlarını üç farklı shape için elle seçip test et.",
-    "review": "(4,3) ve (4,) şekillerinin toplamı neden hata verir? İkinci girdiyi örnek eksenine hizala.",
+    "api": [
+      {
+        "name": "torch.broadcast_shapes ve Tensor.expand",
+        "signature": "torch.broadcast_shapes(*shapes) → torch.Size\nx.expand(*sizes) → Tensor",
+        "contract": "İlki tensor ayırmadan shape sonucunu hesaplar. Expand singleton ekseni hedef boyuta view ile uzatır.",
+        "example": "import torch\nassert torch.broadcast_shapes((2,1),(1,3)) == (2,3)\nassert torch.broadcast_shapes((0,3),(1,3)) == (0,3)",
+        "edge": "0 ve 1 uyumlu, 0 ve 2 uyumsuz. strided bir expand ortak storage’a yazabilir.",
+        "alternatives": "Yeni ve yazılabilir kopya gerektiğinde repeat veya clone.",
+        "url": "https://docs.pytorch.org/docs/stable/generated/torch.broadcast_shapes.html",
+        "depth": "D2–D4"
+      }
+    ],
+    "questions": [
+      {
+        "phase": "intuition",
+        "level": "E1",
+        "type": "Şekil tahmini",
+        "prompt": "(2,1) ve (3,) toplamı?",
+        "answer": "(2,3)",
+        "explain": "Sağdan hizalanır."
+      },
+      {
+        "phase": "intuition",
+        "level": "E1",
+        "type": "Çıktı tahmini",
+        "prompt": "[10,20] sütun ve [1,2,3] satır toplamının son elemanı?",
+        "answer": "23",
+        "explain": "20+3."
+      },
+      {
+        "phase": "micro",
+        "level": "E2",
+        "type": "Şekil tahmini",
+        "prompt": "(0,3) + (1,3) sonucu?",
+        "answer": "(0,3)",
+        "explain": "Sonuç ekseni diğer boyutu alır."
+      },
+      {
+        "phase": "micro",
+        "level": "E1",
+        "type": "Doğru/Yanlış",
+        "prompt": "(4,3) ve (4,) doğrudan yayınlanır.",
+        "answer": "1",
+        "explain": "Son eksenler 3 ve 4.",
+        "options": [
+          "Doğru",
+          "Yanlış"
+        ]
+      },
+      {
+        "phase": "micro",
+        "level": "E1",
+        "type": "Boşluk doldurma",
+        "prompt": "Tensor ayırmadan sonuç shape’ini hesaplayan PyTorch API?",
+        "answer": "broadcast_shapes",
+        "explain": "Shape’leri alır."
+      },
+      {
+        "phase": "debug",
+        "level": "E2",
+        "type": "Hata ayıklama",
+        "prompt": "[4,3] üzerine satır başına [4] ekleyeceksin. Yeni shape?",
+        "answer": " (4,1)",
+        "explain": "Feature eksenine singleton aç."
+      },
+      {
+        "phase": "mastery",
+        "level": "E2",
+        "type": "Gradient tahmini",
+        "prompt": "Bias[3], X[7,3]. (X+b).sum() için her b elemanının gradient’i?",
+        "answer": "7",
+        "explain": "Yedi satıra yayınlanır."
+      },
+      {
+        "phase": "mastery",
+        "level": "E3",
+        "type": "Optimizasyon",
+        "prompt": "Expand ile repeat arasında arabellek farkı? ",
+        "answer": "0",
+        "explain": "Expand’de stride 0 olabilir.",
+        "options": [
+          "Expand view, repeat fiziksel çoğaltma",
+          "İkisi de daima kopya",
+          "İkisi de daima view"
+        ]
+      }
+    ],
     "exercises": [
       {
         "title": "İç içe döngüyle dış toplam",
@@ -5314,7 +5425,9 @@
         "engine": "python",
         "starter": "def outer_add(a, b):\n    raise NotImplementedError\n",
         "solution": "def outer_add(a, b):\n    result = []\n    for row in a:\n        result.append([row + column for column in b])\n    return result\n",
-        "tests": "assert outer_add([10, 20], [1, 2, 3]) == [[11, 12, 13], [21, 22, 23]]\nassert outer_add([1, 2], []) == [[], []]\nassert outer_add([], [1]) == []\n"
+        "tests": "assert outer_add([10, 20], [1, 2, 3]) == [[11, 12, 13], [21, 22, 23]]\nassert outer_add([1, 2], []) == [[], []]\nassert outer_add([], [1]) == []\n",
+        "phase": "guided",
+        "level": "E2"
       },
       {
         "title": "NumPy ile yayınla",
@@ -5323,7 +5436,9 @@
         "engine": "numpy",
         "starter": "import numpy as np\n\ndef outer_add(a, b):\n    raise NotImplementedError\n",
         "solution": "import numpy as np\n\ndef outer_add(a, b):\n    return a[:, None] + b[None, :]\n",
-        "tests": "np.testing.assert_array_equal(outer_add(np.array([10, 20]), np.array([1, 2, 3])), [[11, 12, 13], [21, 22, 23]])\nassert outer_add(np.array([]), np.array([1])).shape == (0, 1)\n"
+        "tests": "np.testing.assert_array_equal(outer_add(np.array([10, 20]), np.array([1, 2, 3])), [[11, 12, 13], [21, 22, 23]])\nassert outer_add(np.array([]), np.array([1])).shape == (0, 1)\n",
+        "phase": "guided",
+        "level": "E2"
       },
       {
         "title": "PyTorch ile değerleri ve gradyanı doğrula",
@@ -5332,9 +5447,2098 @@
         "engine": "torch",
         "starter": "import torch\n\ndef outer_add(a, b):\n    raise NotImplementedError\n",
         "solution": "import torch\n\ndef outer_add(a, b):\n    return a.unsqueeze(1) + b.unsqueeze(0)\n",
-        "tests": "a = torch.tensor([10., 20.], requires_grad=True)\nb = torch.tensor([1., 2., 3.], requires_grad=True)\nresult = outer_add(a, b)\ntorch.testing.assert_close(result, torch.tensor([[11., 12., 13.], [21., 22., 23.]]))\nresult.sum().backward()\ntorch.testing.assert_close(a.grad, torch.tensor([3., 3.]))\ntorch.testing.assert_close(b.grad, torch.tensor([2., 2., 2.]))\n"
+        "tests": "a = torch.tensor([10., 20.], requires_grad=True)\nb = torch.tensor([1., 2., 3.], requires_grad=True)\nresult = outer_add(a, b)\ntorch.testing.assert_close(result, torch.tensor([[11., 12., 13.], [21., 22., 23.]]))\nresult.sum().backward()\ntorch.testing.assert_close(a.grad, torch.tensor([3., 3.]))\ntorch.testing.assert_close(b.grad, torch.tensor([2., 2., 2.]))\n",
+        "phase": "independent",
+        "level": "E3"
+      },
+      {
+        "phase": "micro",
+        "level": "E2",
+        "engine": "python",
+        "title": "İki shape’i sağdan hizala",
+        "prompt": "Geçerli shape tuple’ları al, broadcast shape döndür. Uyumsuz eksende ValueError.",
+        "starter": "def result_shape(a,b):\n    raise NotImplementedError\n",
+        "solution": "from itertools import zip_longest\ndef result_shape(a,b):\n    out=[]\n    for left,right in zip_longest(reversed(a),reversed(b),fillvalue=1):\n        if left!=right and left!=1 and right!=1:\n            raise ValueError(\"Uyumsuz shape\")\n        out.append(right if left==1 else left)\n    return tuple(reversed(out))\n",
+        "tests": "assert result_shape((2,1),(3,))==(2,3)\nassert result_shape((0,3),(1,3))==(0,3)\nassert result_shape((),(2,))==(2,)\ntry:\n    result_shape((4,3),(4,))\nexcept ValueError:\n    pass\nelse:\n    raise AssertionError(\"Uyumsuz shape reddedilmeli.\")\n",
+        "hints": [
+          "Sağ eksenden başla. max kullanma."
+        ]
+      },
+      {
+        "phase": "debug",
+        "level": "E2",
+        "engine": "torch",
+        "title": "Örnek offset’ini doğru hizala",
+        "prompt": "X[N,D] ve per_row[N]. Her satıra kendi değerini ekle.",
+        "starter": "import torch\ndef add_rows(X,per_row):\n    return X+per_row\n",
+        "solution": "import torch\ndef add_rows(X,per_row):\n    return X+per_row[:,None]\n",
+        "tests": "X=torch.tensor([[0.,1.,2.],[10.,11.,12.]])\ntorch.testing.assert_close(add_rows(X,torch.tensor([3.,4.])),torch.tensor([[3.,4.,5.],[14.,15.,16.]]))\n",
+        "hints": [
+          "Satır offset’ini [N,1] yap."
+        ]
+      },
+      {
+        "phase": "project",
+        "level": "E3",
+        "engine": "torch",
+        "title": "Satır ve sütun ofsetlerini ekle",
+        "prompt": "X[N,D], row[N], col[D]. İki ekseni açık hizala ve X’i değiştirme.",
+        "starter": "import torch\n\ndef adjust(X,row,col):\n    raise NotImplementedError\n",
+        "solution": "import torch\n\ndef adjust(X,row,col):\n    return X+row[:,None]+col[None,:]\n",
+        "tests": "X=torch.zeros(2,3)\nr=torch.tensor([1.,3.],requires_grad=True)\nc=torch.tensor([10.,20.,30.],requires_grad=True)\nout=adjust(X,r,c)\ntorch.testing.assert_close(out,torch.tensor([[11.,21.,31.],[13.,23.,33.]]))\nout.sum().backward()\nassert r.grad.tolist()==[3.,3.] and c.grad.tolist()==[2.,2.,2.]\nassert X.sum().item()==0\n",
+        "hints": [
+          "Her eksene ait 1B değer için karşı ekseni singleton yap."
+        ]
       }
-    ]
+    ],
+    "project": "Örnek ve özellik başına offset ekleyen bir ön işleme işlevi oluştur. Boş batch, unequal boyutlar ve gradient toplamlarını doğrula.",
+    "tasks": [
+      "Elle, Python, NumPy ve PyTorch çıktısını eşleştir.",
+      "(N,D) için iki gradient vektörünü formülle yaz.",
+      "0 uzunluk ve uyumsuz shape kontrolü ekle."
+    ],
+    "engineering": [
+      "Boyutlar eşit olduğunda yanlış hizalama saklanabilir. N≠D testini kullan.",
+      "Kopyasız ara view ile nihai sonuç belleğini ayrı düşün."
+    ],
+    "takeaways": [
+      "Eksenler sağdan hizalanır.",
+      "0 ve 1 sonucu 0’dır.",
+      "Gradient yayınlanan eksen boyunca toplanır."
+    ],
+    "references": [
+      {
+        "title": "PyTorch · Broadcasting",
+        "url": "https://docs.pytorch.org/docs/stable/notes/broadcasting.html"
+      },
+      {
+        "title": "NumPy · Broadcasting",
+        "url": "https://numpy.org/doc/stable/user/basics.broadcasting.html"
+      }
+    ],
+    "review": "(4,3) ve (4,) şekillerinin toplamı neden hata verir? İkinci girdiyi örnek eksenine hizala."
+  },
+  "5.2": {
+    "title": "Eksen indirgeme, varyans ve argmax",
+    "lead": "Bir modelin satır skorlarını ve sütun istatistiklerini çıkar. Ortalama, varyans, maksimum değer ve maksimum indisinin farklı sözleşmelerini test et.",
+    "goals": [
+      "dim ve keepdim ile çıktı shape’ini seç.",
+      "Varyans correction parametresini açıkla.",
+      "Maksimum değer, indeks ve tie gradient’lerini ayır."
+    ],
+    "prior": [
+      "1.5",
+      "5.1"
+    ],
+    "refresh": "Bir [N,D] tabloyu örnek ekseninde indirgersen her feature için bir değer kalır. Keepdims muadiliyle yayınlamayı hatırla.",
+    "scenario": "Bir modelin satır skorlarını ve sütun istatistiklerini çıkar. Ortalama, varyans, maksimum değer ve maksimum indisinin farklı sözleşmelerini test et.",
+    "intuition": [
+      [
+        "X=[[1,2],[3,4]], sum(dim=0)",
+        "[4,6]. Örnek ekseni indirgenir."
+      ],
+      [
+        "mean(dim=1,keepdim=True)",
+        "[[1.5],[3.5]]."
+      ],
+      [
+        "argmax ve amax",
+        "[1,7,7] için argmax=1. Amax değeri 7."
+      ]
+    ],
+    "sections": [
+      [
+        "Reduction shape",
+        "sum ve mean, belirtilen eksende bir özet üretir. keepdim=False o ekseni kaldırır. True ise uzunluk 1 olarak bırakır. Çok eksenli indirgeme dim tuple ile yapılabilir. Boş eksende sum 0, mean NaN üretebilir."
+      ],
+      [
+        "Varyans ve std",
+        "Var = Σ(x−μ)²/(N−correction), std karekökü. torch.var ve torch.std varsayılan correction=1. Population için 0 kullan. N≤correction olduğunda hesap anlamlı değildir; özellikle N=1."
+      ],
+      [
+        "Maksimum değer ve konum",
+        "amax değerleri, argmax indeksleri döndürür. Tie durumunda argmax ilk maksimumu seçer. amax eşit maksimum değerleri arasında gradient’i paylaşır. max(dim) değer ve indis birlikte verir; tie gradient’i seçilen konuma gidebilir."
+      ],
+      [
+        "Stabil istatistik",
+        "Sütun standardizasyonuna geri dön. Sonraki yayınlama için keepdim ve dtype açık seç. Tamsayı mean için kayan nokta dönüşümü gerekir. Float32 sonuçları uygun toleransla karşılaştır."
+      ]
+    ],
+    "api": [
+      {
+        "name": "sum · mean · var · std",
+        "signature": "x.sum(dim=None, keepdim=False, *, dtype=None)\nx.mean(dim=None, keepdim=False, *, dtype=None)\nx.var(dim=None, *, correction=1, keepdim=False)\nx.std(dim=None, *, correction=1, keepdim=False)",
+        "contract": "Belirtilen eksenler indirgenir. Std/var için N−correction böleni.",
+        "example": "import torch\nx=torch.tensor([[1.,2.],[3.,4.]])\nassert x.mean(dim=0).tolist()==[2.,3.]\nassert x.var(dim=0,correction=0).tolist()==[1.,1.]",
+        "edge": "Boş mean ve küçük N varyansı için politika yaz. Tamsayı mean dtype seçimi ister.",
+        "alternatives": "Population varyansı için correction=0. Mean yerine weighted mean gerektiğinde ağırlıkları açıkça uygula.",
+        "url": "https://docs.pytorch.org/docs/stable/generated/torch.var.html",
+        "depth": "D2–D4"
+      },
+      {
+        "name": "amax ve argmax",
+        "signature": "torch.amax(x, dim=None, keepdim=False)\ntorch.argmax(x, dim=None, keepdim=False)",
+        "contract": "amax değer, argmax tamsayı indeks döndürür.",
+        "example": "import torch\nx=torch.tensor([1.,7.,7.])\nassert torch.amax(x).item()==7\nassert torch.argmax(x).item()==1",
+        "edge": "Seçilecek boş eksen varsa argmax aranan öğeyi bulamaz. Tie gradient davranışı amax ve max(dim) için farklı.",
+        "alternatives": "Değer ve indeks beraber gerektiğinde max(dim).",
+        "url": "https://docs.pytorch.org/docs/stable/generated/torch.argmax.html",
+        "depth": "D2–D4"
+      }
+    ],
+    "questions": [
+      {
+        "phase": "intuition",
+        "level": "E1",
+        "type": "Çıktı tahmini",
+        "prompt": "[[1,2],[3,4]] için sum(dim=0) ilk değer?",
+        "answer": "4",
+        "explain": "1+3."
+      },
+      {
+        "phase": "intuition",
+        "level": "E1",
+        "type": "Şekil tahmini",
+        "prompt": "X[3,4].mean(dim=1,keepdim=True) shape?",
+        "answer": "(3,1)",
+        "explain": "Özellik ekseni 1 kalır."
+      },
+      {
+        "phase": "micro",
+        "level": "E0",
+        "type": "Boşluk doldurma",
+        "prompt": "Varyans bölenindeki N’den çıkarılan PyTorch argümanı?",
+        "answer": "correction",
+        "explain": "Population için 0."
+      },
+      {
+        "phase": "micro",
+        "level": "E1",
+        "type": "Çıktı tahmini",
+        "prompt": "[1,7,7] argmax kaç?",
+        "answer": "1",
+        "explain": "İlk maksimum."
+      },
+      {
+        "phase": "micro",
+        "level": "E1",
+        "type": "Çıktı tahmini",
+        "prompt": "[1,7,7] amax kaç?",
+        "answer": "7",
+        "explain": "Değer döner."
+      },
+      {
+        "phase": "debug",
+        "level": "E2",
+        "type": "Hata ayıklama",
+        "prompt": "Tek örnek std NaN. İlk hangi ayarı kontrol edersin?",
+        "answer": "0",
+        "explain": "N=1, correction=1 iken payda sıfır.",
+        "options": [
+          "correction",
+          "keepdim",
+          "stride"
+        ]
+      },
+      {
+        "phase": "mastery",
+        "level": "E2",
+        "type": "Gradient tahmini",
+        "prompt": "x=[1,7,7]. amax(x).backward() için x[1] gradient? ",
+        "answer": "0.5",
+        "explain": "Eşit maksimumlar katkıyı paylaşır."
+      },
+      {
+        "phase": "mastery",
+        "level": "E3",
+        "type": "Deney tasarımı",
+        "prompt": "Model accuracy hesabı için hangi iki bilgi gerekir?",
+        "answer": "1",
+        "explain": "Sınıf kimlikleri karşılaştırılır.",
+        "options": [
+          "Yalnız amax değeri",
+          "Argmax sınıf indisi ve hedef etiket",
+          "Yalnız varyans"
+        ]
+      }
+    ],
+    "exercises": [
+      {
+        "phase": "micro",
+        "level": "E1",
+        "engine": "torch",
+        "title": "Eksen koruyan satır toplamı",
+        "prompt": "X[N,D] için [N,1] satır toplamı üret.",
+        "starter": "import torch\n\ndef row_sum(X):\n    raise NotImplementedError\n",
+        "solution": "import torch\n\ndef row_sum(X):\n    return X.sum(dim=1,keepdim=True)\n",
+        "tests": "assert row_sum(torch.arange(6).reshape(2,3)).tolist()==[[3],[12]]\nassert row_sum(torch.empty(2,0)).tolist()==[[0.],[0.]]\n",
+        "hints": [
+          "dim=1 özellikleri toplar."
+        ]
+      },
+      {
+        "phase": "guided",
+        "level": "E2",
+        "engine": "torch",
+        "title": "Population ortalama ve std",
+        "prompt": "X[N,D] için [1,D] ortalama ve population std döndür. N≥1.",
+        "starter": "import torch\n\ndef population_stats(X):\n    raise NotImplementedError\n",
+        "solution": "import torch\n\ndef population_stats(X):\n    return X.mean(dim=0,keepdim=True), X.std(dim=0,correction=0,keepdim=True)\n",
+        "tests": "x=torch.tensor([[1.,2.],[3.,6.]])\nm,s=population_stats(x)\nassert m.tolist()==[[2.,4.]] and s.tolist()==[[1.,2.]]\nassert population_stats(x[:1])[1].tolist()==[[0.,0.]]\n",
+        "hints": [
+          "correction parametresini açık belirt."
+        ]
+      },
+      {
+        "phase": "debug",
+        "level": "E2",
+        "engine": "torch",
+        "title": "Maksimum değer yerine indeksi al",
+        "prompt": "Her satırın en yüksek skorlu sınıf indeksini döndür.",
+        "starter": "import torch\ndef labels(logits):\n    return logits.amax(dim=1)\n",
+        "solution": "import torch\ndef labels(logits):\n    return logits.argmax(dim=1)\n",
+        "tests": "logits=torch.tensor([[.3,.9,.7],[.4,.4,.3]])\nactual=labels(logits)\nassert actual.dtype==torch.int64 and actual.tolist()==[1,0]\n",
+        "hints": [
+          "Değer ile konumu ayır."
+        ]
+      },
+      {
+        "phase": "independent",
+        "level": "E3",
+        "engine": "torch",
+        "title": "Standart özellik tablosu",
+        "prompt": "Train X[N,D] her özellik için population std. Sabit sütunu 0’a dönüştür. Validation Y aynı istatistikleri kullansın.",
+        "starter": "import torch\n\ndef normalize_batch(X,Y):\n    raise NotImplementedError\n",
+        "solution": "import torch\n\ndef normalize_batch(X,Y):\n    m=X.mean(dim=0,keepdim=True)\n    s=X.std(dim=0,correction=0,keepdim=True)\n    scale=torch.where(s==0,1.,s)\n    return (X-m)/scale,(Y-m)/scale\n",
+        "tests": "a,b=normalize_batch(torch.tensor([[1.,7.],[3.,7.]]),torch.tensor([[5.,8.]]))\ntorch.testing.assert_close(a,torch.tensor([[-1.,0.],[1.,0.]]))\ntorch.testing.assert_close(b,torch.tensor([[3.,1.]]))\n",
+        "hints": [
+          "Eğitim istatistiğini iki veri setine de yay."
+        ]
+      }
+    ],
+    "project": "Bir mini batch’ten sütun istatistikleri ve satır başına tahmin çıkar. Aynı skor matrisini NumPy ile doğrula.",
+    "tasks": [
+      "N=1 ve sabit sütunu sına.",
+      "Tie içeren bir satır ekle.",
+      "Mean ve variance eksenleri için shape testi yaz."
+    ],
+    "engineering": [
+      "Reduction politika ve eksenini kaydet.",
+      "Kısa ve eşit olmayan batch’ler üzerinde örnek ağırlığını doğrula."
+    ],
+    "takeaways": [
+      "dim indirgenen ekseni seçer.",
+      "correction varyans bölenini belirler.",
+      "amax değer, argmax indis döndürür."
+    ],
+    "references": [
+      {
+        "title": "PyTorch · var",
+        "url": "https://docs.pytorch.org/docs/stable/generated/torch.var.html"
+      },
+      {
+        "title": "PyTorch · amax",
+        "url": "https://docs.pytorch.org/docs/stable/generated/torch.amax.html"
+      },
+      {
+        "title": "PyTorch · argmax",
+        "url": "https://docs.pytorch.org/docs/stable/generated/torch.argmax.html"
+      }
+    ],
+    "review": "Bir satır tie olduğunda amax, argmax ve max(dim) çıktı sözleşmelerini yan yana yaz."
+  },
+  "5.3": {
+    "title": "İç, dış ve batch matris çarpımları",
+    "lead": "Bir batch’in özellik vektörlerini sınıf skorlarına dönüştür. Dot, outer, mm, bmm ve matmul arasındaki rank ve batch sözleşmelerini el hesabıyla doğrula.",
+    "goals": [
+      "Ortak boyutun indirgenmesini hesapla.",
+      "Batch matmul ve mm API’lerini seç.",
+      "Çarpımın ileri ve geri sonuçlarını karşılaştır."
+    ],
+    "prior": [
+      "5.1",
+      "5.2"
+    ],
+    "refresh": "Eleman bazında çarpımları topla. [2,3] ve [4,5] için iç çarpım 23. Şimdi iki matrisin ilk çıktı hücresini aynı kuralla hesapla.",
+    "scenario": "Bir batch’in özellik vektörlerini sınıf skorlarına dönüştür. Dot, outer, mm, bmm ve matmul arasındaki rank ve batch sözleşmelerini el hesabıyla doğrula.",
+    "intuition": [
+      [
+        "Dot · [D] ve [D]",
+        "Skaler. Ortak D dizini toplamla kapanır."
+      ],
+      [
+        "Outer · [N] ve [M]",
+        "[N,M]. Her i,j için a[i]*b[j]."
+      ],
+      [
+        "Batched · [B,N,D] ve [B,D,M]",
+        "[B,N,M]. Her batch parçası kendi mm işlemini yapar."
+      ]
+    ],
+    "sections": [
+      [
+        "Matris çarpımı",
+        "A[N,D] ve B[D,M] ise C[i,j] = Σₖ A[i,k]B[k,j]. Çıktı [N,M]. D iç boyut eşit olmalı. a*b eleman bazında olduğu için bu toplamı uygulamaz."
+      ],
+      [
+        "API seçimi",
+        "dot iki 1B giriş alır; outer iki 1B girişten 2B sonuç. mm iki 2B tensor, bmm iki 3B tensor ve aynı batch sayısı ister. Matmul rank’a göre davranır ve önde gelen batch eksenlerini yayınlayabilir."
+      ],
+      [
+        "Vektör matmul",
+        "A[N,D] @ v[D] sonucu [N]. v[D] @ B[D,M] sonucu [M]. Batch tutarlı olmalıysa v[D,1] gibi açık singleton eksen kullanılabilir."
+      ],
+      [
+        "Basit geri geçiş",
+        "L=sum(A@B) için ∂L/∂A = ones[N,M] @ Bᵀ[M,D]. B tarafında ∂L/∂B=Aᵀ[D,N] @ ones[N,M]. Girdi rank ve gradient shape’ini ayrı sına."
+      ]
+    ],
+    "api": [
+      {
+        "name": "torch.dot · outer · mm · bmm · matmul",
+        "signature": "dot(a[D],b[D])\nouter(a[N],b[M])\nmm(A[N,D],B[D,M])\nbmm(A[B,N,D],B[B,D,M])\nmatmul(A[...,N,D],B[...,D,M])",
+        "contract": "Son iki eksen matris anlamı taşır. Matmul ön batch eksenlerini broadcast eder; bmm etmez.",
+        "example": "import torch\na=torch.tensor([2.,3.])\nb=torch.tensor([4.,5.])\nassert torch.dot(a,b).item()==23\nassert torch.outer(a,b).tolist()==[[8.,10.],[12.,15.]]",
+        "edge": "Ortak D uyuşmazsa hata. bmm girişleri 3B ve batch sayısı eşit. Dtype’ları matmul öncesi uyumla.",
+        "alternatives": "Tek bir iç çarpım için dot; label skorları için mm; vektör ve batch yayınlaması için matmul.",
+        "url": "https://docs.pytorch.org/docs/stable/generated/torch.matmul.html",
+        "depth": "D2–D4"
+      }
+    ],
+    "questions": [
+      {
+        "phase": "intuition",
+        "level": "E1",
+        "type": "Çıktı tahmini",
+        "prompt": "[2,3] dot [4,5] sonucu?",
+        "answer": "23",
+        "explain": "8+15."
+      },
+      {
+        "phase": "intuition",
+        "level": "E1",
+        "type": "Şekil tahmini",
+        "prompt": "[2,3] mm [3,4] sonucu?",
+        "answer": "(2,4)",
+        "explain": "Ortak 3 kapanır."
+      },
+      {
+        "phase": "micro",
+        "level": "E1",
+        "type": "Şekil tahmini",
+        "prompt": "[2,5,3] bmm [2,3,4] sonucu?",
+        "answer": "(2,5,4)",
+        "explain": "Batch 2 korunur."
+      },
+      {
+        "phase": "micro",
+        "level": "E1",
+        "type": "Boşluk doldurma",
+        "prompt": "İki 1B vektörü [N,M] yapan PyTorch işlemi?",
+        "answer": "outer",
+        "explain": "İndeksler birbirinden bağımsız."
+      },
+      {
+        "phase": "micro",
+        "level": "E2",
+        "type": "Doğru/Yanlış",
+        "prompt": "bmm otomatik batch yayınlaması yapar.",
+        "answer": "1",
+        "explain": "Eşit batch boyutu gerekir.",
+        "options": [
+          "Doğru",
+          "Yanlış"
+        ]
+      },
+      {
+        "phase": "debug",
+        "level": "E2",
+        "type": "Hata ayıklama",
+        "prompt": "[3,4] @ [5,6] niçin hata verir? ",
+        "answer": "0",
+        "explain": "İç boyutlar eş olmalı.",
+        "options": [
+          "Ortak 4 ve 5 uyuşmaz",
+          "Çıktı rank 0",
+          "İki 2B tensor kullanılıyor"
+        ]
+      },
+      {
+        "phase": "mastery",
+        "level": "E2",
+        "type": "Şekil tahmini",
+        "prompt": "A[2,3,4] @ W[4,5] sonucu?",
+        "answer": "(2,3,5)",
+        "explain": "W her batch için kullanılır."
+      },
+      {
+        "phase": "mastery",
+        "level": "E3",
+        "type": "Gradient tahmini",
+        "prompt": "W tüm birler [D,5] iken sum(A@W) için her A elemanının gradient’i?",
+        "answer": "5",
+        "explain": "Beş çıktı sütununa katkı yapar."
+      }
+    ],
+    "exercises": [
+      {
+        "phase": "micro",
+        "level": "E1",
+        "engine": "python",
+        "title": "Elle iç çarpım",
+        "prompt": "Aynı uzunlukta iki listenin iç çarpımını döndür. Boş vektörler için 0.",
+        "starter": "def dot(a,b):\n    raise NotImplementedError\n",
+        "solution": "def dot(a,b):\n    return sum(x*y for x,y in zip(a,b))\n",
+        "tests": "assert dot([2,3],[4,5]) == 23\nassert dot([],[]) == 0\nassert dot([-1,2],[3,4]) == 5\n",
+        "hints": [
+          "Her konumdaki çarpımı topla."
+        ]
+      },
+      {
+        "phase": "guided",
+        "level": "E2",
+        "engine": "torch",
+        "title": "Batch başına lineer skor",
+        "prompt": "X[B,N,D] ve W[B,D,M] için ayrı çarpımlar üret.",
+        "starter": "import torch\n\ndef scores(X,W):\n    raise NotImplementedError\n",
+        "solution": "import torch\n\ndef scores(X,W):\n    return torch.bmm(X,W)\n",
+        "tests": "X=torch.arange(12.).reshape(2,2,3)\nW=torch.arange(12.).reshape(2,3,2)\ntorch.testing.assert_close(scores(X,W),torch.stack([X[i]@W[i] for i in range(2)]))\nassert scores(X[:1],W[:1]).shape==(1,2,2)\n",
+        "hints": [
+          "Rank 3’te bmm batch başına çalışır."
+        ]
+      },
+      {
+        "phase": "debug",
+        "level": "E2",
+        "engine": "torch",
+        "title": "Eleman çarpımı yanılgısını gider",
+        "prompt": "A[N,D] ve B[D,M] için skor [N,M].",
+        "starter": "import torch\ndef project(A,B):\n    return A*B\n",
+        "solution": "import torch\ndef project(A,B):\n    return A@B\n",
+        "tests": "A=torch.tensor([[1.,2.],[3.,4.]])\nB=torch.tensor([[2.,0.],[1.,3.]])\nassert project(A,B).tolist()==[[4.,6.],[10.,12.]]\n",
+        "hints": [
+          "Ortak D üzerinden toplanması gerekiyor."
+        ]
+      },
+      {
+        "phase": "independent",
+        "level": "E3",
+        "engine": "torch",
+        "title": "Paylaşılan ağırlıkla batch çarpımı",
+        "prompt": "A[B,N,D] ve W[D,M] için W’yi fiziksel repeat kullanmadan paylaş.",
+        "starter": "import torch\n\ndef linear_batch(A,W):\n    raise NotImplementedError\n",
+        "solution": "import torch\n\ndef linear_batch(A,W):\n    return torch.matmul(A,W)\n",
+        "tests": "A=torch.arange(12.).reshape(2,2,3).requires_grad_()\nW=torch.ones(3,4,requires_grad=True)\ny=linear_batch(A,W)\nassert y.shape==(2,2,4)\ny.sum().backward()\ntorch.testing.assert_close(A.grad,torch.full_like(A,4.))\ntorch.testing.assert_close(W.grad,A.detach().sum(dim=(0,1))[:,None].expand(3,4))\n",
+        "hints": [
+          "W batch eksenine yayınlanabilir."
+        ]
+      }
+    ],
+    "project": "Paylaşılan ağırlıkla özellikleri skor matrisine projekte et. Döngülü referans ve vektörize matmul için çıktı ve gradient’i karşılaştır.",
+    "tasks": [
+      "B=1 ve B=2 örneği seç.",
+      "D≠M seçip iç boyut testini yaz.",
+      "Gradient shape’lerini ve değerlerini doğrula."
+    ],
+    "engineering": [
+      "Batch yayınlamasının hangi operandı tekrar kullandığını yaz.",
+      "Zamanlamada dtype, shape ve aygıtı sabitle."
+    ],
+    "takeaways": [
+      "Matmul ortak iç boyutu kapatır.",
+      "Bmm eş batch ister.",
+      "Dot skaler, outer matris döndürür."
+    ],
+    "references": [
+      {
+        "title": "PyTorch · matmul",
+        "url": "https://docs.pytorch.org/docs/stable/generated/torch.matmul.html"
+      },
+      {
+        "title": "PyTorch · bmm",
+        "url": "https://docs.pytorch.org/docs/stable/generated/torch.bmm.html"
+      },
+      {
+        "title": "PyTorch · outer",
+        "url": "https://docs.pytorch.org/docs/stable/generated/torch.outer.html"
+      }
+    ],
+    "review": "A[N,D]@B[D,M] için tek bir çıktı hücresini ve shape’ini elle çıkar."
+  },
+  "5.4": {
+    "title": "Einsum, einops ve tensor contraction",
+    "lead": "Bir batch içinde bütün sorgu ve anahtar çiftlerinin skorlarını üret. Tensordaki her eksene isim verip einsum, bmm ve açık döngü paritesini kontrol et.",
+    "goals": [
+      "Einsum toplam ve kalan indekslerini açıkça yaz.",
+      "Einops rearrange ile düzen değişikliğini tarif et.",
+      "Batch contraction’ı gerçek skor matrisine taşı."
+    ],
+    "prior": [
+      "3.3",
+      "5.3"
+    ],
+    "refresh": "Matris çarpımında ortak iç indeksin toplamla kaybolduğunu hatırla. Batch indeksinin çıktıda kalmasını bir denklemle yaz.",
+    "scenario": "Bir batch içinde bütün sorgu ve anahtar çiftlerinin skorlarını üret. Tensordaki her eksene isim verip einsum, bmm ve açık döngü paritesini kontrol et.",
+    "intuition": [
+      [
+        "ij,jk->ik",
+        "Ortak j kapanır, i ve k kalır."
+      ],
+      [
+        "bnd,bmd->bnm",
+        "d kapanır, b eşlenir, iki konum ekseni kalır."
+      ],
+      [
+        "bii->bi",
+        "Her batch’te tekrarlanan i köşegeni seçer."
+      ]
+    ],
+    "sections": [
+      [
+        "Açık çıktı kuralı",
+        "Einsum solunda her operandın eksen adları. Sağa yazılmayan etiketler toplanır. Çıktıya bir etiket bir defa girer. Bir operand içinde tekrar edilen eş boyutlu etiket köşegen seçer."
+      ],
+      [
+        "Batch anlamı",
+        "Q[B,T,D] ve K[B,S,D] ile btd,bsd->bts. b ortak ve çıktıdaki batch ekseni olduğu için örnekler karışmaz. Her (t,s) skoru D bileşenin iç çarpımı."
+      ],
+      [
+        "Einops ile yeniden düzenleme",
+        "Einops’un rearrange işlevi örneğin 'b h w c -> b c h w' ile eksen permütasyonu, 'b c h w -> b (c h w)' ile eksen birleşimi tarif eder. Bileşik ekseni ayırırken eksen uzunlukları yeterli olmalı. CPU PyTorch egzersizleri permute ve flatten referansları kullanır."
+      ],
+      [
+        "Bellek ve maliyet",
+        "Bir işlemi einsum ile kısa yazmak her zaman daha hızlı değildir. Ara contraction sırası, layout ve cihaz etkiler. Performans kıyaslamasından önce değer, shape ve gradient paritesi kur."
+      ]
+    ],
+    "api": [
+      {
+        "name": "torch.einsum",
+        "signature": "torch.einsum(equation, *operands) → Tensor",
+        "contract": "Açık sağ ifade çıktı eksenlerini sıralar. Sağda olmayan etiketler indirgenir.",
+        "example": "import torch\nA=torch.arange(6.).reshape(2,3)\nB=torch.arange(12.).reshape(3,4)\ntorch.testing.assert_close(torch.einsum(\"ij,jk->ik\",A,B),A@B)",
+        "edge": "Aynı etiket eş veya broadcast uyumlu olmalı. Aynı operand içinde tekrarlı etiket eş boyut ister.",
+        "alternatives": "Yapı biliniyorsa matmul veya bmm karşılaştırma referansı.",
+        "url": "https://docs.pytorch.org/docs/stable/generated/torch.einsum.html",
+        "depth": "D2–D4"
+      },
+      {
+        "name": "einops.rearrange",
+        "signature": "rearrange(tensor, pattern, **axes_lengths)",
+        "contract": "Örüntü eksenleri yeniden sıralar, birleştirir veya böler. Mümkünse view döndürür.",
+        "example": "import torch\nfrom einops import rearrange\nx=torch.zeros(2,3,4,5)\nassert rearrange(x,\"b h w c -> b c h w\").shape==(2,5,3,4)",
+        "edge": "Yerelde einops gerekir. Bölünen bileşik eksende gerekli uzunlukları belirt.",
+        "alternatives": "PyTorch permute ve flatten ile aynı shape’i kurabilirsin.",
+        "url": "https://einops.rocks/api/rearrange/",
+        "depth": "D1–D2"
+      }
+    ],
+    "questions": [
+      {
+        "phase": "intuition",
+        "level": "E1",
+        "type": "Şekil tahmini",
+        "prompt": "A[2,3], B[3,4]. ij,jk->ik shape?",
+        "answer": "(2,4)",
+        "explain": "j kapanır."
+      },
+      {
+        "phase": "intuition",
+        "level": "E1",
+        "type": "Kavramsal soru",
+        "prompt": "btd,bsd->bts denkleminde hangi harf toplanır?",
+        "answer": "d",
+        "explain": "Çıktıda d yok."
+      },
+      {
+        "phase": "micro",
+        "level": "E1",
+        "type": "Şekil tahmini",
+        "prompt": "X[3,4,4] için bii->bi shape?",
+        "answer": "(3,4)",
+        "explain": "Köşegen [4], batch [3]."
+      },
+      {
+        "phase": "micro",
+        "level": "E2",
+        "type": "Boşluk doldurma",
+        "prompt": "Einops b h w c -> b c h w için API?",
+        "answer": "rearrange",
+        "explain": "Eksen yeniden düzenleme."
+      },
+      {
+        "phase": "debug",
+        "level": "E2",
+        "type": "Hata ayıklama",
+        "prompt": "Batch yanlışlıkla toplanıyor. Ne kontrol edersin?",
+        "answer": "0",
+        "explain": "Etiket çıktıdan düşerse toplanır.",
+        "options": [
+          "b çıktı alt indisinde kalmalı",
+          "Dtype daima int64",
+          "B aynı olmak zorunda değil"
+        ]
+      },
+      {
+        "phase": "mastery",
+        "level": "E2",
+        "type": "Şekil tahmini",
+        "prompt": "Q[2,3,8] ve K[2,5,8], btd,bsd->bts?",
+        "answer": "(2,3,5)",
+        "explain": "Sorgu ve anahtar konumları ayrı kalır."
+      },
+      {
+        "phase": "mastery",
+        "level": "E3",
+        "type": "Deney tasarımı",
+        "prompt": "Einsum hızını kıyaslamadan önce hangi doğrulama? ",
+        "answer": "0",
+        "explain": "Aynı işi ölçtüğünü doğrula.",
+        "options": [
+          "Döngü veya bmm ile değer, shape ve gradient paritesi",
+          "Yalnız kod satırı sayısı",
+          "Sadece tek rastgele çıktı"
+        ]
+      }
+    ],
+    "exercises": [
+      {
+        "phase": "micro",
+        "level": "E1",
+        "engine": "torch",
+        "title": "Köşegeni isimli indisle al",
+        "prompt": "X[B,D,D] için [B,D] köşegen dön.",
+        "starter": "import torch\n\ndef diag(X):\n    raise NotImplementedError\n",
+        "solution": "import torch\n\ndef diag(X):\n    return torch.einsum(\"bii->bi\",X)\n",
+        "tests": "X=torch.arange(18).reshape(2,3,3)\nassert diag(X).tolist()==[[0,4,8],[9,13,17]]\n",
+        "hints": [
+          "i tek bir matriste iki eksende görünür."
+        ]
+      },
+      {
+        "phase": "guided",
+        "level": "E2",
+        "engine": "torch",
+        "title": "Q-K skor contraction",
+        "prompt": "Q[B,T,D] K[B,S,D] için [B,T,S] ham skor dön.",
+        "starter": "import torch\n\ndef score(Q,K):\n    raise NotImplementedError\n",
+        "solution": "import torch\n\ndef score(Q,K):\n    return torch.einsum(\"btd,bsd->bts\",Q,K)\n",
+        "tests": "Q=torch.arange(12.).reshape(2,2,3)\nK=torch.arange(24.).reshape(2,4,3)\ntorch.testing.assert_close(score(Q,K),torch.bmm(Q,K.transpose(1,2)))\n",
+        "hints": [
+          "Özellik d’yi sağ tarafa yazma."
+        ]
+      },
+      {
+        "phase": "debug",
+        "level": "E2",
+        "engine": "torch",
+        "title": "Einsum yanlış ekseni kapatıyor",
+        "prompt": "X[B,T,D] için zamana göre özellik toplamı [B,D].",
+        "starter": "import torch\ndef pool(x):\n    return torch.einsum(\"btd->bt\",x)\n",
+        "solution": "import torch\ndef pool(x):\n    return torch.einsum(\"btd->bd\",x)\n",
+        "tests": "x=torch.arange(24).reshape(2,3,4)\nassert pool(x).shape==(2,4)\ntorch.testing.assert_close(pool(x),x.sum(dim=1))\n",
+        "hints": [
+          "Sağda yalnız kalan batch ve feature etiketlerini tut."
+        ]
+      },
+      {
+        "phase": "independent",
+        "level": "E3",
+        "engine": "torch",
+        "title": "Ağırlıklı token özeti",
+        "prompt": "V[B,T,D], weights[B,T]. Her örnek için [B,D] ağırlıklı özet.",
+        "starter": "import torch\n\ndef summarize(V,weights):\n    raise NotImplementedError\n",
+        "solution": "import torch\n\ndef summarize(V,weights):\n    return torch.einsum(\"btd,bt->bd\",V,weights)\n",
+        "tests": "V=torch.arange(24.).reshape(2,3,4).requires_grad_()\nW=torch.tensor([[1.,0.,2.],[0.,3.,1.]])\nresult=summarize(V,W)\ntorch.testing.assert_close(result,(V*W[:,:,None]).sum(dim=1))\nresult.sum().backward()\ntorch.testing.assert_close(V.grad,W[:,:,None].expand_as(V))\n",
+        "hints": [
+          "t toplanır, d saklanır."
+        ]
+      }
+    ],
+    "project": "Mini attention için Q-K ham skorlarını açık döngü, bmm ve einsum ile hesapla. Ağırlıklı değer toplamının gradient’i ile ilgili küçük bir test ekle.",
+    "tasks": [
+      "T≠S kullan.",
+      "Eksen etiketleri ve çıktıyı formülle yaz.",
+      "Sonlu kayan nokta farkları için tolerans kullan."
+    ],
+    "engineering": [
+      "Contraction sırasının ara bellek maliyetini düşün.",
+      "Ortada kalan batch boyutlarının eşlenmesini açık yaz."
+    ],
+    "takeaways": [
+      "Einsum sağında olmayan etiketler toplanır.",
+      "Tek operand içinde tekrarlı etiket köşegen seçer.",
+      "Einops yeniden düzenlemeyi isimlerle tarif eder."
+    ],
+    "references": [
+      {
+        "title": "PyTorch · einsum",
+        "url": "https://docs.pytorch.org/docs/stable/generated/torch.einsum.html"
+      },
+      {
+        "title": "Einops · rearrange",
+        "url": "https://einops.rocks/api/rearrange/"
+      }
+    ],
+    "review": "Q[B,T,D] ve K[B,S,D] için bmm ve einsum eşdeğerliğini tek batch örneğinde göster."
+  },
+  "5.5": {
+    "title": "Norm, lineer çözüm ve ayrışımlar",
+    "lead": "Lineer bir modeli katsayılara ayır, çözüm artığını ölç ve küçük bir matrisin düşük rank yaklaşımını oluştur. Ters matris yazmak yerine problemi doğrudan çözen API’yi seç.",
+    "goals": [
+      "Norm eksenini ve anlamını seç.",
+      "solve ile doğrusal sistemi çöz, artıkla doğrula.",
+      "QR, SVD ve eigen decomposition çıktılarının sözleşmesini ayır."
+    ],
+    "prior": [
+      "5.2",
+      "5.3",
+      "5.4"
+    ],
+    "refresh": "A@x çarpımını küçük 2×2 örnekte elle hesapla. x geri bulunacaksa hangi değerleri artık testi olarak karşılaştıracağını belirle.",
+    "scenario": "Lineer bir modeli katsayılara ayır, çözüm artığını ölç ve küçük bir matrisin düşük rank yaklaşımını oluştur. Ters matris yazmak yerine problemi doğrudan çözen API’yi seç.",
+    "intuition": [
+      [
+        "x=[3,4]",
+        "L2 norm 5. L1 norm 7."
+      ],
+      [
+        "A=diag(2,4), b=[6,8]",
+        "x=[3,2]. Ax−b=[0,0]."
+      ],
+      [
+        "Düşük rank",
+        "Daha küçük singular değerleri atınca matris yaklaşık temsil edilir."
+      ]
+    ],
+    "sections": [
+      [
+        "Norm ve artık",
+        "Vektör L2 normu √Σxᵢ², L1 normu Σ|xᵢ|. Dim verilirse o eksenin vektörleri ayrı değerlendirilir. Lineer sistemin çözümünü r=A@x−b artığıyla ve göreli normla kontrol et."
+      ],
+      [
+        "Solve ve inverse",
+        "A[N,N] tam rank olduğunda torch.linalg.solve(A,b) doğrudan Ax=b çözer. Explicit inverse kullanmak gereksiz iş ve hata artırabilir. Dikdörtgen veya rank deficient yapı için lstsq/pinv sözleşmesi ayrı değerlendirilmeli."
+      ],
+      [
+        "QR ve özdeğer",
+        "QR: A=QR, Q sütunları ortonormal, R üst üçgensel. eigh simetrik/Hermitian matris içindir. Genel eig complex değerler verebilir. Tekrarlı eigenvalue ile tekil vektörlerin yönü benzersiz değildir."
+      ],
+      [
+        "SVD",
+        "A[H,W], reduced SVD için k=min(H,W), U[H,k], S[k], Vh[k,W]. A=(U*S)@Vh. Karşılaştırmada tek tek singular vektör işaretleri yerine reconstruction, spektrum ve alt uzay hatasına bak."
+      ]
+    ],
+    "api": [
+      {
+        "name": "torch.linalg.vector_norm ve solve",
+        "signature": "torch.linalg.vector_norm(x, ord=2, dim=None, keepdim=False)\ntorch.linalg.solve(A, B, *, left=True)",
+        "contract": "Norm mutlak büyüklüğü indirger. A[n,n], B[n] veya B[n,k], solve aynı B şekilli çözümü döndürür.",
+        "example": "import torch\nA=torch.diag(torch.tensor([2.,4.]))\nb=torch.tensor([6.,8.])\nx=torch.linalg.solve(A,b)\ntorch.testing.assert_close(A@x,b)\nassert torch.linalg.vector_norm(torch.tensor([3.,4.])).item()==5",
+        "edge": "Singular A’da kesin çözüm garanti değil. Önce problem yapısını ve artık ölçümünü düşün.",
+        "alternatives": "Ax=b için inverse matris oluşturmak yerine solve.",
+        "url": "https://docs.pytorch.org/docs/stable/generated/torch.linalg.solve.html",
+        "depth": "D2–D4"
+      },
+      {
+        "name": "torch.linalg.svd · qr · eigh",
+        "signature": "torch.linalg.svd(A, full_matrices=True)\ntorch.linalg.qr(A, mode='reduced')\ntorch.linalg.eigh(A, UPLO='L')",
+        "contract": "SVD herhangi uygun 2B/batch matris, QR ortonormal açılım, eigh simetrik/Hermitian özdeğer ayrışımı.",
+        "example": "import torch\nA=torch.tensor([[1.,0.,3.],[0.,2.,0.]])\nU,S,Vh=torch.linalg.svd(A,full_matrices=False)\ntorch.testing.assert_close((U*S)@Vh,A)",
+        "edge": "Vektör işaretleri ve dejenere alt uzay bazları değişebilir. Eigh genel matris için değildir.",
+        "alternatives": "Yalnız singular değerler için svdvals; genel özdeğer için eig.",
+        "url": "https://docs.pytorch.org/docs/stable/generated/torch.linalg.svd.html",
+        "depth": "D2–D4"
+      }
+    ],
+    "questions": [
+      {
+        "phase": "intuition",
+        "level": "E0",
+        "type": "Çıktı tahmini",
+        "prompt": "[3,4] L2 norm kaç?",
+        "answer": "5",
+        "explain": "√(9+16)."
+      },
+      {
+        "phase": "intuition",
+        "level": "E1",
+        "type": "Çıktı tahmini",
+        "prompt": "diag(2,4) x=[6,8] denkleminde x[0]?",
+        "answer": "3",
+        "explain": "6/2."
+      },
+      {
+        "phase": "micro",
+        "level": "E1",
+        "type": "Çoktan seçmeli",
+        "prompt": "Ax=b çözmek için en doğrudan API? ",
+        "answer": "1",
+        "explain": "Sistemi doğrudan çözer.",
+        "options": [
+          "inverse(A)",
+          "linalg.solve",
+          "linalg.svd"
+        ]
+      },
+      {
+        "phase": "micro",
+        "level": "E2",
+        "type": "Şekil tahmini",
+        "prompt": "A[2,4] reduced SVD için Vh shape?",
+        "answer": "(2,4)",
+        "explain": "k=min(2,4)=2."
+      },
+      {
+        "phase": "micro",
+        "level": "E1",
+        "type": "Boşluk doldurma",
+        "prompt": "Simetrik matrisin eigen decomposition API son adı?",
+        "answer": "eigh",
+        "explain": "Simetrik/Hermitian problem için."
+      },
+      {
+        "phase": "debug",
+        "level": "E2",
+        "type": "Hata ayıklama",
+        "prompt": "Reduced SVD’de yeniden kurarken Vh’nin transpose gerekir mi?",
+        "answer": "1",
+        "explain": "Vh zaten sağ ayrışımın transpoz eşleniği.",
+        "options": [
+          "Evet",
+          "Hayır"
+        ]
+      },
+      {
+        "phase": "mastery",
+        "level": "E2",
+        "type": "Çıktı tahmini",
+        "prompt": "x=[-3,4] L1 norm kaç?",
+        "answer": "7",
+        "explain": "Mutlak değerleri topla."
+      },
+      {
+        "phase": "mastery",
+        "level": "E3",
+        "type": "Deney tasarımı",
+        "prompt": "SVD iki ortamda tekil vektör işaretleri değiştiğinde neyi kıyaslarsın?",
+        "answer": "1",
+        "explain": "Ayrışım işaret açısından tekil değil.",
+        "options": [
+          "İşaretlerin tam eşitliğini",
+          "Reconstruction ve singular değerleri",
+          "Yalnız rank’i"
+        ]
+      }
+    ],
+    "exercises": [
+      {
+        "phase": "micro",
+        "level": "E1",
+        "engine": "torch",
+        "title": "Her satırın normu",
+        "prompt": "X[N,D] için [N] L2 norm döndür.",
+        "starter": "import torch\n\ndef row_norms(X):\n    raise NotImplementedError\n",
+        "solution": "import torch\n\ndef row_norms(X):\n    return torch.linalg.vector_norm(X,dim=1)\n",
+        "tests": "torch.testing.assert_close(row_norms(torch.tensor([[3.,4.],[0.,0.]])),torch.tensor([5.,0.]))\n",
+        "hints": [
+          "Özellik eksenini indir."
+        ]
+      },
+      {
+        "phase": "guided",
+        "level": "E2",
+        "engine": "torch",
+        "title": "Sistemi çöz ve artığı ölç",
+        "prompt": "A[n,n], b[n]. x ve L2 residual dön.",
+        "starter": "import torch\n\ndef solve_checked(A,b):\n    raise NotImplementedError\n",
+        "solution": "import torch\n\ndef solve_checked(A,b):\n    x=torch.linalg.solve(A,b)\n    return x,torch.linalg.vector_norm(A@x-b)\n",
+        "tests": "A=torch.tensor([[3.,1.],[1.,2.]],dtype=torch.float64)\nb=torch.tensor([9.,8.],dtype=torch.float64)\nx,r=solve_checked(A,b)\ntorch.testing.assert_close(x,torch.tensor([2.,3.],dtype=torch.float64))\nassert r.item()<1e-12\n",
+        "hints": [
+          "Artık A@x−b olarak hesaplanır."
+        ]
+      },
+      {
+        "phase": "debug",
+        "level": "E2",
+        "engine": "torch",
+        "title": "SVD eksen hatasını gider",
+        "prompt": "Reduced SVD bileşenleriyle A’yı yeniden kur.",
+        "starter": "import torch\ndef reconstruct(A):\n    U,S,Vh=torch.linalg.svd(A,full_matrices=False)\n    return (U*S)@Vh.T\n",
+        "solution": "import torch\ndef reconstruct(A):\n    U,S,Vh=torch.linalg.svd(A,full_matrices=False)\n    return (U*S)@Vh\n",
+        "tests": "A=torch.tensor([[1.,2.,3.],[2.,0.,1.]])\ntorch.testing.assert_close(reconstruct(A),A)\n",
+        "hints": [
+          "SVD zaten Vh döndürüyor."
+        ]
+      },
+      {
+        "phase": "independent",
+        "level": "E3",
+        "engine": "torch",
+        "title": "Rank-k yaklaşımı",
+        "prompt": "A’nın en büyük k singular değerini tutup aynı shape’te yaklaşım dön. 0≤k≤min(H,W).",
+        "starter": "import torch\n\ndef rank_k(A,k):\n    raise NotImplementedError\n",
+        "solution": "import torch\n\ndef rank_k(A,k):\n    U,S,Vh=torch.linalg.svd(A,full_matrices=False)\n    return (U[:,:k]*S[:k])@Vh[:k,:]\n",
+        "tests": "A=torch.diag(torch.tensor([9.,2.,1.]))\ntorch.testing.assert_close(rank_k(A,1),torch.diag(torch.tensor([9.,0.,0.])))\ntorch.testing.assert_close(rank_k(A,3),A)\ntorch.testing.assert_close(rank_k(A,0),torch.zeros_like(A))\n",
+        "hints": [
+          "U sütunları ve Vh satırları k ile kesilir."
+        ]
+      }
+    ],
+    "project": "Bir küçük lineer sistemi çöz ve farklı rank sınırlarıyla matris yeniden kurma hatası ölç. Ayrışımı PCA için sonraki projene taşı.",
+    "tasks": [
+      "Residual normunu raporla.",
+      "Rank 0,1 ve tam rank çıktısını dene.",
+      "Tekil ve kötü koşullu sistemi ayrı incele."
+    ],
+    "engineering": [
+      "Float64 referansı, residual tolerans ve ortamı raporla.",
+      "Dejenere alt uzaylarda tekil vektör işaretini kabul kriteri yapma."
+    ],
+    "takeaways": [
+      "Ax=b için solve.",
+      "SVD dönüşü U,S,Vh.",
+      "Norm ve artık doğruluğu ölçer."
+    ],
+    "references": [
+      {
+        "title": "PyTorch · linalg",
+        "url": "https://docs.pytorch.org/docs/stable/linalg.html"
+      },
+      {
+        "title": "PyTorch · solve",
+        "url": "https://docs.pytorch.org/docs/stable/generated/torch.linalg.solve.html"
+      },
+      {
+        "title": "PyTorch · SVD",
+        "url": "https://docs.pytorch.org/docs/stable/generated/torch.linalg.svd.html"
+      }
+    ],
+    "review": "Dikdörtgen bir matrisin reduced SVD şekillerini yaz ve rank-1 reconstruction’ı elle tarif et."
+  },
+  "6.1": {
+    "title": "Kayan nokta, hassasiyet, overflow ve underflow",
+    "lead": "Bir eğitim deneyinde kayıp NaN oluyor ve büyük terimlerin yanındaki küçük değişimler kayboluyor. Sayı aralığı ile hassasiyeti ayırıp ölçülebilir bir tanı protokolü oluştur.",
+    "goals": [
+      "Overflow, underflow ve yuvarlama örneklerini ayır.",
+      "Finfo ile dtype sınırlarını sorgula.",
+      "Hassas dönüşüm veya indirgeme için uygun dtype seç."
+    ],
+    "prior": [
+      "2.4",
+      "5.2"
+    ],
+    "refresh": "Bir değer dtype değiştirdiğinde shape aynı kalır ama sayısal temsil değişebilir. Aynı toplamı farklı sırayla yap ve sonucu karşılaştır.",
+    "scenario": "Bir eğitim deneyinde kayıp NaN oluyor ve büyük terimlerin yanındaki küçük değişimler kayboluyor. Sayı aralığı ile hassasiyeti ayırıp ölçülebilir bir tanı protokolü oluştur.",
+    "intuition": [
+      [
+        "float16 exp(20)",
+        "Sonuç inf olabilir. 20 üssünün değeri float16 maksimumundan büyük."
+      ],
+      [
+        "float32 exp(−150)",
+        "Sonuç 0’a yuvarlanır. Küçük mutlak değer temsil sınırını aşar."
+      ],
+      [
+        "(1e8+1)−1e8 · float32",
+        "1 adımı 1e8 yanında kaybolabilir. Float64 ile aynı ifade 1 verir."
+      ]
+    ],
+    "sections": [
+      [
+        "Aralık ve çözünürlük",
+        "float16 düşük bit sayısı nedeniyle hem kısıtlı aralık hem hassasiyet taşır. bfloat16 float32’ye benzer üs aralığı ve daha düşük mantissa hassasiyeti taşır. Bir dtype’ın eps değeri 1 çevresindeki bir sonraki temsil edilebilir artışı gösterir."
+      ],
+      [
+        "Taşma ve alt taşma",
+        "Overflow genellikle ±inf, geçersiz işlemler NaN üretebilir. Underflow en küçük normal sayının altına düşen değerleri alt-normal veya 0’a yuvarlar. torch.finfo(dtype).tiny en küçük pozitif normaldir."
+      ],
+      [
+        "Birikim sırası",
+        "Kayan nokta toplaması birleşmeli değildir. Çok büyük pozitif ve negatif terimlerin birbirini götürdüğü hesaplarda küçük terimler toplama sırasına bağlı kaybolabilir. Float64 referansla ve farklı giriş ölçekleriyle test et."
+      ],
+      [
+        "Dtype’ı ne zaman yükseltmeli",
+        "İşlemden sonra kayıp hassasiyet geri gelmez. x.float64 üzerinden toplam almak ile float16’da toplayıp sonradan cast etmek farklıdır. Sum’da dtype parametresi veya işlem öncesi .to() ile politikayı uygula."
+      ]
+    ],
+    "api": [
+      {
+        "name": "torch.finfo ve torch.isfinite",
+        "signature": "torch.finfo(dtype)\ntorch.isfinite(x) → BoolTensor",
+        "contract": "Finfo eps, tiny, max aralıklarını verir. isfinite her elemanda inf ve NaN ayrımı yapar.",
+        "example": "import torch\ninfo=torch.finfo(torch.float16)\nassert info.max==65504\nassert torch.isfinite(torch.tensor([1.,float(\"inf\"),float(\"nan\")])).tolist()==[True,False,False]",
+        "edge": "tiny en küçük normal sayıdır; alt-normal pozitif değerler daha küçük olabilir.",
+        "alternatives": "Tamsayı limitleri için torch.iinfo. Değeri sınıflandırmak için isnan/isinf.",
+        "url": "https://docs.pytorch.org/docs/stable/generated/torch.isfinite.html",
+        "depth": "D2–D4"
+      }
+    ],
+    "questions": [
+      {
+        "phase": "intuition",
+        "level": "E0",
+        "type": "Çıktı tahmini",
+        "prompt": "float16 max sonlu değer kaç?",
+        "answer": "65504",
+        "explain": "Finfo ile bulunabilir."
+      },
+      {
+        "phase": "intuition",
+        "level": "E1",
+        "type": "Kavramsal soru",
+        "prompt": "exp(−150) float32’de 0 oldu. Hangi olay?",
+        "answer": "1",
+        "explain": "Mutlak değer çok küçük.",
+        "options": [
+          "Overflow",
+          "Underflow",
+          "Broadcast"
+        ]
+      },
+      {
+        "phase": "micro",
+        "level": "E1",
+        "type": "Boşluk doldurma",
+        "prompt": "Dtype kayan nokta sınırları için torch.___(dtype)?",
+        "answer": "finfo",
+        "explain": "eps, tiny ve max verir."
+      },
+      {
+        "phase": "micro",
+        "level": "E1",
+        "type": "Doğru/Yanlış",
+        "prompt": "Float16’da inf olduysa onu float32’ye cast etmek gerçek sonlu değeri geri getirir.",
+        "answer": "1",
+        "explain": "Taşmadan sonra bilgi kaybolur.",
+        "options": [
+          "Doğru",
+          "Yanlış"
+        ]
+      },
+      {
+        "phase": "micro",
+        "level": "E2",
+        "type": "Kavramsal soru",
+        "prompt": "Tiny en küçük normal mi en küçük temsil edilebilen pozitif değer mi?",
+        "answer": "0",
+        "explain": "Alt-normal değerler daha küçük olabilir.",
+        "options": [
+          "En küçük normal",
+          "Her durumda en küçük pozitif değer"
+        ]
+      },
+      {
+        "phase": "debug",
+        "level": "E2",
+        "type": "Hata ayıklama",
+        "prompt": "Toplam sırası değişince sonuç değişiyor. En olası açıklama?",
+        "answer": "0",
+        "explain": "Aritmetik işlem sırasında temsil kısıtlı.",
+        "options": [
+          "Yuvarlama nedeniyle toplama birleşmeli değildir",
+          "Shape rank 0",
+          "Maske bool"
+        ]
+      },
+      {
+        "phase": "mastery",
+        "level": "E2",
+        "type": "Çoktan seçmeli",
+        "prompt": "Non-finite değerleri bulmak için? ",
+        "answer": "0",
+        "explain": "isfinite inf ve NaN değerlerini birlikte dışlar.",
+        "options": [
+          "Her konum için isfinite sonucunun tersi",
+          "x==float(\"nan\")",
+          "x>0"
+        ]
+      },
+      {
+        "phase": "mastery",
+        "level": "E3",
+        "type": "Deney tasarımı",
+        "prompt": "Float16 ve float64 kıyasında ne sabit?",
+        "answer": "0",
+        "explain": "Farkın dtype kaynaklı olmasını yalıt.",
+        "options": [
+          "Aynı girdi değerleri ve işlem sırası",
+          "Yalnız aygıt adı",
+          "İstediğin rastgele girdi"
+        ]
+      }
+    ],
+    "exercises": [
+      {
+        "phase": "micro",
+        "level": "E1",
+        "engine": "torch",
+        "title": "Sonlu elemanları işaretle",
+        "prompt": "NaN ve ±inf dışındaki hücrelerde True döndür.",
+        "starter": "import torch\n\ndef finite_mask(x):\n    raise NotImplementedError\n",
+        "solution": "import torch\n\ndef finite_mask(x):\n    return torch.isfinite(x)\n",
+        "tests": "t=torch.tensor([0.,float(\"inf\"),float(\"-inf\"),float(\"nan\")])\nassert finite_mask(t).tolist()==[True,False,False,False]\n",
+        "hints": [
+          "isfinite üç non-finite türünü birden ayırır."
+        ]
+      },
+      {
+        "phase": "guided",
+        "level": "E2",
+        "engine": "torch",
+        "title": "Yüksek hassasiyette topla",
+        "prompt": "Girdiyi toplamadan önce float64 hesaplamaya terfi ettir.",
+        "starter": "import torch\n\ndef safe_sum(x):\n    raise NotImplementedError\n",
+        "solution": "import torch\n\ndef safe_sum(x):\n    return x.sum(dtype=torch.float64)\n",
+        "tests": "x=torch.tensor([1e8,1.,-1e8],dtype=torch.float32)\nassert safe_sum(x).dtype==torch.float64 and safe_sum(x).item()==1\n",
+        "hints": [
+          "Dtype’ı sum çağrısında seç."
+        ]
+      },
+      {
+        "phase": "debug",
+        "level": "E2",
+        "engine": "torch",
+        "title": "Exp’i cast öncesi taşırma hatasını düzelt",
+        "prompt": "x float16 olsa bile üssü float32’de hesapla.",
+        "starter": "import torch\ndef wider_exp(x):\n    return x.exp().float()\n",
+        "solution": "import torch\ndef wider_exp(x):\n    return x.float().exp()\n",
+        "tests": "y=wider_exp(torch.tensor([0.,20.],dtype=torch.float16))\nassert y.dtype==torch.float32 and y.isfinite().all()\ntorch.testing.assert_close(y,torch.tensor([0.,20.]).exp())\n",
+        "hints": [
+          "Önce yükselt, sonra hesapla."
+        ]
+      },
+      {
+        "phase": "independent",
+        "level": "E3",
+        "engine": "torch",
+        "title": "Sınırları raporla",
+        "prompt": "Floating x için non-finite sayısı ve eleman başına sonluluk maskesi dön. Shape’i koru.",
+        "starter": "import torch\n\ndef diagnose(x):\n    raise NotImplementedError\n",
+        "solution": "import torch\n\ndef diagnose(x):\n    mask=torch.isfinite(x)\n    return (~mask).sum(),mask\n",
+        "tests": "x=torch.tensor([[0.,float(\"nan\")],[float(\"inf\"),-1.]])\ncount,mask=diagnose(x)\nassert count.item()==2 and mask.tolist()==[[True,False],[False,True]]\nassert diagnose(x[:0])[0].item()==0\n",
+        "hints": [
+          "Ters maskeyi topla."
+        ]
+      }
+    ],
+    "project": "Sayıların ölçeğini değiştirerek float16, float32 ve float64 toplam/exp sonuçlarını karşılaştır. Non-finite oranını ve float64’e göre hatayı tabloya koy.",
+    "tasks": [
+      "Normal, alt-normal ve taşma girdilerini ayır.",
+      "Cast öncesi ve sonrası işlemleri karşılaştır.",
+      "Cihaz, dtype ve shape’i kaydet."
+    ],
+    "engineering": [
+      "Bir NaN’ı sıfırla değiştirmeden önce üretildiği ilk op’u bul.",
+      "Tolerans seçimini dtype ve beklenen büyüklükle ilişkilendir."
+    ],
+    "takeaways": [
+      "Eps hassasiyet, max aralık, tiny en küçük normal.",
+      "Cast’i kritik işlemden önce yap.",
+      "Aynı veriyle kontrol edilmiş deney kur."
+    ],
+    "references": [
+      {
+        "title": "PyTorch · dtype bilgileri",
+        "url": "https://docs.pytorch.org/docs/stable/type_info.html"
+      },
+      {
+        "title": "PyTorch · Numerical accuracy",
+        "url": "https://docs.pytorch.org/docs/stable/notes/numerical_accuracy.html"
+      }
+    ],
+    "review": "Float16 exp taşmasını iki sıra ile tekrar üret. Hangi sırada bilgi kaybı yaşanıyor?"
+  },
+  "6.2": {
+    "title": "Kararlı softmax, log-softmax ve logsumexp",
+    "lead": "Sınıf skorlarını sonlu olasılıklara çevir. Önce elle küçük logitlerle hesapla, daha sonra maksimum çıkarma ve native API’lerle büyük skorları karşılaştır.",
+    "goals": [
+      "Maksimum çıkarma numarasını türet.",
+      "Softmax, log-softmax ve logsumexp sözleşmesini ayır.",
+      "Forward ve backward sayısal testlerini çalıştır."
+    ],
+    "prior": [
+      "5.2",
+      "6.1"
+    ],
+    "refresh": "Naif exp’in büyük pozitif değerlerde taştığını hatırla. Bütün logits’e aynı sabiti eklersen sınıfların göreli sırası değişir mi?",
+    "scenario": "Sınıf skorlarını sonlu olasılıklara çevir. Önce elle küçük logitlerle hesapla, daha sonra maksimum çıkarma ve native API’lerle büyük skorları karşılaştır.",
+    "intuition": [
+      [
+        "Logits [0,0]",
+        "Eşit skorlar için olasılıklar [0.5,0.5]."
+      ],
+      [
+        "Logits [1000,1000]",
+        "Naif exp taşabilir. Max çıkarınca [0,0] kalır ve olasılık [0.5,0.5]."
+      ],
+      [
+        "Logits [1000,999]",
+        "Kaydırılmış skorlar [0,−1]. Toplam 1+e^(−1)."
+      ]
+    ],
+    "sections": [
+      [
+        "Softmax",
+        "pᵢ = exp(xᵢ)/Σⱼ exp(xⱼ). Her x’e aynı c’yi eklemek pay ve paydayı aynı exp(c) ile çarpar. m=max(x) çıkarınca en büyük exp değeri 1 ve diğerleri en çok 1. Sonlu ve boş olmayan eksen için payda pozitiftir."
+      ],
+      [
+        "Logsumexp ve log-softmax",
+        "LSE = m + log Σ exp(x−m). log-softmax = x−LSE. Önce softmax hesaplayıp sonra log almak çok küçük olasılığı 0’a yuvarlayabilir. log-softmax bunu birleştirilmiş kararlı hesapla önler."
+      ],
+      [
+        "Eksen ve maske",
+        "Logits [N,C] için sınıflar boyunca dim=1. Tamamı −inf olan masked satırın normalizasyonu tanımsızdır (−inf−(−inf)). Geçersiz veya tamamen maskeli satırın davranışı ayrı bir politika gerektirir."
+      ],
+      [
+        "Gradient testi",
+        "Softmax tüm olasılıkları 1’e toplamlaştırır. p toplamının logits’e gradient’i sıfıra yakın. Tek bir olasılık üzerinden loss alınca diğer sınıflar da gradient alır. Native referans arka geçişiyle karşılaştır."
+      ]
+    ],
+    "api": [
+      {
+        "name": "torch.softmax, log_softmax ve logsumexp",
+        "signature": "torch.softmax(x, dim, *, dtype=None)\ntorch.log_softmax(x, dim, *, dtype=None)\ntorch.logsumexp(x, dim, keepdim=False)",
+        "contract": "İlk ikisi shape’i korur. Logsumexp dim üzerinde indirger. Hesap kararlı biçimde normalize edilir.",
+        "example": "import torch\nx=torch.tensor([[1000.,1000.]])\nassert torch.softmax(x,dim=-1).tolist()==[[.5,.5]]\ntorch.testing.assert_close(torch.log_softmax(x,dim=-1).exp(),torch.softmax(x,dim=-1))",
+        "edge": "Boş veya tamamen -inf maske satırlarının politikası ayrı test edilmeli. NaN içeren girdi otomatik düzeltilemez.",
+        "alternatives": "Eğitimde CrossEntropyLoss ham logits kullanır. Olasılık yorumlamak için softmax.",
+        "url": "https://docs.pytorch.org/docs/stable/generated/torch.logsumexp.html",
+        "depth": "D2–D4"
+      }
+    ],
+    "questions": [
+      {
+        "phase": "intuition",
+        "level": "E1",
+        "type": "Çıktı tahmini",
+        "prompt": "[1000,1000] kararlı softmax’ta ilk olasılık?",
+        "answer": "0.5",
+        "explain": "İki eşit ağırlık."
+      },
+      {
+        "phase": "intuition",
+        "level": "E1",
+        "type": "Çıktı tahmini",
+        "prompt": "[1000,999] satırına maksimum çıkarınca ikinci logit?",
+        "answer": "-1",
+        "explain": "999−1000."
+      },
+      {
+        "phase": "micro",
+        "level": "E1",
+        "type": "Boşluk doldurma",
+        "prompt": "exp toplayıp log alan kararlı PyTorch API adı?",
+        "answer": "logsumexp",
+        "explain": "Maksimum çıkarma kimliğiyle hesaplanabilir."
+      },
+      {
+        "phase": "micro",
+        "level": "E1",
+        "type": "Şekil tahmini",
+        "prompt": "Logits[4,5] ve softmax(dim=1) shape?",
+        "answer": "(4,5)",
+        "explain": "Normalizasyon ekseni kalır."
+      },
+      {
+        "phase": "micro",
+        "level": "E2",
+        "type": "Doğru/Yanlış",
+        "prompt": "Bütün logits’lerden aynı sabiti çıkarmak softmax dağılımını matematiksel olarak değiştirir.",
+        "answer": "1",
+        "explain": "Pay ve payda ortak çarpanla değişir.",
+        "options": [
+          "Doğru",
+          "Yanlış"
+        ]
+      },
+      {
+        "phase": "debug",
+        "level": "E2",
+        "type": "Hata ayıklama",
+        "prompt": "Tam maskeli satır −inf ile dolduruldu. Neden NaN riski var?",
+        "answer": "0",
+        "explain": "Güvenli maske boş satırı önce yönetmeli.",
+        "options": [
+          "−inf−(−inf) tanımsız",
+          "Sıfır gradient yasak",
+          "Shape rank 2"
+        ]
+      },
+      {
+        "phase": "mastery",
+        "level": "E2",
+        "type": "Çıktı tahmini",
+        "prompt": "Sonlu ve dolu satırda softmax sonrası toplam?",
+        "answer": "1",
+        "explain": "Normalizasyon tanımı."
+      },
+      {
+        "phase": "mastery",
+        "level": "E3",
+        "type": "Gradient tahmini",
+        "prompt": "p=softmax(x) için p.sum() gradient’inin teorik her elemanı?",
+        "answer": "0",
+        "explain": "Toplam sabittir."
+      }
+    ],
+    "exercises": [
+      {
+        "phase": "micro",
+        "level": "E2",
+        "engine": "python",
+        "title": "Elle kararlı olasılık",
+        "prompt": "Sonlu ve boş olmayan skor listesinde maksimum çıkararak softmax döndür.",
+        "starter": "import math\ndef manual_scores(scores):\n    raise NotImplementedError\n",
+        "solution": "import math\ndef manual_scores(scores):\n    high=max(scores)\n    weights=[math.exp(value-high) for value in scores]\n    total=sum(weights)\n    return [value/total for value in weights]\n",
+        "tests": "assert manual_scores([1000.,1000.])==[.5,.5]\nassert manual_scores([1000.])==[1.]\nassert abs(sum(manual_scores([-800.,0.,800.]))-1)<1e-12\n",
+        "hints": [
+          "İlk olarak satırın maksimumunu çıkar."
+        ]
+      },
+      {
+        "phase": "guided",
+        "level": "E2",
+        "engine": "torch",
+        "title": "Log-olasılık üret",
+        "prompt": "Son eksende logsumexp kullanarak native log-softmax eşdeğeri yaz.",
+        "starter": "import torch\n\ndef log_probs(x):\n    raise NotImplementedError\n",
+        "solution": "import torch\n\ndef log_probs(x):\n    return x-torch.logsumexp(x,dim=-1,keepdim=True)\n",
+        "tests": "x=torch.tensor([[1000.,999.],[0.,-1000.]],dtype=torch.float64)\ntorch.testing.assert_close(log_probs(x),torch.log_softmax(x,dim=-1))\nassert torch.isfinite(log_probs(x)).all()\n",
+        "hints": [
+          "Logsumexp çıktısında indirgenen boyutu koru."
+        ]
+      },
+      {
+        "phase": "debug",
+        "level": "E2",
+        "engine": "torch",
+        "title": "Naif softmax taşmasını düzelt",
+        "prompt": "Son eksende sonlu girdi için manuel softmax. torch.softmax çağırma.",
+        "starter": "import torch\ndef stabilized(x):\n    raw=x.exp()\n    return raw/raw.sum(dim=-1,keepdim=True)\n",
+        "solution": "import torch\ndef stabilized(x):\n    raw=(x-x.amax(dim=-1,keepdim=True)).exp()\n    return raw/raw.sum(dim=-1,keepdim=True)\n",
+        "tests": "x=torch.tensor([[1000.,999.],[1000.,1000.]],dtype=torch.float64,requires_grad=True)\ny=stabilized(x)\ntorch.testing.assert_close(y,torch.softmax(x,dim=-1))\ny[:,0].sum().backward()\np=x.detach().clone().requires_grad_()\ntorch.softmax(p,dim=-1)[:,0].sum().backward()\ntorch.testing.assert_close(x.grad,p.grad)\n",
+        "hints": [
+          "Maksimumu exp’ten önce çıkar."
+        ]
+      },
+      {
+        "phase": "independent",
+        "level": "E3",
+        "engine": "torch",
+        "title": "Maskeli kararlı olasılık",
+        "prompt": "True geçerli öğe. Tamamı maskeli satır için sıfır çıktı. Diğerlerinde son eksende softmax. x sonlu.",
+        "starter": "import torch\n\ndef masked_prob(x,keep):\n    raise NotImplementedError\n",
+        "solution": "import torch\n\ndef masked_prob(x,keep):\n    filled=x.masked_fill(~keep,-torch.inf)\n    valid=keep.any(dim=-1,keepdim=True)\n    safe=torch.where(valid,filled,0.)\n    return torch.softmax(safe,dim=-1).masked_fill(~keep,0.)\n",
+        "tests": "x=torch.tensor([[1000.,1004.,1000.],[4.,5.,6.]],requires_grad=True)\nk=torch.tensor([[True,False,True],[False,False,False]])\nout=masked_prob(x,k)\ntorch.testing.assert_close(out,torch.tensor([[.5,0.,.5],[0.,0.,0.]]))\nout[:,0].sum().backward()\nassert torch.isfinite(x.grad).all() and x.grad[1].sum().item()==0\n",
+        "hints": [
+          "Tamamen maskeli satırı softmax öncesi sonlu yap. Sonrasında maskelenen konumları 0 yap."
+        ]
+      }
+    ],
+    "project": "Büyük pozitif ve negatif logits içeren olasılık hesaplayıcısı yaz. Naif yöntem, kararlı uygulama ve PyTorch referansını kıyasla.",
+    "tasks": [
+      "Eşit logits, tek sınıf ve tamamen maskeli satırı test et.",
+      "Satır toplamını ve gradient sonluluğunu kontrol et.",
+      "Kararlı log-softmax için −1000 logit içeren test eklensin."
+    ],
+    "engineering": [
+      "Softmax eksenini kaydet.",
+      "Girdi zaten log-olasılıksa onu yeniden logits gibi normalleştirmeden önce sözleşmeyi kontrol et."
+    ],
+    "takeaways": [
+      "Max çıkarma softmax dağılımını korur.",
+      "Logsumexp stabil normalizasyon katsayısıdır.",
+      "Tam maskeli satır özel politika gerektirir."
+    ],
+    "references": [
+      {
+        "title": "PyTorch · softmax",
+        "url": "https://docs.pytorch.org/docs/stable/generated/torch.softmax.html"
+      },
+      {
+        "title": "PyTorch · logsumexp",
+        "url": "https://docs.pytorch.org/docs/stable/generated/torch.logsumexp.html"
+      }
+    ],
+    "review": "x=[1000,999] için kaydırılmış logit, üstel değer ve normalize sonucu sırayla hesapla."
+  },
+  "6.3": {
+    "title": "Sıralama, top-k, quantile ve histogram",
+    "lead": "Bir değerlendirme batch’inde en yüksek k skoru, etiket frekansını ve belirli gecikme yüzdeliklerini raporla. Tekrarlı skorlarda ve boş kutularda sonuç sözleşmesini test et.",
+    "goals": [
+      "Sort ve topk değer/indis çiftlerini kullan.",
+      "Quantile ve histogram sınır politikalarını ayır.",
+      "Bincount ile sınıf sayıları çıkar."
+    ],
+    "prior": [
+      "4.4",
+      "5.2",
+      "6.1"
+    ],
+    "refresh": "Argmax tek indeks üretir. İlk k skoru seçmek için değerlerle indisleri birlikte taşımanın neden gerekli olduğunu düşün.",
+    "scenario": "Bir değerlendirme batch’inde en yüksek k skoru, etiket frekansını ve belirli gecikme yüzdeliklerini raporla. Tekrarlı skorlarda ve boş kutularda sonuç sözleşmesini test et.",
+    "intuition": [
+      [
+        "Top-2 · [4,1,9,6]",
+        "Değerler [9,6], indisler [2,3]."
+      ],
+      [
+        "Bincount · [0,2,2,5]",
+        "minlength=6 → [1,0,2,0,0,1]."
+      ],
+      [
+        "Histogram · [0,1,2] sınırları",
+        "[0,1) ve son [1,2] kutuları. 1 sağ kutuya, 2 son kutuya girer."
+      ]
+    ],
+    "sections": [
+      [
+        "Sort ve topk",
+        "sort(dim) tüm sıra ve indisleri verir. stable=True eşit değerlerin giriş sırasını korur. Topk yalnız k sonucu seçer, sorted=True seçilenleri sıralar. Eşit değerlerin topk indisleri garanti edilen sabit sıra olmayabilir."
+      ],
+      [
+        "Quantile",
+        "Sıralı N değerde q∈[0,1] için konum q(N−1). Kesirli konum için varsayılan linear interpolasyon kullanılır. Örneğin [0,10,20,30] q=.25 → 7.5. Yüzdelik yöntemi ve boş giriş politikasını belgeye ekle."
+      ],
+      [
+        "Histogram ve bincount",
+        "Histogram sürekli aralıkları kutulara ayırır. Son kutu sağ sınırı içerir. Bincount negatif olmayan 1B tamsayı etiketleri sayar. minlength output’un en az boyutudur; veri daha büyük bir id içerirse daha uzun olabilir."
+      ],
+      [
+        "Metrik aktarımı",
+        "Top-k orijinal sınıf kimliğini indislerden alır. Tüm sınıfların yer aldığı histogramı raporlamak için minlength=V ver. Bir çıktı over/underflow etiketini bastırmak yerine shape ve id sözleşmesini doğrula."
+      ]
+    ],
+    "api": [
+      {
+        "name": "torch.sort · topk · quantile",
+        "signature": "torch.sort(x, dim=-1, descending=False, stable=False)\ntorch.topk(x, k, dim=None, largest=True, sorted=True)\ntorch.quantile(x, q, dim=None, interpolation='linear')",
+        "contract": "Sort ve topk değer ve indeks döndürür. Quantile, giriş dağılımından interpolasyonlu özet alır.",
+        "example": "import torch\nx=torch.tensor([4.,1.,9.,6.])\nvalues,ids=torch.topk(x,2)\nassert values.tolist()==[9.,6.] and ids.tolist()==[2,3]",
+        "edge": "k eksen uzunluğunu aşamaz. Topk tie indis sırası sabit olmayabilir. Quantile q=0..1.",
+        "alternatives": "Tüm değerlerin stabil sırası için sort; seçki için topk.",
+        "url": "https://docs.pytorch.org/docs/stable/generated/torch.topk.html",
+        "depth": "D2–D4"
+      },
+      {
+        "name": "torch.histogram ve torch.bincount",
+        "signature": "torch.histogram(input, bins, *, range=None, weight=None, density=False)\ntorch.bincount(input, weights=None, minlength=0)",
+        "contract": "Histogram sınırları ve aralık sayımlarını verir. Bincount negatif olmayan tamsayıları id bazında sayar.",
+        "example": "import torch\nx=torch.tensor([0,2,2,5])\nassert torch.bincount(x,minlength=6).tolist()==[1,0,2,0,0,1]",
+        "edge": "Negatif label bincount için geçersiz. Histogram son üst kenarı içerebilir.",
+        "alternatives": "Tamsayı sınıf frekansı için bincount; süre dağılımı için histogram.",
+        "url": "https://docs.pytorch.org/docs/stable/generated/torch.bincount.html",
+        "depth": "D2–D4"
+      }
+    ],
+    "questions": [
+      {
+        "phase": "intuition",
+        "level": "E1",
+        "type": "Çıktı tahmini",
+        "prompt": "[4,1,9,6] topk(2) ilk sınıf indisi?",
+        "answer": "2",
+        "explain": "9 en büyük, 0 bazlı indis 2."
+      },
+      {
+        "phase": "intuition",
+        "level": "E1",
+        "type": "Çıktı tahmini",
+        "prompt": "[0,2,2] bincount içinde sınıf 1 sayısı?",
+        "answer": "0",
+        "explain": "Arada boş kutu kalır."
+      },
+      {
+        "phase": "micro",
+        "level": "E1",
+        "type": "Boşluk doldurma",
+        "prompt": "sort sırasında tie giriş sırasını koruyan seçenek?",
+        "answer": "stable",
+        "explain": "stable=True."
+      },
+      {
+        "phase": "micro",
+        "level": "E1",
+        "type": "Şekil tahmini",
+        "prompt": "scores[3,6] topk(2,dim=1) indices shape?",
+        "answer": "(3,2)",
+        "explain": "Her örneğe iki indis."
+      },
+      {
+        "phase": "micro",
+        "level": "E2",
+        "type": "Çıktı tahmini",
+        "prompt": "[0,10,20,30] lineer q=.25 kaç?",
+        "answer": "7.5",
+        "explain": "0.75 indeks, 0 ve 10 arasında."
+      },
+      {
+        "phase": "debug",
+        "level": "E2",
+        "type": "Hata ayıklama",
+        "prompt": "p95 için quantile(x,95) hata veriyor. Doğru q?",
+        "answer": "0.95",
+        "explain": "Yüzdeyi 100’e böl."
+      },
+      {
+        "phase": "mastery",
+        "level": "E2",
+        "type": "Doğru/Yanlış",
+        "prompt": "Bincount negatif sınıf kimliklerini aynen sayar.",
+        "answer": "1",
+        "explain": "İndisler negatif olmamalı.",
+        "options": [
+          "Doğru",
+          "Yanlış"
+        ]
+      },
+      {
+        "phase": "mastery",
+        "level": "E3",
+        "type": "Deney tasarımı",
+        "prompt": "Gecikmede kuyruğu karşılaştırmak için hangi ölçüm eklenir?",
+        "answer": "1",
+        "explain": "Dağılımın üst kuyruğunu gösterir.",
+        "options": [
+          "Yalnız min",
+          "p95 ve örnek sayısı",
+          "Yalnız ilk örnek"
+        ]
+      }
+    ],
+    "exercises": [
+      {
+        "phase": "micro",
+        "level": "E1",
+        "engine": "torch",
+        "title": "Top-k sınıf indisleri",
+        "prompt": "Her satır için en büyük k sınıfın indislerini döndür. Ties için sıralama talep edilmez.",
+        "starter": "import torch\n\ndef top_classes(scores,k):\n    raise NotImplementedError\n",
+        "solution": "import torch\n\ndef top_classes(scores,k):\n    return torch.topk(scores,k,dim=1).indices\n",
+        "tests": "assert top_classes(torch.tensor([[4.,1.,9.],[2.,5.,4.]]),2).tolist()==[[2,0],[1,2]]\nassert top_classes(torch.zeros(1,3),0).shape==(1,0)\n",
+        "hints": [
+          "Topk değerler ve indisler döndürür."
+        ]
+      },
+      {
+        "phase": "guided",
+        "level": "E2",
+        "engine": "torch",
+        "title": "Eksik sınıfları da say",
+        "prompt": "ids 0≤id<K, K sınıf. Bazı sınıflar hiç yok. [K] sayım döndür.",
+        "starter": "import torch\n\ndef class_counts(ids,K):\n    raise NotImplementedError\n",
+        "solution": "import torch\n\ndef class_counts(ids,K):\n    return torch.bincount(ids,minlength=K)\n",
+        "tests": "assert class_counts(torch.tensor([0,2,2]),4).tolist()==[1,0,2,0]\nassert class_counts(torch.empty(0,dtype=torch.long),2).tolist()==[0,0]\n",
+        "hints": [
+          "minlength eksik yüksek id’leri kapsar."
+        ]
+      },
+      {
+        "phase": "debug",
+        "level": "E2",
+        "engine": "torch",
+        "title": "Yüzdelik ölçeğini düzelt",
+        "prompt": "percent [0,100] arasında. Lineer interpolasyonlu değer dön.",
+        "starter": "import torch\ndef percentile(x,percent):\n    return torch.quantile(x,percent)\n",
+        "solution": "import torch\ndef percentile(x,percent):\n    return torch.quantile(x,percent/100)\n",
+        "tests": "x=torch.tensor([0.,10.,20.,30.])\nassert percentile(x,25).item()==7.5\nassert percentile(x,100).item()==30.\n",
+        "hints": [
+          "Quantile q argümanı 0 ile 1 arasındadır."
+        ]
+      },
+      {
+        "phase": "independent",
+        "level": "E3",
+        "engine": "torch",
+        "title": "Top-k isabet vektörü",
+        "prompt": "scores[N,C] ve labels[N] long. Her örnekte label ilk k arasında mı bool [N] dön.",
+        "starter": "import torch\n\ndef topk_hits(scores,labels,k):\n    raise NotImplementedError\n",
+        "solution": "import torch\n\ndef topk_hits(scores,labels,k):\n    ids=scores.topk(k,dim=1).indices\n    return (ids==labels[:,None]).any(dim=1)\n",
+        "tests": "s=torch.tensor([[5.,1.,3.],[1.,3.,5.]])\ny=torch.tensor([2,0])\nassert topk_hits(s,y,2).tolist()==[True,False]\nassert topk_hits(s,y,0).tolist()==[False,False]\n",
+        "hints": [
+          "Etiketlere bir singleton sınıf ekseni ekle."
+        ]
+      }
+    ],
+    "project": "Bir küçük sınıflandırma tablosunda top-1/top-3 isabet, sınıf frekansı ve sentetik gecikme p50/p95 değerlerini çıkar.",
+    "tasks": [
+      "Sınıf eksiği ve tie içeren skor ekle.",
+      "Histogram sınırına eşit süreyi dene.",
+      "K ve sınıf sayısını farklı şekillerde test et."
+    ],
+    "engineering": [
+      "Eşit skorlar için tie politikasını belgeye yaz.",
+      "Küçük örnek sayısında yüzdelik yorumunu sınırlı tut."
+    ],
+    "takeaways": [
+      "Scores sıralaması değer ve indis taşır.",
+      "q fraksiyondur.",
+      "bincount sınıf kimliklerini sayar."
+    ],
+    "references": [
+      {
+        "title": "PyTorch · topk",
+        "url": "https://docs.pytorch.org/docs/stable/generated/torch.topk.html"
+      },
+      {
+        "title": "PyTorch · quantile",
+        "url": "https://docs.pytorch.org/docs/stable/generated/torch.quantile.html"
+      },
+      {
+        "title": "PyTorch · histogram",
+        "url": "https://docs.pytorch.org/docs/stable/generated/torch.histogram.html"
+      }
+    ],
+    "review": "Top-2 accuracy hesabında değer ve indis arasındaki farkı bir örnekle göster."
+  },
+  "6.4": {
+    "title": "Dağılımlar, örnekleme ve reparameterization",
+    "lead": "Grup merkezlerine göre sentetik 2B örnek üret ve log yoğunluğu hesapla. Bir parametreli dağılımdan gradient geçireceğin durumda sample ve rsample arasındaki farkı gözlemle.",
+    "goals": [
+      "Batch ve event shape’i ayır.",
+      "Normal ve Categorical örnekleri üret.",
+      "Reparameterized örneğin gradient’ini doğrula."
+    ],
+    "prior": [
+      "2.3",
+      "5.1",
+      "6.2"
+    ],
+    "refresh": "Aynı seed ile iki ayrı generator’ın aynı ilk örneği verebildiğini hatırla. Normal örnekleri μ+σ·ε ile taşımayı düşün.",
+    "scenario": "Grup merkezlerine göre sentetik 2B örnek üret ve log yoğunluğu hesapla. Bir parametreli dağılımdan gradient geçireceğin durumda sample ve rsample arasındaki farkı gözlemle.",
+    "intuition": [
+      [
+        "Normal loc [2], scale [2]",
+        "batch_shape (2,), event_shape (). sample((3,)) → [3,2]."
+      ],
+      [
+        "Independent(Normal(...),1)",
+        "İki özellik tek vektör olayı. log_prob son iki özellik katkısını toplar."
+      ],
+      [
+        "z=μ+σ·ε",
+        "∂z/∂μ=1, ∂z/∂σ=ε. Sabit ε ile elle test edilebilir."
+      ]
+    ],
+    "sections": [
+      [
+        "Sample, batch, event",
+        "Distribution örnek shape’i, batch_shape ve event_shape ardışık yerleşir. Normal loc[D], scale[D] D ayrı skaler dağılım oluşturur. Independent(dist, 1) son batch boyutunu event’e taşır."
+      ],
+      [
+        "Log likelihood",
+        "Normal log_prob(x) = −0.5·((x−μ)/σ)²−log σ−0.5 log(2π). Bağımsız D boyutlu vektör olay için terimleri topla. Olumlu scale şartı var. Küçük olasılıkları çarpmak yerine log değerlerini topla."
+      ],
+      [
+        "Örnekleme ve differentiability",
+        "sample çoğu dağılımda parametre gradient’i taşımaz. Normal.rsample desteği z=loc+scale·ε kullanarak örnek üzerinden gradient sağlar. Categorical ayrık bir seçimdir ve bu dağılım has_rsample=False bildirir."
+      ],
+      [
+        "Gaussian mixture",
+        "Önce ağırlıklı grup id’si seç, sonra ilgili μ ve σ ile Normal örneği üret. Karışım log olasılığında log(Σπₖpₖ(x)) için logsumexp kullan. Sınıf örnekleyicisi ve karışımın tüm bileşen yoğunluğu aynı işlem değildir."
+      ]
+    ],
+    "api": [
+      {
+        "name": "torch.distributions.Normal ve Independent",
+        "signature": "Normal(loc, scale)\ndist.sample(sample_shape=torch.Size())\ndist.rsample(sample_shape=torch.Size())\ndist.log_prob(value)",
+        "contract": "Normal eleman bazında skaler olaylar taşır. Independent, batch’in son boyutlarını event olarak yorumlar.",
+        "example": "import torch\nfrom torch.distributions import Independent, Normal\nd=Independent(Normal(torch.zeros(2),torch.ones(2)),1)\nassert d.rsample((3,)).shape==(3,2)\nassert d.log_prob(torch.zeros(3,2)).shape==(3,)",
+        "edge": "Scale pozitif. Ayrık Categorical için rsample desteklenmez.",
+        "alternatives": "Elle gürültü üretip loc+scale*eps kurmak, seed ve gradient testini açık kontrol eder.",
+        "url": "https://docs.pytorch.org/docs/stable/generated/torch.distributions.normal.Normal.html",
+        "depth": "D2–D4"
+      }
+    ],
+    "questions": [
+      {
+        "phase": "intuition",
+        "level": "E1",
+        "type": "Şekil tahmini",
+        "prompt": "Normal loc[2], scale[2], sample((3,)) shape?",
+        "answer": "(3,2)",
+        "explain": "Örnek ekseni öne gelir."
+      },
+      {
+        "phase": "intuition",
+        "level": "E1",
+        "type": "Çıktı tahmini",
+        "prompt": "μ=3, σ=2, ε=−1. z?",
+        "answer": "1",
+        "explain": "3+2(−1)."
+      },
+      {
+        "phase": "micro",
+        "level": "E1",
+        "type": "Boşluk doldurma",
+        "prompt": "Normal üzerinden gradient taşıyan örnekleme metodu?",
+        "answer": "rsample",
+        "explain": "Gürültü ayrılarak parametreyle işlem kurulur."
+      },
+      {
+        "phase": "micro",
+        "level": "E2",
+        "type": "Şekil tahmini",
+        "prompt": "Independent Normal 2B vektör, x[5,2]. log_prob(x) shape?",
+        "answer": "(5,)",
+        "explain": "Event ekseni toplanır."
+      },
+      {
+        "phase": "micro",
+        "level": "E2",
+        "type": "Doğru/Yanlış",
+        "prompt": "Categorical için Normal gibi rsample kullanılabilir.",
+        "answer": "1",
+        "explain": "Ayrık indeks seçimi reparameterizable değildir.",
+        "options": [
+          "Doğru",
+          "Yanlış"
+        ]
+      },
+      {
+        "phase": "debug",
+        "level": "E2",
+        "type": "Hata ayıklama",
+        "prompt": "Normal scale=0 hata veriyor. Hangi sözleşme ihlal edilmiş?",
+        "answer": "0",
+        "explain": "Geçerli standart sapma sıfırdan büyük.",
+        "options": [
+          "Scale pozitif olmalı",
+          "Loc daima 0",
+          "Dtype int64 olmalı"
+        ]
+      },
+      {
+        "phase": "mastery",
+        "level": "E3",
+        "type": "Gradient tahmini",
+        "prompt": "z=μ+σ·ε ve ε=−2 için ∂z/∂σ?",
+        "answer": "-2",
+        "explain": "Yerel türev ε."
+      },
+      {
+        "phase": "mastery",
+        "level": "E3",
+        "type": "Kavramsal soru",
+        "prompt": "İki bileşenli karışım log yoğunluğu toplama sırasında kararlılık için?",
+        "answer": "0",
+        "explain": "Logsumexp yoğunlukların ağırlıklı toplamını log uzayında ifade eder.",
+        "options": [
+          "logsumexp",
+          "log değerleri doğrudan toplamak",
+          "argmax"
+        ]
+      }
+    ],
+    "exercises": [
+      {
+        "phase": "micro",
+        "level": "E1",
+        "engine": "torch",
+        "title": "Normal örnekleme shape’i",
+        "prompt": "Vector loc ve scale için n skaler batch örneği üret. Çıktı [n,D].",
+        "starter": "import torch\n\ndef draw(loc,scale,n):\n    raise NotImplementedError\n",
+        "solution": "import torch\n\ndef draw(loc,scale,n):\n    return torch.distributions.Normal(loc,scale).sample((n,))\n",
+        "tests": "x=draw(torch.zeros(2),torch.ones(2),5)\nassert x.shape==(5,2) and x.isfinite().all()\n",
+        "hints": [
+          "sample_shape=(n,) ek örnek ekseni."
+        ]
+      },
+      {
+        "phase": "guided",
+        "level": "E2",
+        "engine": "torch",
+        "title": "Vektör olayın log yoğunluğu",
+        "prompt": "D boyut bağımsız. Her satır için [N] log_prob dön.",
+        "starter": "import torch\n\ndef joint_log(x,loc,scale):\n    raise NotImplementedError\n",
+        "solution": "import torch\n\ndef joint_log(x,loc,scale):\n    dist=torch.distributions.Independent(torch.distributions.Normal(loc,scale),1)\n    return dist.log_prob(x)\n",
+        "tests": "x=torch.zeros(3,2)\nactual=joint_log(x,torch.zeros(2),torch.ones(2))\ntorch.testing.assert_close(actual,torch.full((3,),-torch.log(torch.tensor(2*torch.pi))))\n",
+        "hints": [
+          "Independent son batch eksenini event’e taşır."
+        ]
+      },
+      {
+        "phase": "debug",
+        "level": "E3",
+        "engine": "torch",
+        "title": "Normal örneğinde gradient bağını koru",
+        "prompt": "Normal üzerinden giden değerleri gradient hesaplanabilir döndür.",
+        "starter": "import torch\ndef draw_grad(loc,scale,n):\n    return torch.distributions.Normal(loc,scale).sample((n,))\n",
+        "solution": "import torch\ndef draw_grad(loc,scale,n):\n    return torch.distributions.Normal(loc,scale).rsample((n,))\n",
+        "tests": "loc=torch.tensor([0.,1.],requires_grad=True)\nscale=torch.ones(2,requires_grad=True)\nsample=draw_grad(loc,scale,4)\nsample.sum().backward()\ntorch.testing.assert_close(loc.grad,torch.full((2,),4.))\nassert scale.grad is not None\n",
+        "hints": [
+          "Normal rsample, gürültüyü parametrelerden ayırır."
+        ]
+      },
+      {
+        "phase": "independent",
+        "level": "E3",
+        "engine": "torch",
+        "title": "Etiketli Gauss örneklerini taşı",
+        "prompt": "centers[K,D], scales[K,D], labels[N] ve eps[N,D]. İlgili grup merkezi ve ölçekle örnek üret.",
+        "starter": "import torch\n\ndef reparam(centers,scales,labels,eps):\n    raise NotImplementedError\n",
+        "solution": "import torch\n\ndef reparam(centers,scales,labels,eps):\n    return centers[labels]+scales[labels]*eps\n",
+        "tests": "centers=torch.tensor([[0.,0.],[2.,3.]],requires_grad=True)\nscales=torch.tensor([[1.,1.],[2.,1.]],requires_grad=True)\nz=reparam(centers,scales,torch.tensor([1,1,0]),torch.tensor([[1.,2.],[3.,4.],[1.,0.]]))\ntorch.testing.assert_close(z,torch.tensor([[4.,5.],[8.,7.],[1.,0.]]))\nz.sum().backward()\ntorch.testing.assert_close(centers.grad,torch.tensor([[1.,1.],[2.,2.]]))\ntorch.testing.assert_close(scales.grad,torch.tensor([[1.,0.],[4.,6.]]))\n",
+        "hints": [
+          "Önce aynı label ile μ ve σ satırlarını seç."
+        ]
+      }
+    ],
+    "project": "Üç merkezli bir Gaussian mixture örnekleyicisini dene. Veri kütüphanesindeki karışım ile örnek şekillerini, grup sayımlarını ve log yoğunluğu karşılaştır.",
+    "tasks": [
+      "Aynı eps ile elle μ+σ·ε ve native çıktıyı kıyasla.",
+      "Tekrarlı grup indeksi için gradient birikimini ölç.",
+      "Sample, batch ve event shape’lerini yaz."
+    ],
+    "engineering": [
+      "Rastgele seed ve cihazı kaydet.",
+      "Log likelihood toplamında hangi eksenin event olduğuna dikkat et."
+    ],
+    "takeaways": [
+      "Sample, batch ve event ayrı eksenler.",
+      "Normal rsample gradient’i taşır.",
+      "Karışım yoğunluğu logsumexp ile birleştirilebilir."
+    ],
+    "references": [
+      {
+        "title": "PyTorch · Distributions",
+        "url": "https://docs.pytorch.org/docs/stable/distributions.html"
+      },
+      {
+        "title": "PyTorch · logsumexp",
+        "url": "https://docs.pytorch.org/docs/stable/generated/torch.logsumexp.html"
+      }
+    ],
+    "review": "Normal loc[D] ile Independent(Normal(loc,scale),1) log_prob şekillerini karşılaştır."
+  },
+  "6.5": {
+    "title": "Vektörizasyon, ara bellek ve Monte Carlo",
+    "lead": "İki örnek kümesinin uzaklıklarını küçük bir döngü referansıyla kontrol et. Öklid uzaklığını [N,M,D] ara bellek üretmeden hesapla ve Monte Carlo tahmininde aynı veriyi kullanarak karşılaştır.",
+    "goals": [
+      "Vektörize expression’ın ara shape ve maliyetini çıkar.",
+      "Kareli uzaklığı matmul ile hesapla.",
+      "Monte Carlo yaklaşımında kontrollü performans ölçümü tasarla."
+    ],
+    "prior": [
+      "5.3",
+      "5.4",
+      "6.1",
+      "6.4"
+    ],
+    "refresh": "Dış fark matrisi ile inner product tabanlı eşdeğer formülü karşılaştır. İki şekilden hangisinin daha büyük bir ara tensor ayırdığını yaz.",
+    "scenario": "İki örnek kümesinin uzaklıklarını küçük bir döngü referansıyla kontrol et. Öklid uzaklığını [N,M,D] ara bellek üretmeden hesapla ve Monte Carlo tahmininde aynı veriyi kullanarak karşılaştır.",
+    "intuition": [
+      [
+        "Broadcast farkı",
+        "[N,1,D] − [1,M,D] → [N,M,D]. Eleman sayısı N·M·D."
+      ],
+      [
+        "Cebirsel eşdeğer",
+        "||a−b||²=||a||²+||b||²−2a·b. Sonuç [N,M], giriş normları [N,1] ve [1,M]."
+      ],
+      [
+        "Birim karede Monte Carlo",
+        "x²+y²≤1 ise çeyrek birim çemberde. 4·ortalama(mask) π tahminidir."
+      ]
+    ],
+    "sections": [
+      [
+        "Referans ve optimizasyon",
+        "Önce küçük açık döngüde kareli fark toplamını doğrula. Broadcast sürümü aynı işi C-level op’lara taşır ama [N,M,D] ara tahsisi yapabilir. Normlar ve matmul ara storage’ı [N,M] gibi daha küçük boyutlarla sınırlar."
+      ],
+      [
+        "Zaman ve bellek",
+        "Tam pairwise uzaklık O(N·M·D) çarpım/toplama ölçeğindedir. Matmul sürümü hesap karmaşıklığını genel olarak değiştirmez; bellek trafiği ve kernel performansını etkiler. Çıktı [N,M] de büyükse blokla ve gerekiyorsa yalnız top-k sonuçları tut."
+      ],
+      [
+        "Sayısal hata",
+        "||a||²+||b||²−2a·b yakın büyük vektörler için cancellation yaratabilir. Negatif minik sonuçları 0’a clamp etmeden önce ne kadar hata oluştuğunu ölç. Uzaklık için yakın ve büyük ölçekli girdileri referansla ayrı kıyasla."
+      ],
+      [
+        "Monte Carlo deneyi",
+        "Bir sabit örnek kümesinde döngü ve maskeli vektör sürümünün sonucu aynı olmalı. Örnek kümesi değiştiğinde π tahmini örnekleme hatası içerir. N büyüyünce tipik standart hata 1/√N ölçeğinde azalır, tek bir seed için monotonluk garanti değildir."
+      ]
+    ],
+    "api": [
+      {
+        "name": "torch.cdist ve Tensor.clamp_min",
+        "signature": "torch.cdist(x1, x2, p=2.0, compute_mode=...)\nx.clamp_min(min)",
+        "contract": "cdist [N,D] ve [M,D] için [N,M] uzaklık. clamp_min küçük negatif yuvarlama sonucunu sınırlar.",
+        "example": "import torch\na=torch.tensor([[0.,0.],[3.,4.]])\nb=torch.tensor([[0.,0.]])\nassert torch.cdist(a,b).tolist()==[[0.],[5.]]",
+        "edge": "Kareli eksi hata, model hatası veya veri ölçeğine bağlı olabilir. Körlemesine clamp arıza saklayabilir.",
+        "alternatives": "Referans için açık fark, ara bellek tasarrufu için norm+matmul.",
+        "url": "https://docs.pytorch.org/docs/stable/generated/torch.cdist.html",
+        "depth": "D2–D4"
+      }
+    ],
+    "questions": [
+      {
+        "phase": "intuition",
+        "level": "E1",
+        "type": "Şekil tahmini",
+        "prompt": "A[4,1,3] ve B[1,6,3] farkı shape?",
+        "answer": "(4,6,3)",
+        "explain": "İki ayrı örnek ekseni yayınlanır."
+      },
+      {
+        "phase": "intuition",
+        "level": "E1",
+        "type": "Çıktı tahmini",
+        "prompt": "Çeyrek dairede 4 noktanın 3’ü içeride. π tahmini?",
+        "answer": "3",
+        "explain": "4×3/4."
+      },
+      {
+        "phase": "micro",
+        "level": "E2",
+        "type": "Şekil tahmini",
+        "prompt": "A[4,3] @ B.T[3,6] sonucu?",
+        "answer": "(4,6)",
+        "explain": "Özellik ekseni kapanır."
+      },
+      {
+        "phase": "micro",
+        "level": "E2",
+        "type": "Optimizasyon",
+        "prompt": "[N,M,D] fark yerine norm ve matmul kampı en çok hangi maliyeti azaltır?",
+        "answer": "0",
+        "explain": "Çıktı [N,M] aynı.",
+        "options": [
+          "Ara bellek",
+          "Matematiksel çıktı sayısı",
+          "Girdi boyutu"
+        ]
+      },
+      {
+        "phase": "debug",
+        "level": "E2",
+        "type": "Hata ayıklama",
+        "prompt": "Norm+matmul’da çok yakın vektörler negatif küçük sonuç veriyor. Neden?",
+        "answer": "0",
+        "explain": "Büyük terimler çıkarılır.",
+        "options": [
+          "Cancellation ve yuvarlama",
+          "Eksen sayısı 0",
+          "İndeks tipi long"
+        ]
+      },
+      {
+        "phase": "mastery",
+        "level": "E2",
+        "type": "Çıktı tahmini",
+        "prompt": "[0,0] ve [3,4] kareli uzaklık?",
+        "answer": "25",
+        "explain": "9+16."
+      },
+      {
+        "phase": "mastery",
+        "level": "E3",
+        "type": "Deney tasarımı",
+        "prompt": "Vektörize π ve döngü paritesi için ne sabit?",
+        "answer": "0",
+        "explain": "Örnekleme farkı test sonucunu karıştırmamalı.",
+        "options": [
+          "Aynı nokta örnekleri",
+          "Yalnız iki ayrı seed",
+          "Yalnız çıktı dtype’ı"
+        ]
+      },
+      {
+        "phase": "mastery",
+        "level": "E3",
+        "type": "Kavramsal soru",
+        "prompt": "N örnekli Monte Carlo standart hatası tipik olarak nasıl ölçeklenir?",
+        "answer": "0",
+        "explain": "Bağımsız örnek ortalamasının standart hatası.",
+        "options": [
+          "1/√N",
+          "1/N²",
+          "N"
+        ]
+      }
+    ],
+    "exercises": [
+      {
+        "phase": "micro",
+        "level": "E2",
+        "engine": "python",
+        "title": "Çeyrek çember referansı",
+        "prompt": "(x,y) çiftleri [0,1] aralığında. N>0. 4·isabet/N dön.",
+        "starter": "def pi_reference(points):\n    raise NotImplementedError\n",
+        "solution": "def pi_reference(points):\n    count=sum(x*x+y*y<=1 for x,y in points)\n    return 4*count/len(points)\n",
+        "tests": "assert pi_reference([(0.,0.),(1.,1.),(1.,0.),(.9,.9)])==2.\n",
+        "hints": [
+          "Sınır dahil: <= 1."
+        ]
+      },
+      {
+        "phase": "guided",
+        "level": "E2",
+        "engine": "torch",
+        "title": "Vektörize π tahmini",
+        "prompt": "points[N,2], N>0. Referansla aynı değeri tensor olarak döndür.",
+        "starter": "import torch\n\ndef estimate_pi(points):\n    raise NotImplementedError\n",
+        "solution": "import torch\n\ndef estimate_pi(points):\n    return 4*(points.square().sum(dim=1)<=1).float().mean()\n",
+        "tests": "x=torch.tensor([[0.,0.],[1.,1.],[1.,0.],[.9,.9]])\nassert estimate_pi(x).item()==2.\n",
+        "hints": [
+          "Çiftlerin karelerini topla, bool maskenin ortalamasını al."
+        ]
+      },
+      {
+        "phase": "debug",
+        "level": "E2",
+        "engine": "torch",
+        "title": "Pairwise yanlış eksen hatasını düzelt",
+        "prompt": "a[N,D], b[M,D] için kareli uzaklık [N,M].",
+        "starter": "import torch\ndef sqdist(a,b):\n    return (a[:,None,:]-b[None,:,:]).square().sum(dim=0)\n",
+        "solution": "import torch\ndef sqdist(a,b):\n    return (a[:,None,:]-b[None,:,:]).square().sum(dim=-1)\n",
+        "tests": "a=torch.tensor([[0.,0.],[1.,3.]])\nb=torch.tensor([[0.,0.],[1.,0.],[1.,3.]])\nassert sqdist(a,b).tolist()==[[0.,1.,10.],[10.,9.,0.]]\n",
+        "hints": [
+          "Kapanan eksen özellikler D, yani son eksen."
+        ]
+      },
+      {
+        "phase": "independent",
+        "level": "E3",
+        "engine": "torch",
+        "title": "Ara fark matrisi olmadan kareli uzaklık",
+        "prompt": "a[N,D], b[M,D]. [N,M,D] farkı ayırmadan [N,M] mesafeyi hesapla, küçük negatif sonucu 0’a sınırla.",
+        "starter": "import torch\n\ndef pairwise_sq(a,b):\n    raise NotImplementedError\n",
+        "solution": "import torch\n\ndef pairwise_sq(a,b):\n    left=a.square().sum(dim=1,keepdim=True)\n    right=b.square().sum(dim=1).unsqueeze(0)\n    return (left+right-2*(a@b.T)).clamp_min(0)\n",
+        "tests": "g=torch.Generator().manual_seed(42)\na=torch.randn(4,3,dtype=torch.float64,generator=g)\nb=torch.randn(6,3,dtype=torch.float64,generator=g)\ntorch.testing.assert_close(pairwise_sq(a,b),(a[:,None]-b[None,:]).square().sum(-1))\nassert pairwise_sq(a[:0],b).shape==(0,6)\n",
+        "hints": [
+          "||a−b||² kimliğini aç."
+        ]
+      }
+    ],
+    "project": "Döngü, yayınlama ve contraction ile kareli uzaklığı kıyasla. Ardından aynı rastgele noktalarda π tahmini paritesini ve işlem sürelerini ölç.",
+    "tasks": [
+      "N≠M, farklı D ve boş girdi sına.",
+      "Float64 referans, en büyük ara shape ve göreli hata raporla.",
+      "Geniş aralıklı ve birbirine çok yakın vektörleri ayrı test et."
+    ],
+    "engineering": [
+      "Vektörize olmak en az bellek kullanmakla aynı değildir.",
+      "GPU zamanı ölçerken ısınma ve senkronizasyon kullan.",
+      "Rastgele örnek üretimini ölçümden ayır."
+    ],
+    "takeaways": [
+      "Önce küçük doğruluk referansı, sonra optimizasyon.",
+      "Kareli uzaklık norm ve iç çarpımla açılır.",
+      "Monte Carlo karşılaştırmasında aynı örnekleri kullan."
+    ],
+    "references": [
+      {
+        "title": "PyTorch · cdist",
+        "url": "https://docs.pytorch.org/docs/stable/generated/torch.cdist.html"
+      },
+      {
+        "title": "PyTorch · Benchmark utils",
+        "url": "https://docs.pytorch.org/docs/stable/benchmark_utils.html"
+      }
+    ],
+    "review": "Broadcast ve norm+matmul sürümlerinin ara shape’ini N=5, M=7, D=3 için ayrı yaz."
   },
   "7.1": {
     "title": "Computation graph ve gradient akışı",
