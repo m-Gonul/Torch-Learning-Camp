@@ -172,5 +172,36 @@
         "url": "#/veri/gaussian"
       }
     ]
+  },
+  "7": {
+    "data": "Micrograd+ için Python 3, NumPy isteğe bağlı ve referans testlerde native PyTorch kullan. XOR doğruluk tablosu veri kütüphanesinde hazır.",
+    "steps": [
+      "Scalar Value düğümünde değer, ebeveynler, yerel backward ve gradient alanlarını sakla.",
+      "Add, mul, pow, exp ve bir aktivasyon ekle. Topolojik sırayla ters dolaşım uygula.",
+      "Küçük XOR MLP’yi elle tanımla. Forward sonucu ve iki ağırlığın gradient’ini PyTorch ile karşılaştır."
+    ],
+    "criteria": [
+      "Tekrarlı girdi, negatif/0 giriş, sabit girdi ve dallanan graf testleri vardır.",
+      "Her primitive için analitik, sayısal ve native gradient paritesi çalışır.",
+      "Kayıp düşüşü aynı seed ile üretilebilir. Skaler motor eğitimi hazır autograd’a devretmez."
+    ],
+    "report": [
+      "XOR için dört girişte skor, hedef ve karar sınıfını raporla.",
+      "Finite-difference step, dtype ve toleransı yaz. Başarı, hata ve grafın sıra bağımlılığını açıkla."
+    ],
+    "links": [
+      {
+        "title": "Türkçe micrograd rehberi",
+        "url": "./sources/micrograd-tr.html"
+      },
+      {
+        "title": "XOR verisi",
+        "url": "#/veri/xor"
+      },
+      {
+        "title": "Karpathy · Zero to Hero",
+        "url": "https://karpathy.ai/zero-to-hero.html"
+      }
+    ]
   }
 }

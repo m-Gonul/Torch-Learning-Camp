@@ -298,6 +298,7 @@ function detailedLesson(lesson, id) {
     <h2>Sezgi ve tahmin</h2>
     ${id === "4.3" ? gather() : ""}${id === "5.1" ? broadcasting() : ""}
     ${["3.1","3.5"].includes(id) ? strideLab() : ""}
+    ${id === "7.1" ? gradientLab() : ""}
     ${demo}${renderChecks("intuition")}
     <h2 id="temel" tabindex="-1">Teknik temeller</h2>
     ${lesson.sections.map(([title, body]) => `<h3>${inline(title)}</h3>${prose(body)}`).join("")}
@@ -353,6 +354,7 @@ function lessonPage(id) {
   if (id === "4.3") setupGather();
   if (id === "5.1") setupBroadcasting();
   if (main.querySelector("#stride-lab")) setupStrideLab();
+  if (main.querySelector("#gradient-lab")) setupGradientLab();
   const demo = main.querySelector("#lesson-example");
   if (demo) {
     const show = () => main.querySelector("#lesson-example-result").innerHTML = inline(lesson.intuition[Number(demo.value)][1]);
@@ -565,10 +567,12 @@ function labs() {
     ${gather()}<div class="links"><a href="#/ders/4.3">Gather dersi →</a><a href="#/ders/7.1">Autograd dersi →</a></div>
     <h2>Tensor belleği</h2>${strideLab()}<div class="links"><a href="#/ders/3.1">Stride ve storage dersi →</a></div>
     <h2>Tensor boyutları</h2>${broadcasting()}<div class="links"><a href="#/ders/5.1">Yayınlama dersi →</a></div>
+    <h2>Otomatik türev</h2>${gradientLab()}<div class="links"><a href="#/ders/7.1">Zincir kuralı dersi →</a></div>
     <h2>Serbest çalışma</h2>${editor(playground,"playground")}</div>`;
   setupGather();
   setupStrideLab();
   setupBroadcasting();
+  setupGradientLab();
   setupEditor(playground,"playground");
 }
 
@@ -629,6 +633,33 @@ function setupStrideLab() {
     if (event.target.matches("button")) highlight(event.target);
   });
   select.addEventListener("change", update);
+  update();
+}
+
+function gradientLab() {
+  return `<section class="card" id="gradient-lab"><h3>Gradyan akışı simülatörü</h3>
+    <p><code>z = w × x + b</code> ve <code>y = z²</code>. Yaprak değerlerini değiştir, ardından her kola yayılan türevi izle.</p>
+    <div class="controls range-controls">${[["w",2],["x",3],["b",1]].map(([name, value]) =>
+      `<label>${name} <input type="range" min="-4" max="4" value="${value}" name="${name}">
+      <output>${value}</output></label>`).join("")}</div>
+    <p class="gradient-values" role="status"></p><p class="gradient-result" role="status"></p></section>`;
+}
+
+function setupGradientLab() {
+  const panel = main.querySelector("#gradient-lab");
+  const inputs = [...panel.querySelectorAll("input")];
+  function update() {
+    const [w, x, b] = inputs.map(input => {
+      input.nextElementSibling.textContent = input.value;
+      return input.valueAsNumber;
+    });
+    const z = w * x + b;
+    const dyDz = 2 * z;
+    panel.querySelector(".gradient-values").textContent = `İleri geçiş · z = ${z}, y = ${z*z}`;
+    panel.querySelector(".gradient-result").textContent =
+      `Geri geçiş · ∂y/∂z = ${dyDz}, ∂y/∂w = ${dyDz*x}, ∂y/∂x = ${dyDz*w}, ∂y/∂b = ${dyDz}`;
+  }
+  inputs.forEach(input => input.addEventListener("input", update));
   update();
 }
 

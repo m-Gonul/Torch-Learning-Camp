@@ -151,6 +151,8 @@ pre { background:#12131a; border:1px solid var(--edge); border-radius:7px; paddi
 .matrix .selected { color:#20131a; background:var(--orange); border-color:var(--orange); font-weight:bold; }
 .broadcast-matrices { display:flex; flex-wrap:wrap; gap:8px 20px; }
 .broadcast-matrices b { display:block; color:var(--orange-text); font-family:var(--mono); }
+.range-controls label { display:flex; align-items:center; gap:7px; font-family:var(--mono); }
+.range-controls output { min-width:2ch; color:var(--orange-text); }
 dialog { padding:18px; width:min(570px,94vw); border:1px solid var(--edge); border-radius:12px; background:var(--panel); color:var(--text); }
 dialog::backdrop { background:#000a; }
 dialog form { display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:12px; }

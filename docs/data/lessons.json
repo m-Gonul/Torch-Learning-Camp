@@ -7541,28 +7541,172 @@
     "review": "Broadcast ve norm+matmul sürümlerinin ara shape’ini N=5, M=7, D=3 için ayrı yaz."
   },
   "7.1": {
-    "title": "Computation graph ve gradient akışı",
+    "title": "Hesaplama grafı ve zincir kuralı",
     "lead": "Bir skaler fonksiyonun ileri hesabını ve türevini ayrı kur. PyTorch ile aynı gradient’i doğrula.",
     "goals": [
-      "Zincir kuralını iki basamakta uygula.",
-      "Fan-out durumunda gradyan katkılarını topla.",
-      "torch.autograd ile analitik türevi karşılaştır."
+      "İleri hesap grafındaki ara değerleri işaretle.",
+      "Geri yayılımın yerel türevlerini çarp.",
+      "Paylaşılan düğüme gelen iki gradient katkısını topla."
+    ],
+    "prior": [
+      "2.5",
+      "5.3",
+      "6.4"
+    ],
+    "refresh": "f(w)=w·x+b için x ve b sabitken f’nin w’ye göre türevi x. Şimdi f’nin çıktısını kareye al ve dönüşümün yerel türevini ayrı hesapla.",
+    "scenario": "Bir kayıp fonksiyonunun ağırlıkları hangi yönde değiştirdiğini küçük bir graf üstünde izle. Zincir kuralıyla elle türet, sonra Python ve PyTorch gradyanlarını eşleştir.",
+    "intuition": [
+      [
+        "w=2, x=3, b=1",
+        "z=7, y=z²=49. Yerel türev dy/dz=14. dy/dw=14·3=42."
+      ],
+      [
+        "w=0, x=3, b=0",
+        "z=0, y=0. dy/dz=0 olduğu için üç yaprak gradient’i de 0."
+      ],
+      [
+        "y=x²+x, x=3",
+        "Kare kolundan 6, toplama kolundan 1. dy/dx=7."
+      ]
     ],
     "sections": [
       [
-        "Zincir kuralı",
-        "y = (w·x+b)² için z = w·x+b ara değeridir. dy/dz = 2z ve dz/dw = x olduğundan dy/dw = 2zx. Bir düğümden iki yol çıkarsa her yolun katkısı toplanır."
+        "İleri ve geri grafik",
+        "Her düğüm bir işlem sonucu veya yaprak girdidir. z=w·x+b ve y=z² için önce z sonra y hesaplanır. Türev zincirinde önce dy/dz=2z, sonra dz/dw=x, dz/dx=w, dz/db=1 kullanılır."
       ],
       [
-        "Leaf tensor",
-        "requires_grad=True olan kullanıcı oluşturmalı leaf tensor’ların .grad alanı backward çağrısında güncellenir. Tekrar backward yapacaksan grafı yeniden kur ve birikimi deneyin amacına göre yönet."
+        "Çoklu yol katkıları",
+        "Aynı x birden fazla kola bağlıysa toplam türev bütün yolların katkısının toplamıdır. x²+x grafında x*x iki input kenarı içerir. İki çarpım yolu x’er, doğrudan toplama 1 katkı üretir. Biriktirme atama yerine += gerektirir."
+      ],
+      [
+        "Skaler kayıp ve seed",
+        "Geri geçiş y’nin kendisine göre türevini 1 olarak başlatır. Çıktı skaler değilse hangi çıktı kombinasyonuna göre türev istendiği belli olmalı. VJP bunu 7.4’te açıklar."
+      ],
+      [
+        "Sayısal kontrol",
+        "Merkezi fark (f(w+h)−f(w−h))/(2h) yerel eğimi yaklaştırır. h çok küçükse yuvarlama, büyükse kesme hatası büyür. Referans örneği float64 ve birden fazla h değeri ile karşılaştır."
       ]
     ],
-    "question": "w=2, x=3, b=1 için y=(w·x+b)². dy/dw kaçtır?",
-    "answer": "42",
-    "reasoning": "z=7, dy/dz=14 ve dz/dw=3.",
-    "project": "İki örnek için ortalama kare hatanın w gradient’ini çıkar. Analitik sonucu merkezi sonlu fark ile karşılaştır ve epsilon’u değiştir.",
-    "review": "Aynı leaf için bağımsız iki graf üzerinde ardışık backward çağrısında .grad değerinin nasıl değiştiğini ölç.",
+    "api": [
+      {
+        "name": "Tensor.backward · ilk skaler türev",
+        "signature": "y.backward() → None\nw.grad → Tensor veya None",
+        "contract": "Skaler y’den geriye geçerek leaf parametreleri gradient’i biriktirir.",
+        "example": "import torch\nw=torch.tensor(2.,requires_grad=True)\ny=(3*w+1)**2\ny.backward()\nassert w.grad.item()==42.",
+        "edge": "Gradient alanını okumadan önce geriye geçiş yapılmış olmalı. Bu örnekte her deney yeni leaf kullanır.",
+        "alternatives": "Tek kullanımlık gradient döndürmek için ileride autograd.grad kullan.",
+        "url": "https://docs.pytorch.org/docs/stable/generated/torch.Tensor.backward.html",
+        "depth": "D1–D3"
+      }
+    ],
+    "questions": [
+      {
+        "phase": "intuition",
+        "level": "E0",
+        "type": "Çıktı tahmini",
+        "prompt": "w=2,x=3,b=1. z=wx+b?",
+        "answer": "7",
+        "explain": "6+1."
+      },
+      {
+        "phase": "intuition",
+        "level": "E1",
+        "type": "Çıktı tahmini",
+        "prompt": "z=7 iken y=z²?",
+        "answer": "49",
+        "explain": "7’nin karesi."
+      },
+      {
+        "phase": "intuition",
+        "level": "E1",
+        "type": "Gradient tahmini",
+        "prompt": "dy/dz ve z=7 için değer?",
+        "answer": "14",
+        "explain": "2z."
+      },
+      {
+        "phase": "micro",
+        "level": "E1",
+        "type": "Gradient tahmini",
+        "prompt": "z=wx+b. dz/dw, x=3 iken kaç?",
+        "answer": "3",
+        "explain": "x sabit katsayı."
+      },
+      {
+        "phase": "micro",
+        "level": "E2",
+        "type": "Gradient tahmini",
+        "prompt": "w=2,x=3,b=1 iken dy/dw?",
+        "answer": "42",
+        "explain": "14×3."
+      },
+      {
+        "phase": "micro",
+        "level": "E2",
+        "type": "Gradient tahmini",
+        "prompt": "Aynı örnek için dy/db?",
+        "answer": "14",
+        "explain": "dz/db=1."
+      },
+      {
+        "phase": "micro",
+        "level": "E1",
+        "type": "Boşluk doldurma",
+        "prompt": "Skaler y üzerinden geriye yayılım başlatan metot?",
+        "answer": "backward",
+        "explain": "Leaf gradient’leri biriktirir."
+      },
+      {
+        "phase": "guided",
+        "level": "E2",
+        "type": "Kod sıralama",
+        "prompt": "A=ileriyi hesapla, B=skaler gradient seed, C=yerel türevlerle geriye dağıt. Sıra?",
+        "answer": "ABC",
+        "explain": "Geri için ileri ara değerleri gerekir."
+      },
+      {
+        "phase": "debug",
+        "level": "E2",
+        "type": "Hata ayıklama",
+        "prompt": "x²+x için x=3 iken gradient 1 dönüyor. İlk bakacağın hata?",
+        "answer": "0",
+        "explain": "Bütün yolların toplamı gerekir.",
+        "options": [
+          "Doğrudan kol önceki katkıyı eziyor",
+          "x dtype yanlış",
+          "Graf kesinlikle cycle içeriyor"
+        ]
+      },
+      {
+        "phase": "mastery",
+        "level": "E2",
+        "type": "Gradient tahmini",
+        "prompt": "f(x)=x²+x, x=3. Türev?",
+        "answer": "7",
+        "explain": "2×3+1."
+      },
+      {
+        "phase": "mastery",
+        "level": "E2",
+        "type": "Gradient tahmini",
+        "prompt": "w=-2,x=3,b=1 için dy/dw?",
+        "answer": "-30",
+        "explain": "z=-5, 2zx=-30."
+      },
+      {
+        "phase": "mastery",
+        "level": "E3",
+        "type": "Deney tasarımı",
+        "prompt": "Autograd’ı bağımsız nasıl sınarsın?",
+        "answer": "1",
+        "explain": "İki ayrı referans hatanın kaynağını açığa çıkarır.",
+        "options": [
+          "Sadece aynı API’yi tekrar çağır",
+          "Analitik türev ve merkezi fark karşılaştırması",
+          "Yalnız shape’i okumak"
+        ]
+      }
+    ],
     "exercises": [
       {
         "title": "Elle gradient",
@@ -7571,7 +7715,9 @@
         "solution": "def forward_grad(w, x, b):\n    z = w*x + b\n    return z*z, 2*z*x\n",
         "tests": "assert forward_grad(2, 3, 1) == (49, 42)\nassert forward_grad(-1, 2, 1) == (1, -4)\nassert forward_grad(2, 0, 4) == (16, 0)\n",
         "hint": "Eşitliği z üzerinden iki parçaya ayır.",
-        "engine": "python"
+        "engine": "python",
+        "phase": "guided",
+        "level": "E2"
       },
       {
         "title": "Backward doğrulaması",
@@ -7580,8 +7726,993 @@
         "solution": "import torch\ndef forward_grad(w, x, b):\n    value = torch.tensor(float(w), requires_grad=True)\n    output = (value*x + b).square()\n    output.backward()\n    return output.item(), value.grad.item()\n",
         "tests": "import math\nfor w, x, b in [(2.,3.,1.), (-1.5,.2,2.), (.4,0.,1.)]:\n    y, grad = forward_grad(w,x,b)\n    assert math.isclose(y, (w*x+b)**2, abs_tol=1e-6)\n    assert math.isclose(grad, 2*(w*x+b)*x, abs_tol=1e-6)\n",
         "hint": "w tensor’ına requires_grad=True ver, output.backward() çağır.",
-        "engine": "torch"
+        "engine": "torch",
+        "phase": "guided",
+        "level": "E2"
+      },
+      {
+        "phase": "micro",
+        "level": "E1",
+        "engine": "python",
+        "title": "Yerel türevleri sırala",
+        "prompt": "y=(wx+b)² için (y, dy/dw, dy/dx, dy/db) döndür.",
+        "starter": "def sensitivities(w,x,b):\n    raise NotImplementedError\n",
+        "solution": "def sensitivities(w,x,b):\n    z=w*x+b\n    dy_dz=2*z\n    return z*z,dy_dz*x,dy_dz*w,dy_dz\n",
+        "tests": "assert sensitivities(2,3,1)==(49,42,28,14)\nassert sensitivities(4,0,0)==(0,0,0,0)\nassert sensitivities(-2,3,1)==(25,-30,20,-10)\n",
+        "hints": [
+          "Önce z, sonra dy/dz."
+        ]
+      },
+      {
+        "phase": "debug",
+        "level": "E2",
+        "engine": "python",
+        "title": "İki yolu biriktir",
+        "prompt": "f(x)=x*x+x için gradient’i düzelt.",
+        "starter": "def grad(x):\n    contribution=x+x\n    contribution=1\n    return contribution\n",
+        "solution": "def grad(x):\n    contribution=x+x\n    contribution+=1\n    return contribution\n",
+        "tests": "assert grad(3)==7\nassert grad(0)==1\nassert grad(-2)==-3\n",
+        "hints": [
+          "Son yol önceki katkıları ezmemeli."
+        ]
+      },
+      {
+        "phase": "independent",
+        "level": "E3",
+        "engine": "torch",
+        "title": "Elle türev ve PyTorch paritesi",
+        "prompt": "w,x,b float değerlerinden native float64 graf oluştur. ∂y/∂w, ∂y/∂x, ∂y/∂b Python sayılarını döndür.",
+        "starter": "import torch\n\ndef grads(w,x,b):\n    raise NotImplementedError\n",
+        "solution": "import torch\n\ndef grads(w,x,b):\n    W,X,B=(torch.tensor(t,dtype=torch.float64,requires_grad=True) for t in (w,x,b))\n    output=(W*X+B).square()\n    output.backward()\n    return W.grad.item(),X.grad.item(),B.grad.item()\n",
+        "tests": "assert grads(2,3,1)==(42.,28.,14.)\nassert grads(-2,3,1)==(-30.,20.,-10.)\nassert grads(0,3,0)==(0.,0.,0.)\n",
+        "hints": [
+          "Üç yaprağa da gradient izleme aç."
+        ]
+      },
+      {
+        "phase": "project",
+        "level": "E3",
+        "engine": "python",
+        "title": "Polinom eğimini sayısal olarak doğrula",
+        "prompt": "Skaler bir f ve h>0 için merkezi fark yaklaşık türevini hesapla.",
+        "starter": "def central_difference(f,x,h):\n    raise NotImplementedError\n",
+        "solution": "def central_difference(f,x,h):\n    return (f(x+h)-f(x-h))/(2*h)\n",
+        "tests": "f=lambda x: (3*x+1)**2\nassert abs(central_difference(f,2.,1e-4)-42.)<1e-8\nassert abs(central_difference(lambda x:x*x+x,-2.,1e-4)+3.)<1e-8\n",
+        "hints": [
+          "Simetrik iki girdi arasındaki mesafe 2h."
+        ]
       }
-    ]
+    ],
+    "project": "Küçük bir polinom için ileri değer, elle türev, merkezi fark ve PyTorch gradient’ini tabloya koy. XOR tablosunda farklı örnek skorlarıyla aynı karşılaştırmayı yap.",
+    "tasks": [
+      "w=2, w=0 ve w<0 örneklerini test et.",
+      "Aynı girişin iki kola girdiği bir grafik çiz.",
+      "Birden fazla h için sayısal hatayı göster."
+    ],
+    "engineering": [
+      "Bir işlemde yerel türev ile grafın toplam türevini karıştırma.",
+      "Float64 referans ve iki farklı ölçek kullan."
+    ],
+    "takeaways": [
+      "Yerel kuralı gelen gradyanla çarp.",
+      "Paylaşılan yaprak katkılarını topla.",
+      "Forward, analitik, sayısal ve native kontrolü ayır."
+    ],
+    "references": [
+      {
+        "title": "Türkçe PyTorch · Otomatik türev",
+        "url": "./sources/pytorch-basics-tr.html#autograd"
+      },
+      {
+        "title": "Türkçe micrograd rehberi",
+        "url": "./sources/micrograd-tr.html"
+      },
+      {
+        "title": "PyTorch · Autograd çalışma ilkeleri",
+        "url": "https://docs.pytorch.org/docs/stable/notes/autograd.html"
+      }
+    ],
+    "review": "Aynı leaf için bağımsız iki graf üzerinde ardışık backward çağrısında .grad değerinin nasıl değiştiğini ölç."
+  },
+  "7.2": {
+    "title": "Requires grad, grad_fn ve leaf tensor’lar",
+    "lead": "Bir eğitim döngüsünde w.grad beklenirken None geliyor. Girdinin leaf olup olmadığını, grad kaydının açık oluşunu ve ara tensor gözlemleme yöntemini doğrula.",
+    "goals": [
+      "Leaf ve non-leaf tensor’ı tanı.",
+      "requires_grad ve grad_fn rolünü ayır.",
+      "Ara gradient için retain_grad kullan."
+    ],
+    "prior": [
+      "7.1",
+      "3.4"
+    ],
+    "refresh": "Bir hesap grafında girdiler ve ara değerleri ayır. pyTorch’ta gradient’in hangi nesne alanına birikeceğini öngör.",
+    "scenario": "Bir eğitim döngüsünde w.grad beklenirken None geliyor. Girdinin leaf olup olmadığını, grad kaydının açık oluşunu ve ara tensor gözlemleme yöntemini doğrula.",
+    "intuition": [
+      [
+        "w=torch.tensor(2.,requires_grad=True)",
+        "w leaf, grad_fn None, geriye geçişten önce grad None."
+      ],
+      [
+        "z=3*w",
+        "Takip etkinse z non-leaf ve grad_fn mevcut."
+      ],
+      [
+        "z.retain_grad()",
+        "Backward sonrası ara gradient normalize edilmeden z.grad alanında tutulur."
+      ]
+    ],
+    "sections": [
+      [
+        "Leaf semantiği",
+        "Kullanıcının doğrudan oluşturduğu requires_grad=True tensor çoğu durumda leaf’tir ve grad_fn None. İzlenen işlemin sonucu non-leaf. requires_grad=False tensor’lar convention gereği leaf sayılır ancak gradient elde etmez."
+      ],
+      [
+        "Dönüşüm ve yeni nesne",
+        "Dtype ya da aygıt gerçekten değiştiğinde leaf bir tensor’dan izlenen .to sonucu non-leaf olabilir. Parametreyi hedef dtype ve device ile oluştur. No-op to aynı nesneyi döndürebilir; bu farkı hedef değişimiyle test et."
+      ],
+      [
+        "Ara gradient",
+        "Backward normalde gradient’i leaf’lerde biriktirir. non-leaf’e retain_grad uygularsan ara gradient de kaydedilir. retain_grad graph’ı ikinci backwards için saklayan retain_graph ile aynı değildir."
+      ],
+      [
+        "Hata ayıklama",
+        "None gradient, sıfır gradient değildir. Parametre grafın dışında olabilir veya henüz backward çağrılmamış olabilir. Doğru dtype, leaf, requires_grad, grad_fn ve parametre kimliğini sırayla sorgula."
+      ]
+    ],
+    "api": [
+      {
+        "name": "Tensor.requires_grad_ · is_leaf · retain_grad",
+        "signature": "x.requires_grad_(requires_grad=True)\nx.is_leaf\nx.retain_grad()",
+        "contract": "İzlemeyi açma, leaf durumunu okuma ve non-leaf gradient’ini ayrıca saklama.",
+        "example": "import torch\nw=torch.tensor(2.,requires_grad=True)\nz=3*w\nz.retain_grad()\n(z*z).backward()\nassert w.is_leaf and not z.is_leaf\nassert z.grad.item()==12 and w.grad.item()==36",
+        "edge": "requires_grad=False tensor’da retain_grad geçersiz. Leaf’in grad’ı backward öncesi None olabilir.",
+        "alternatives": "Ara gradyanı tek çağrıda almak için autograd.grad kullanılabilir.",
+        "url": "https://docs.pytorch.org/docs/stable/generated/torch.Tensor.retain_grad.html",
+        "depth": "D2–D4"
+      }
+    ],
+    "questions": [
+      {
+        "phase": "intuition",
+        "level": "E0",
+        "type": "Doğru/Yanlış",
+        "prompt": "Doğrudan oluşturulan ve gradient izleyen w için grad_fn başlangıçta None.",
+        "answer": "0",
+        "explain": "Herhangi izlenen işlemin sonucu değil.",
+        "options": [
+          "Doğru",
+          "Yanlış"
+        ]
+      },
+      {
+        "phase": "intuition",
+        "level": "E1",
+        "type": "Kavramsal soru",
+        "prompt": "z=2w ve w requires_grad=True. z leaf mi?",
+        "answer": "1",
+        "explain": "İzlenen işlem sonucu.",
+        "options": [
+          "Evet",
+          "Hayır"
+        ]
+      },
+      {
+        "phase": "micro",
+        "level": "E1",
+        "type": "Boşluk doldurma",
+        "prompt": "Ara tensor’da grad saklayan metot?",
+        "answer": "retain_grad",
+        "explain": "Backward öncesinde çağrılır."
+      },
+      {
+        "phase": "micro",
+        "level": "E1",
+        "type": "Doğru/Yanlış",
+        "prompt": "Grad None ve grad 0 matematiksel olarak her zaman aynı durum.",
+        "answer": "1",
+        "explain": "None hesaplanmamış veya bağlı olmayan gradient gösterebilir.",
+        "options": [
+          "Doğru",
+          "Yanlış"
+        ]
+      },
+      {
+        "phase": "micro",
+        "level": "E1",
+        "type": "Boşluk doldurma",
+        "prompt": "Tensor’un hangi işlemin sonucu olduğunu gösteren alan?",
+        "answer": "grad_fn",
+        "explain": "İzlenen bir işlem için vardır."
+      },
+      {
+        "phase": "debug",
+        "level": "E2",
+        "type": "Hata ayıklama",
+        "prompt": "Oluşturulan w.to(float64) non-leaf oldu. Ne yapmalı?",
+        "answer": "0",
+        "explain": "Gereksiz izlenen dönüşümden kurtul.",
+        "options": [
+          "Gerekli dtype ile doğrudan oluştur",
+          "Grad’ı 0 olarak varsay",
+          "requires_grad=False yap"
+        ]
+      },
+      {
+        "phase": "mastery",
+        "level": "E3",
+        "type": "Gradient tahmini",
+        "prompt": "z=2w, L=z³, w=3. z.grad saklandı. Değeri?",
+        "answer": "108",
+        "explain": "3×6²."
+      },
+      {
+        "phase": "mastery",
+        "level": "E2",
+        "type": "Kavramsal soru",
+        "prompt": "retain_grad ikinci backward için grafı saklar mı?",
+        "answer": "1",
+        "explain": "Bu retain_graph görevidir.",
+        "options": [
+          "Evet",
+          "Hayır"
+        ]
+      }
+    ],
+    "exercises": [
+      {
+        "phase": "micro",
+        "level": "E1",
+        "engine": "torch",
+        "title": "Gradient metadata kaydı",
+        "prompt": "(requires_grad,is_leaf,grad_fn var mı) bool tuple dön.",
+        "starter": "import torch\n\ndef info(x):\n    raise NotImplementedError\n",
+        "solution": "import torch\n\ndef info(x):\n    return x.requires_grad,x.is_leaf,x.grad_fn is not None\n",
+        "tests": "w=torch.tensor(2.,requires_grad=True)\nassert info(w)==(True,True,False)\nassert info(w*3)==(True,False,True)\nassert info(torch.tensor(1.))==(False,True,False)\n",
+        "hints": [
+          "Üç alanı birbirinden bağımsız oku."
+        ]
+      },
+      {
+        "phase": "guided",
+        "level": "E2",
+        "engine": "torch",
+        "title": "Ara ve giriş gradient’ini ölç",
+        "prompt": "z=2w, y=z³. Float64 leaf w ve z.grad değerlerini Python sayı olarak döndür.",
+        "starter": "import torch\n\ndef observe(value):\n    raise NotImplementedError\n",
+        "solution": "import torch\n\ndef observe(value):\n    w=torch.tensor(value,dtype=torch.float64,requires_grad=True)\n    z=2*w\n    z.retain_grad()\n    (z**3).backward()\n    return w.grad.item(),z.grad.item()\n",
+        "tests": "assert observe(2.)==(96.,48.)\nassert observe(-1.)==(24.,12.)\n",
+        "hints": [
+          "retain_grad geriye geçişten önce."
+        ]
+      },
+      {
+        "phase": "debug",
+        "level": "E2",
+        "engine": "torch",
+        "title": "Dönüşümle kaybolan leaf’i düzelt",
+        "prompt": "Parametreyi float64 leaf olarak doğrudan oluştur.",
+        "starter": "import torch\ndef new_weight(value):\n    return torch.tensor(value,dtype=torch.float32,requires_grad=True).to(torch.float64)\n",
+        "solution": "import torch\ndef new_weight(value):\n    return torch.tensor(value,dtype=torch.float64,requires_grad=True)\n",
+        "tests": "w=new_weight(3.)\nassert w.dtype==torch.float64 and w.is_leaf and w.grad_fn is None\nw.square().backward()\nassert w.grad.item()==6.\n",
+        "hints": [
+          "Hedef dtype’ı oluştururken seç."
+        ]
+      },
+      {
+        "phase": "independent",
+        "level": "E3",
+        "engine": "torch",
+        "title": "Kayıp ve ara aktivasyon gözlemi",
+        "prompt": "a=Wx, y=a+b ve L=sum(y²). W ve b zaten gradient izleyen leaf. a’nın gradient’ini koru ve a ile L dön.",
+        "starter": "import torch\n\ndef activation(W,x,b):\n    raise NotImplementedError\n",
+        "solution": "import torch\n\ndef activation(W,x,b):\n    a=W@x\n    a.retain_grad()\n    return a,(a+b).square().sum()\n",
+        "tests": "W=torch.tensor([[1.,2.],[3.,4.]],requires_grad=True)\nb=torch.tensor([1.,-1.],requires_grad=True)\na,L=activation(W,torch.tensor([1.,2.]),b)\nL.backward()\ntorch.testing.assert_close(a.grad,torch.tensor([12.,20.]))\ntorch.testing.assert_close(b.grad,a.grad)\n",
+        "hints": [
+          "Ara tensor’un gradient’i varsayılan olarak .grad alanında tutulmaz."
+        ]
+      }
+    ],
+    "project": "Bir ağırlık ve ara aktivasyonun ileri değerini, leaf koşulunu ve geri gradient’ini kaydet. İki ayrı dtype oluşturma senaryosunda gözlemi karşılaştır.",
+    "tasks": [
+      "Gradient None ve sıfır için ayrı fixture ekle.",
+      "Ara gradient’i retain_grad ile görünür yap.",
+      "Hedef dtype’a sonradan taşıma deneyini çalıştır."
+    ],
+    "engineering": [
+      "Gerçek parametre nesnesi ile hesaplanan ara görünümü ayır.",
+      "Ara aktivasyon gradient kaydının bellek maliyeti olabilir."
+    ],
+    "takeaways": [
+      "Leaf gradient biriktirir.",
+      "Grad_fn işlem bağına işaret eder.",
+      "Retain_grad ara gradient’indir."
+    ],
+    "references": [
+      {
+        "title": "PyTorch · is_leaf",
+        "url": "https://docs.pytorch.org/docs/stable/generated/torch.Tensor.is_leaf.html"
+      },
+      {
+        "title": "PyTorch · retain_grad",
+        "url": "https://docs.pytorch.org/docs/stable/generated/torch.Tensor.retain_grad.html"
+      }
+    ],
+    "review": "Bir ağırlığı hedef dtype ile oluşturmak ve sonradan dönüştürmek için leaf koşulunu karşılaştır."
+  },
+  "7.3": {
+    "title": "Backward, gradyan birikimi ve graf yaşam döngüsü",
+    "lead": "Bir eğitim iterasyonunda iki mikro-batch gradient’ini biriktir. Yanlış sıfırlama nedeniyle iki kat büyüyen gradient’i bul ve tam batch’le aynı ortalama objektifi elde et.",
+    "goals": [
+      "Backward çağrılarının .grad alanına eklediğini test et.",
+      "Grafın yeniden kurulmasıyla retain_graph’i ayır.",
+      "Eşit olmayan mikro-batch loss ağırlıklarını doğru seç."
+    ],
+    "prior": [
+      "7.1",
+      "7.2"
+    ],
+    "refresh": "y=f(w) ile oluşturduğun grafın hangi ara değerleri gradyan için kullandığını hatırla. Aynı parametreye iki ayrı loss bağlanırsa .grad davranışını tahmin et.",
+    "scenario": "Bir eğitim iterasyonunda iki mikro-batch gradient’ini biriktir. Yanlış sıfırlama nedeniyle iki kat büyüyen gradient’i bul ve tam batch’le aynı ortalama objektifi elde et.",
+    "intuition": [
+      [
+        "İki ayrı forward",
+        "w=2 için w² gradient 4. İki ayrı backward sonrası .grad=8."
+      ],
+      [
+        "Grad None ile sıfırla",
+        "İkinci bağımsız hesap başlangıçtan birikir."
+      ],
+      [
+        "Batch 1 ve batch 3",
+        "Tam veri ortalaması için parçaların ortalamalarını 1/4 ve 3/4 ile ağırlıklandır."
+      ]
+    ],
+    "sections": [
+      [
+        "Accumulation ve sıfırlama",
+        "Her backward leaf gradient alanına yeni katkıyı ekler. Gradient alanı daha önce None ise yeni değer oluşturulur. w.grad=None yeni birikime başlatır. Bazı optimizer’lar None ve 0 gradyanı farklı yorumlar, Ünite 12’de karşılaştırılacak."
+      ],
+      [
+        "Tek bir graph çalıştırma",
+        "Kaydedilmiş ara değerler varsayılan backward sırasında serbest bırakılır. Aynı graf üzerinden birden fazla geçiş gerekiyorsa uygun ilk çağrılarda retain_graph=True kullan veya forward’u yeniden hesapla. Türev üzerinde türev için create_graph ayrı bir seçenek."
+      ],
+      [
+        "Mikro-batch ağırlığı",
+        "Ortalama kayıp L=(Σ_i losses_i)/N. Parça ortalaması μ_j ve boyut n_j ile L=Σ_j(n_j/N)μ_j. Parçalar eşit olmazsa toplamlarını parça sayısına bölmek yanlıştır."
+      ],
+      [
+        "Bellek disiplini",
+        "Her bağımsız mikro-batch’te ayrı forward/backward kullanmak eski forward kayıtlarını tutma ihtiyacını azaltır. Loglama için loss.item() ile skaler izleyebilirsin. Eğitimi yapan loss tensor’u korunmalı."
+      ]
+    ],
+    "api": [
+      {
+        "name": "Tensor.backward ve retain_graph",
+        "signature": "t.backward(gradient=None, retain_graph=None, create_graph=False, inputs=None)",
+        "contract": "Leaf grad alanlarını biriktirir. retain_graph ilk grafın yeniden kullanımını, create_graph türev grafının takip edilmesini kontrol eder.",
+        "example": "import torch\nw=torch.tensor(2.,requires_grad=True)\nfor _ in range(2):\n    w.square().backward()\nassert w.grad.item()==8.",
+        "edge": "Aynı grafın ara değerleri serbest bırakıldıysa ikinci backward hata verir. Scalar olmayanda gradient seed gerekir.",
+        "alternatives": "Ayrı forward ile grafı yeniden oluştur veya yalnız dönüş değeri için autograd.grad kullan.",
+        "url": "https://docs.pytorch.org/docs/stable/generated/torch.Tensor.backward.html",
+        "depth": "D2–D4"
+      }
+    ],
+    "questions": [
+      {
+        "phase": "intuition",
+        "level": "E1",
+        "type": "Gradient tahmini",
+        "prompt": "w=2 için w² gradient kaç?",
+        "answer": "4",
+        "explain": "2w."
+      },
+      {
+        "phase": "intuition",
+        "level": "E2",
+        "type": "Gradient tahmini",
+        "prompt": "w=2 ile iki ayrı w² forward ve backward sonrası, sıfırlanmamış gradient?",
+        "answer": "8",
+        "explain": "4+4."
+      },
+      {
+        "phase": "micro",
+        "level": "E1",
+        "type": "Boşluk doldurma",
+        "prompt": "İlk grafın ara değerlerini ikinci backward’a kadar saklayan argüman?",
+        "answer": "retain_graph",
+        "explain": "create_graph türev grafını kurar."
+      },
+      {
+        "phase": "micro",
+        "level": "E1",
+        "type": "Kavramsal soru",
+        "prompt": "w.grad=None ayarı ne zaman kullanılır?",
+        "answer": "0",
+        "explain": "İterasyon gradyanını ayrı başlatır.",
+        "options": [
+          "Yeni bağımsız birikimden önce",
+          "Her mikro-batch arasında zorunlu",
+          "Yalnız tensor oluştururken"
+        ]
+      },
+      {
+        "phase": "guided",
+        "level": "E2",
+        "type": "Kod sıralama",
+        "prompt": "A=temizle, B=forward, C=backward, D=ikinci forward ve backward, E=optimizer güncellemesi. Sıra?",
+        "answer": "ABCDE",
+        "explain": "Parametre değişikliği birikim sonrası."
+      },
+      {
+        "phase": "debug",
+        "level": "E2",
+        "type": "Hata ayıklama",
+        "prompt": "İkinci backward saved tensors freed hatası. Bağımsız iki hesap isteniyorsa?",
+        "answer": "0",
+        "explain": "Yeni graf kurulur.",
+        "options": [
+          "Forward’u yeniden yap",
+          "Gradient’i arttır",
+          "X dtype bool yap"
+        ]
+      },
+      {
+        "phase": "mastery",
+        "level": "E2",
+        "type": "Gradient tahmini",
+        "prompt": "w=2, x=[1,2] ve toplam (wx)². ∂L/∂w?",
+        "answer": "20",
+        "explain": "4×(1+4)."
+      },
+      {
+        "phase": "mastery",
+        "level": "E3",
+        "type": "Deney tasarımı",
+        "prompt": "İki mikro-batch boyutu 1 ve 3. Ortalama loss ağırlıkları?",
+        "answer": "1",
+        "explain": "Her örneğin global ağırlığı aynı kalmalı.",
+        "options": [
+          "0.5 ve 0.5",
+          "0.25 ve 0.75",
+          "1 ve 1"
+        ]
+      }
+    ],
+    "exercises": [
+      {
+        "phase": "micro",
+        "level": "E1",
+        "engine": "torch",
+        "title": "Tek iterasyon gradient hesabı",
+        "prompt": "w’nin eski gradient’ini temizle. (w*x)² loss toplamını geri yay ve w.grad dön.",
+        "starter": "import torch\n\ndef one_iteration(w,x):\n    raise NotImplementedError\n",
+        "solution": "import torch\n\ndef one_iteration(w,x):\n    w.grad=None\n    (w*x).square().sum().backward()\n    return w.grad\n",
+        "tests": "w=torch.tensor(2.,requires_grad=True)\nassert one_iteration(w,torch.tensor([3.])).item()==36.\nassert one_iteration(w,torch.tensor([3.])).item()==36.\n",
+        "hints": [
+          "Bağımsız iterasyon başında eski gradient’i temizle."
+        ]
+      },
+      {
+        "phase": "guided",
+        "level": "E2",
+        "engine": "torch",
+        "title": "İki mikro-batch katkısı",
+        "prompt": "Her batch için (w*x)² toplamını ayrı forward/backward yap. Sonunda birikmiş w.grad dön.",
+        "starter": "import torch\n\ndef accumulate(w,batches):\n    raise NotImplementedError\n",
+        "solution": "import torch\n\ndef accumulate(w,batches):\n    w.grad=None\n    for x in batches:\n        (w*x).square().sum().backward()\n    return w.grad\n",
+        "tests": "w=torch.tensor(2.,requires_grad=True)\nout=accumulate(w,[torch.tensor([1.,2.]),torch.tensor([3.])])\nassert out.item()==56.\n",
+        "hints": [
+          "İlk backward’dan önce sıfırla; parçalar arasında sıfırlama."
+        ]
+      },
+      {
+        "phase": "debug",
+        "level": "E2",
+        "engine": "torch",
+        "title": "İkinci backward’da graf yaşam döngüsünü düzelt",
+        "prompt": "Aynı parametreyle iki bağımsız forward’u hesapla; ikisinin toplam gradient’ini döndür.",
+        "starter": "import torch\ndef two_runs(w):\n    y=w.square()\n    y.backward()\n    y.backward()\n    return w.grad\n",
+        "solution": "import torch\ndef two_runs(w):\n    w.grad=None\n    w.square().backward()\n    w.square().backward()\n    return w.grad\n",
+        "tests": "assert two_runs(torch.tensor(3.,requires_grad=True)).item()==12.\n",
+        "hints": [
+          "Her çağrı için ileri grafı yeniden oluştur."
+        ]
+      },
+      {
+        "phase": "independent",
+        "level": "E3",
+        "engine": "torch",
+        "title": "Eşit olmayan mikro-batch ortalaması",
+        "prompt": "batches boş olmayan 1B tensor listesi. Loss=(w*x)². Global örnek ortalamasına denk gradient’i biriktir.",
+        "starter": "import torch\n\ndef micro_mean(w,batches):\n    raise NotImplementedError\n",
+        "solution": "import torch\n\ndef micro_mean(w,batches):\n    w.grad=None\n    n=sum(batch.numel() for batch in batches)\n    for batch in batches:\n        (w*batch).square().sum().div(n).backward()\n    return w.grad\n",
+        "tests": "w=torch.tensor(2.,requires_grad=True)\nbatches=[torch.tensor([1.]),torch.tensor([2.,3.,4.])]\nactual=micro_mean(w,batches)\nref=torch.tensor(2.,requires_grad=True)\n((ref*torch.cat(batches))**2).mean().backward()\ntorch.testing.assert_close(actual,ref.grad)\nassert actual.item()==30.\n",
+        "hints": [
+          "Her parçanın toplamını global örnek sayısına böl."
+        ]
+      }
+    ],
+    "project": "Aynı örnekleri tek batch ve 1+3 mikro-batch olarak çalıştır. Ortalama loss’a göre gradient eşitliğini ölç, sonra yanlış sıfırlama ile farkı üret.",
+    "tasks": [
+      "En az iki mikro-batch için gradient ara değerlerini yaz.",
+      "Sonuçta tam batch referansıyla toleranslı karşılaştır.",
+      "Grafı tekrar kullanma ve yeniden oluşturma deneylerini ayır."
+    ],
+    "engineering": [
+      "Log dizisinde graph taşıyan loss tensor’ları yanlışlıkla saklama.",
+      "Global örnek ve token sayısını miksleme; amaç hangi ağırlığı kullanıyorsa öyle normalize et."
+    ],
+    "takeaways": [
+      "Backward .grad’e ekler.",
+      "Ayrı forward yeni graf üretir.",
+      "Mikro-batch ortalamasını örnek sayısına göre ağırlıklandır."
+    ],
+    "references": [
+      {
+        "title": "PyTorch · backward",
+        "url": "https://docs.pytorch.org/docs/stable/generated/torch.Tensor.backward.html"
+      },
+      {
+        "title": "PyTorch · Autograd mechanics",
+        "url": "https://docs.pytorch.org/docs/stable/notes/autograd.html"
+      }
+    ],
+    "review": "Batch boyutları 2 ve 5 için mikro-batch ortalamalarının global ağırlıklarını yaz."
+  },
+  "7.4": {
+    "title": "Autograd.grad, VJP ve JVP",
+    "lead": "Bir vektör fonksiyonunun tüm Jacobian’ını oluşturmadan iki yönlü türev sorusuna cevap ver. Girdi teğetinin çıktıya ve çıktı ağırlığının girdiye nasıl yansıdığını ölç.",
+    "goals": [
+      "VJP ve JVP yönlerini shape ile yaz.",
+      "Autograd.grad dönüşünü .grad birikiminden ayır.",
+      "Jacobian çarpımı sonuçlarını elle ve PyTorch’ta karşılaştır."
+    ],
+    "prior": [
+      "5.3",
+      "7.3"
+    ],
+    "refresh": "Skaler toplamda geriye başlangıç seed’i 1. Birden fazla çıktı için hangi bileşenleri ağırlıklandırmak istediğini belirle.",
+    "scenario": "Bir vektör fonksiyonunun tüm Jacobian’ını oluşturmadan iki yönlü türev sorusuna cevap ver. Girdi teğetinin çıktıya ve çıktı ağırlığının girdiye nasıl yansıdığını ölç.",
+    "intuition": [
+      [
+        "f(x)=[x,x²], x=3",
+        "J=[1,6]ᵀ, VJP v=[2,4] ile 26."
+      ],
+      [
+        "Girdi yönü u=2",
+        "JVP J·u=[2,12]."
+      ],
+      [
+        "Çıkış bileşeni seçimi",
+        "VJP için v=[0,1] yalnızca x²’nin türevini verir."
+      ]
+    ],
+    "sections": [
+      [
+        "Boyutlar",
+        "f:ℝⁿ→ℝᵐ için J[m,n]. JVP J·u, u[n] ile [m]. VJP vᵀ·J, v[m] ile [n]. İkisi de tam matrisi kurmadan bir yöndeki değişimi hesaplayabilir."
+      ],
+      [
+        "Autograd.grad",
+        "grad(outputs,inputs,grad_outputs) giriş gradient’lerini tuple olarak döndürür. Varsayılan davranışı bunları leaf .grad alanına yazmak değildir. Non-scalar output’ta uygun grad_outputs gerekir. Kullanılmamış girişleri varsayılan olarak hata say, gerekiyorsa allow_unused davranışını açık tut."
+      ],
+      [
+        "Torch.func.jvp",
+        "jvp(f,(x,),(u,)) primal f(x) ve J·u döndürür. Primals ve tangents yapı ve shape olarak eş olmalı. Dönüştürülen fonksiyon içindeki yan etkiler ve her operatörün ileri mod desteği ayrı kontrol ister."
+      ],
+      [
+        "İç çarpım testi",
+        "v·(Ju) = (vᵀJ)·u. Bu özdeşlik küçük bir diferansiyel testte iki yönlü hesap paritesini kontrol eder."
+      ]
+    ],
+    "api": [
+      {
+        "name": "torch.autograd.grad",
+        "signature": "torch.autograd.grad(outputs, inputs, grad_outputs=None, retain_graph=None, create_graph=False, allow_unused=None)",
+        "contract": "Gradient’leri tuple döndürür. Non-scalar outputs için grad_outputs aynı shape’te ağırlıklar taşır.",
+        "example": "import torch\nx=torch.tensor(3.,requires_grad=True)\ny=torch.stack((x,x*x))\ng,=torch.autograd.grad(y,x,torch.tensor([2.,4.]))\nassert g.item()==26 and x.grad is None",
+        "edge": "Yanlış grad_outputs shape’i hata. Varsayılan olarak bağlantısız girdi hata.",
+        "alternatives": "Leaf gradyan biriktirme için backward.",
+        "url": "https://docs.pytorch.org/docs/stable/generated/torch.autograd.grad.html",
+        "depth": "D2–D4"
+      },
+      {
+        "name": "torch.func.jvp",
+        "signature": "torch.func.jvp(func, primals, tangents, *, strict=False, has_aux=False)",
+        "contract": "Primal ve çıktı teğeti döner; u girdinin shape’ini taşır.",
+        "example": "import torch\nx=torch.tensor(3.)\nf=lambda z: torch.stack((z,z*z))\nvalues, tang=torch.func.jvp(f,(x,),(torch.tensor(2.),))\nassert values.tolist()==[3.,9.] and tang.tolist()==[2.,12.]",
+        "edge": "Tangents tuple yapısı, dtype ve shape’i primal ile uyumlu olmalı.",
+        "alternatives": "Çıktı cotangent’ı ile geriye yön için torch.func.vjp veya autograd.grad.",
+        "url": "https://docs.pytorch.org/docs/stable/generated/torch.func.jvp.html",
+        "depth": "D2–D4"
+      }
+    ],
+    "questions": [
+      {
+        "phase": "intuition",
+        "level": "E1",
+        "type": "Şekil tahmini",
+        "prompt": "J[5,3], u[3] için Ju shape?",
+        "answer": "(5,)",
+        "explain": "Girdi yönü çıktı uzayına taşınır."
+      },
+      {
+        "phase": "intuition",
+        "level": "E1",
+        "type": "Şekil tahmini",
+        "prompt": "J[5,3], v[5] için vᵀJ shape?",
+        "answer": "(3,)",
+        "explain": "Çıktı ağırlığı girdi uzayına geri taşınır."
+      },
+      {
+        "phase": "micro",
+        "level": "E1",
+        "type": "Boşluk doldurma",
+        "prompt": "autograd.grad çağrısında çıktı ağırlığı hangi argüman?",
+        "answer": "grad_outputs",
+        "explain": "Output shape’ine uyar."
+      },
+      {
+        "phase": "micro",
+        "level": "E2",
+        "type": "Gradient tahmini",
+        "prompt": "f(x)=(x,x²), x=3, v=(0,1). VJP?",
+        "answer": "6",
+        "explain": "İkinci bileşeni seçer."
+      },
+      {
+        "phase": "micro",
+        "level": "E2",
+        "type": "Doğru/Yanlış",
+        "prompt": "autograd.grad varsayılan olarak döndürdüğü gradyanı .grad alanına biriktirir.",
+        "answer": "1",
+        "explain": "Tuple sonucu döndürür.",
+        "options": [
+          "Doğru",
+          "Yanlış"
+        ]
+      },
+      {
+        "phase": "debug",
+        "level": "E2",
+        "type": "Hata ayıklama",
+        "prompt": "Vektör çıktı için varsayılan skaler seed hatası. Hangi bilgi eksik?",
+        "answer": "0",
+        "explain": "Hangi ağırlıklı bileşimin türevi olduğu belirtilmeli.",
+        "options": [
+          "Çıktı yönü v",
+          "Dtype bool",
+          "Bir argmax"
+        ]
+      },
+      {
+        "phase": "mastery",
+        "level": "E3",
+        "type": "Gradient tahmini",
+        "prompt": "f(x)=(x,x²), x=3, u=2. İkinci bileşenin teğeti?",
+        "answer": "12",
+        "explain": "2x·u."
+      },
+      {
+        "phase": "mastery",
+        "level": "E3",
+        "type": "Deney tasarımı",
+        "prompt": "VJP ve JVP için aynı sonucu veren iç çarpım özdeşliği hangisi?",
+        "answer": "0",
+        "explain": "Sol ve sağ aynı bileşen toplamı.",
+        "options": [
+          "(vᵀJ)u = vᵀ(Ju)",
+          "J daima kare",
+          "v=u her zaman"
+        ]
+      }
+    ],
+    "exercises": [
+      {
+        "phase": "micro",
+        "level": "E1",
+        "engine": "torch",
+        "title": "Skaler girişin VJP’si",
+        "prompt": "f(x)=[x,x²], v[2]. x leaf. VJP scalar dön.",
+        "starter": "import torch\n\ndef pair_vjp(x,v):\n    raise NotImplementedError\n",
+        "solution": "import torch\n\ndef pair_vjp(x,v):\n    return torch.autograd.grad(torch.stack((x,x.square())),x,grad_outputs=v)[0]\n",
+        "tests": "x=torch.tensor(3.,requires_grad=True)\nassert pair_vjp(x,torch.tensor([2.,4.])).item()==26.\nassert x.grad is None\n",
+        "hints": [
+          "Çıktı iki bileşenli olduğu için v iki bileşenli."
+        ]
+      },
+      {
+        "phase": "guided",
+        "level": "E2",
+        "engine": "torch",
+        "title": "Primal ve teğet",
+        "prompt": "f(x)=[x+1,x³] için f(x), J·direction dön.",
+        "starter": "import torch\n\ndef pair_jvp(x,direction):\n    raise NotImplementedError\n",
+        "solution": "import torch\n\ndef pair_jvp(x,direction):\n    return torch.func.jvp(lambda z: torch.stack((z+1,z**3)),(x,),(direction,))\n",
+        "tests": "y,t=pair_jvp(torch.tensor(2.),torch.tensor(-.5))\nassert y.tolist()==[3.,8.] and t.tolist()==[-.5,-6.]\n",
+        "hints": [
+          "Fonksiyon içinde tensor operasyonları kullan."
+        ]
+      },
+      {
+        "phase": "debug",
+        "level": "E2",
+        "engine": "torch",
+        "title": "Skaler seed hatasını düzelt",
+        "prompt": "y=[x,2x] ve v=ones(2) için VJP hesapla.",
+        "starter": "import torch\ndef sum_vjp(x):\n    y=torch.stack((x,2*x))\n    return torch.autograd.grad(y,x)[0]\n",
+        "solution": "import torch\ndef sum_vjp(x):\n    y=torch.stack((x,2*x))\n    return torch.autograd.grad(y,x,grad_outputs=torch.ones_like(y))[0]\n",
+        "tests": "x=torch.tensor(3.,requires_grad=True)\nassert sum_vjp(x).item()==3.\n",
+        "hints": [
+          "Non-scalar çıktı için seed’i açık ver."
+        ]
+      },
+      {
+        "phase": "independent",
+        "level": "E3",
+        "engine": "torch",
+        "title": "JVP-VJP ikiliğini sınayan işlev",
+        "prompt": "f, x, u ve v için v·Ju ve (vᵀJ)·u scalar sonuçlarını döndür. x requires_grad=True, tüm değerler 1B.",
+        "starter": "import torch\n\ndef duality(f,x,u,v):\n    raise NotImplementedError\n",
+        "solution": "import torch\n\ndef duality(f,x,u,v):\n    _, j_u=torch.func.jvp(f,(x,),(u,))\n    v_j,=torch.autograd.grad(f(x),x,grad_outputs=v)\n    return torch.dot(v,j_u),torch.dot(v_j,u)\n",
+        "tests": "x=torch.tensor([2.,3.],requires_grad=True)\nf=lambda z: torch.stack((z[0]*z[1],z.square().sum(),z[1]))\na,b=duality(f,x,torch.tensor([1.,2.]),torch.tensor([3.,4.,5.]))\ntorch.testing.assert_close(a,b)\nassert a.item()==95\n",
+        "hints": [
+          "Aynı f ve x’te ileri ve geri yönlü çarpımları ölç."
+        ]
+      }
+    ],
+    "project": "Bir küçük vektör fonksiyonunda açık Jacobian’ı elle yaz. İki farklı u ve v seçip iç çarpım özdeşliğini native hesapla doğrula.",
+    "tasks": [
+      "m≠n case kullan.",
+      "Tek çıktı bileşeni ve ağırlıklı kombinasyon ayrı olsun.",
+      "Leaf .grad’in autograd.grad sonrası durumunu kontrol et."
+    ],
+    "engineering": [
+      "Tam Jacobian maliyetini istemediğinde ürün kullan.",
+      "Tangents ve grad_outputs shape’lerini raporla."
+    ],
+    "takeaways": [
+      "JVP girdi yönünü ileri taşır.",
+      "VJP çıktı ağırlığını geri taşır.",
+      "Autograd.grad gradient’i döndürür."
+    ],
+    "references": [
+      {
+        "title": "PyTorch · autograd.grad",
+        "url": "https://docs.pytorch.org/docs/stable/generated/torch.autograd.grad.html"
+      },
+      {
+        "title": "PyTorch · jvp",
+        "url": "https://docs.pytorch.org/docs/stable/generated/torch.func.jvp.html"
+      }
+    ],
+    "review": "m=2, n=3 için u, v, Ju ve vᵀJ şekillerini yaz."
+  },
+  "7.5": {
+    "title": "Detach, no_grad, inference_mode ve grafı saklama",
+    "lead": "Bir eğitim adımında hedef değeri sabit tut, sonra validasyon skorunu graph kaydı olmadan üret. Uygun grad modunu seç ve graf saklama maliyetini bilinçli yönet.",
+    "goals": [
+      "Tek tensor detach ve tüm blok grad modunu ayır.",
+      "Inference modunu no_grad ile karşılaştır.",
+      "Sabit hedef ve learnable yol için gradient sınırı yaz."
+    ],
+    "prior": [
+      "3.4",
+      "7.2",
+      "7.3"
+    ],
+    "refresh": "Graf bağlantısını kesme ve storage kopyalama davranışlarını hatırla. Bir değerlendirme adımında hangi işlemlerin gradient izlemesi gerektiğine karar ver.",
+    "scenario": "Bir eğitim adımında hedef değeri sabit tut, sonra validasyon skorunu graph kaydı olmadan üret. Uygun grad modunu seç ve graf saklama maliyetini bilinçli yönet.",
+    "intuition": [
+      [
+        "target.detach()",
+        "Hedef graf yolunun gradient bağlantısı kesilir. Storage paylaşılabilir."
+      ],
+      [
+        "with torch.no_grad()",
+        "Bloktaki olağan işlemler graph kaydetmez. Sonrasında önceki grad modu geri gelir."
+      ],
+      [
+        "with torch.inference_mode()",
+        "İzlemenin daha fazlasını kapatır. Bu rejimde oluşturulmuş tensor’ları daha sonra autograd’da kaydetmek sınırlıdır."
+      ]
+    ],
+    "sections": [
+      [
+        "Detach bir tensor sınırıdır",
+        "Aynı değer ve çoğu durumda aynı storage ile gradient bağlantısı kopar. Bir hedef ağın çıkışını sabitlemek için kullanılabilir. Kopyayı güvenle değiştirmek gerekiyorsa detach().clone()."
+      ],
+      [
+        "No grad bağlamı",
+        "No_grad içindeki rutin işlemler graph kaydetmez. Factory işlevleri requires_grad parametresi alıyorsa özel kurallar geçerli olabilir. Bu mod modelin dropout veya batch norm davranışını değiştiren eval çağrısının yerini tutmaz."
+      ],
+      [
+        "Inference mode",
+        "Graph kaydının yanı sıra view tracking ve version counter ile ilgili bazı işler de kapalı. Burada üretilen tensor’ları daha sonra gradient izleyen hesaplarda kaydetmek hata verebilir. Tamamen inference yolunu ayırabiliyorsan değerlendir."
+      ],
+      [
+        "Retain graph ile fark",
+        "Backward retain_graph=True ileri ara değerlerini saklar. detach/no_grad graph’a yeni ilişki kurmayı sınırlayan araçlardır. Bir hedefi sabitlemek için retain_graph değil detach gerekir."
+      ]
+    ],
+    "api": [
+      {
+        "name": "Tensor.detach, torch.no_grad ve torch.inference_mode",
+        "signature": "x.detach()\nwith torch.no_grad(): ...\nwith torch.inference_mode(): ...",
+        "contract": "Detach tek yol, iki bağlam blok etkisi. Inference mode daha kısıtlı.",
+        "example": "import torch\nw=torch.tensor(2.,requires_grad=True)\nwith torch.no_grad():\n    y=3*w\nassert not y.requires_grad and w.requires_grad",
+        "edge": "Mode içinden çıktıktan sonra w.requires_grad değişmez. Inference mode tensor’ları ileri autograd işlemleriyle karıştırma.",
+        "alternatives": "Model davranışı için model.eval(); grad modu ayrı.",
+        "url": "https://docs.pytorch.org/docs/stable/generated/torch.no_grad.html",
+        "depth": "D2–D4"
+      }
+    ],
+    "questions": [
+      {
+        "phase": "intuition",
+        "level": "E1",
+        "type": "Doğru/Yanlış",
+        "prompt": "detach hedef dalında gradient bağlantısını kesebilir.",
+        "answer": "0",
+        "explain": "Diğer dallar izlenebilir.",
+        "options": [
+          "Doğru",
+          "Yanlış"
+        ]
+      },
+      {
+        "phase": "intuition",
+        "level": "E1",
+        "type": "Kavramsal soru",
+        "prompt": "no_grad bloğu bitince önceden grad izleyen w.requires_grad ne olur?",
+        "answer": "0",
+        "explain": "Mod parametre özelliğini değiştirmez.",
+        "options": [
+          "True kalır",
+          "False olur",
+          "Shape değişir"
+        ]
+      },
+      {
+        "phase": "micro",
+        "level": "E1",
+        "type": "Boşluk doldurma",
+        "prompt": "Yalnız inference yolunda view tracking’i de kapatabilen mod?",
+        "answer": "inference_mode",
+        "explain": "Daha kısıtlı mod."
+      },
+      {
+        "phase": "micro",
+        "level": "E2",
+        "type": "Doğru/Yanlış",
+        "prompt": "Eval ve no_grad aynı davranışı kontrol eder.",
+        "answer": "1",
+        "explain": "Eval katman, no_grad kayıt davranışını yönetir.",
+        "options": [
+          "Doğru",
+          "Yanlış"
+        ]
+      },
+      {
+        "phase": "debug",
+        "level": "E2",
+        "type": "Hata ayıklama",
+        "prompt": "Loss’u detach ettiğin için backward çalışmıyor. Hedef sabit kalmalı. Ne düzeltirsin?",
+        "answer": "0",
+        "explain": "Prediction gradient yolu kalmalı.",
+        "options": [
+          "Yalnız target dalını detach et",
+          "Loss’u Python sayısına çevir",
+          "Tüm bloğu no_grad yap"
+        ]
+      },
+      {
+        "phase": "mastery",
+        "level": "E2",
+        "type": "Kavramsal soru",
+        "prompt": "Detached snapshot bağımsız değiştirilecek. Ne eklenir?",
+        "answer": "1",
+        "explain": "Detach depolama kopyası garantilemez.",
+        "options": [
+          "Yalnız detach",
+          "Depolamayı ayırmak için clone çağrısı",
+          "retain_graph"
+        ]
+      },
+      {
+        "phase": "mastery",
+        "level": "E3",
+        "type": "Deney tasarımı",
+        "prompt": "Inference mode’la ölçülen latency karşılaştırması için ne sabit tutulur?",
+        "answer": "0",
+        "explain": "Katman davranışını grad modu etkisinden ayır.",
+        "options": [
+          "Aynı model modu, giriş, dtype ve donanım",
+          "Yalnız loss işlevi",
+          "Yalnız batch numarası"
+        ]
+      }
+    ],
+    "exercises": [
+      {
+        "phase": "micro",
+        "level": "E1",
+        "engine": "torch",
+        "title": "Sabit skor üret",
+        "prompt": "w ve x ile (w*x)² hesapla ama grad kaydı açık olmasın. x/w orijinal durumunu koru.",
+        "starter": "import torch\n\ndef evaluate(w,x):\n    raise NotImplementedError\n",
+        "solution": "import torch\n\ndef evaluate(w,x):\n    with torch.no_grad():\n        return (w*x).square()\n",
+        "tests": "w=torch.tensor(2.,requires_grad=True)\ny=evaluate(w,torch.tensor(3.))\nassert y.item()==36 and not y.requires_grad and w.requires_grad\nassert torch.is_grad_enabled()\n",
+        "hints": [
+          "İşlemi no_grad bloğu içinde yap."
+        ]
+      },
+      {
+        "phase": "guided",
+        "level": "E2",
+        "engine": "torch",
+        "title": "Hedefi grad akışından ayır",
+        "prompt": "diff=(prediction−target)² ortala. Hedefe gradient gitmesin.",
+        "starter": "import torch\n\ndef target_loss(prediction,target):\n    raise NotImplementedError\n",
+        "solution": "import torch\n\ndef target_loss(prediction,target):\n    return (prediction-target.detach()).square().mean()\n",
+        "tests": "p=torch.tensor([1.,3.],requires_grad=True)\nt=torch.tensor([0.,1.],requires_grad=True)\ntarget_loss(p,t).backward()\nassert p.grad.tolist()==[1.,2.] and t.grad is None\n",
+        "hints": [
+          "Sadece hedef yolunu detach et."
+        ]
+      },
+      {
+        "phase": "debug",
+        "level": "E2",
+        "engine": "torch",
+        "title": "Bütün loss’u detach etme",
+        "prompt": "Öğrenilecek prediction için gradient hesaplanabilir, target için bağlantı yok.",
+        "starter": "import torch\ndef loss(pred,target):\n    return (pred-target).square().sum().detach()\n",
+        "solution": "import torch\ndef loss(pred,target):\n    return (pred-target.detach()).square().sum()\n",
+        "tests": "p=torch.tensor(5.,requires_grad=True)\nt=torch.tensor(2.,requires_grad=True)\nloss(p,t).backward()\nassert p.grad.item()==6 and t.grad is None\n",
+        "hints": [
+          "Detach’i skaler loss’a değil sabit tutulan dalın başına koy."
+        ]
+      },
+      {
+        "phase": "independent",
+        "level": "E3",
+        "engine": "torch",
+        "title": "Gradient’li skor ve inference çıktı eşliği",
+        "prompt": "f çağrısının normal ve inference_mode sonuçlarını döndür. Değer eşitliği ve izleme farkı korunmalı.",
+        "starter": "import torch\n\ndef two_modes(f,x):\n    raise NotImplementedError\n",
+        "solution": "import torch\n\ndef two_modes(f,x):\n    tracked=f(x)\n    with torch.inference_mode():\n        evaluated=f(x)\n    return tracked,evaluated\n",
+        "tests": "x=torch.tensor([1.,3.],requires_grad=True)\na,b=two_modes(lambda v: 2*v+1,x)\ntorch.testing.assert_close(a,b)\nassert a.requires_grad and not b.requires_grad and b.is_inference()\na.sum().backward()\nassert x.grad.tolist()==[2.,2.]\n",
+        "hints": [
+          "İlk işlemi mode dışında, ikinciyi içinde yap."
+        ]
+      }
+    ],
+    "project": "Öğrenci ve hedef regresyon skorlarıyla küçük kayıp örneği kur. Hedef sabitken yalnız öğrenci gradient’ini test et. Ardından aynı forward’u inference mode ile ölç.",
+    "tasks": [
+      "Prediction ve hedef grad alanlarını ayrı doğrula.",
+      "Inference ve normal forward çıktılarını kıyasla.",
+      "Target snapshot yazılacaksa bağımsız storage kontrolü ekle."
+    ],
+    "engineering": [
+      "Model davranışı ve grad tracking iki ayrı ayardır.",
+      "Retain graph gerekiyorsa ömrünü ölç ve nedenini belgeye yaz."
+    ],
+    "takeaways": [
+      "Detach bir tensor dalını keser.",
+      "No_grad ve inference_mode blok etkisidir.",
+      "Model.eval ayrı bir katman politikası."
+    ],
+    "references": [
+      {
+        "title": "PyTorch · Autograd grad modes",
+        "url": "https://docs.pytorch.org/docs/stable/notes/autograd.html#grad-modes"
+      },
+      {
+        "title": "PyTorch · inference mode",
+        "url": "https://docs.pytorch.org/docs/stable/generated/torch.autograd.grad_mode.inference_mode.html"
+      }
+    ],
+    "review": "Sabit hedef, validasyon ve daha sonra gradient’e girecek veri için üç grad politikası seç."
   }
 }
