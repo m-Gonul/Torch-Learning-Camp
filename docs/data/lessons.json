@@ -16372,5 +16372,939 @@
       }
     ],
     "review": "Üç validation sonucunda patience=1 ile stop ve best epoch değerlerini çıkar."
+  },
+  "16.1": {
+    "title": "FP32, FP16, BF16 ve TF32 sınırları",
+    "lead": "Bir modelin parametre, aktivasyon ve matmul doğruluğunu değişik sayısal temsillerde değerlendir. TF32’nin tensor dtype olarak seçilmediğini ve platforma bağlı olduğunu açıklayabil.",
+    "goals": [
+      "FP32, FP16 ve BF16 aralık/hassasiyetini kıyasla.",
+      "TF32’yi CUDA matmul politikası olarak yorumla.",
+      "Dtype ve referans hatasını birlikte raporla."
+    ],
+    "prior": [
+      "2.4",
+      "6.1",
+      "15.1"
+    ],
+    "refresh": "Max, eps ve tiny farklı aralık/çözünürlük ölçüleri. FP16 bir üstel sonucu taşırırken float32 neden taşıyabilir?",
+    "scenario": "Bir modelin parametre, aktivasyon ve matmul doğruluğunu değişik sayısal temsillerde değerlendir. TF32’nin tensor dtype olarak seçilmediğini ve platforma bağlı olduğunu açıklayabil.",
+    "intuition": [
+      [
+        "FP16",
+        "Daha dar üs aralığı. Büyük exp ve çok küçük gradient riskleri."
+      ],
+      [
+        "BF16",
+        "FP32 benzeri exponent aralığı, daha düşük mantissa hassasiyeti."
+      ],
+      [
+        "TF32",
+        "Uyumlu NVIDIA donanımında bazı float32 matmul hesaplarında kullanılan politika; tensor dtype yine float32."
+      ]
+    ],
+    "sections": [
+      [
+        "Temsil",
+        "FP32: 8 exponent ve 23 fraction bit. FP16: 5 ve 10. BF16: 8 ve 7. Daha geniş exponent tek başına daha küçük yuvarlama hatası sağlamaz. FP16 ile BF16 eğitimi aynı kayıp veya gradient davranışını göstermeyebilir."
+      ],
+      [
+        "TF32 çalışma modu",
+        "TF32 destekleyen CUDA matmul/convolution işlemlerinde FP32 girdiler daha düşük hassasiyette çarpılabilir ve daha yüksek hassasiyetle biriktirilebilir. Kullanılan destek ve ayar sürüm/donanıma bağlı. CPU’da sahte ölçüm yapma."
+      ],
+      [
+        "Karşılaştırma",
+        "Aynı gerçek değeri cast et ve float64 ya da FP32 referansla karşılaştır. Aralıkta overflow, küçük farkta rounding ve indirgemede cancellation farklı ölçümler. Cihaz, op, shape ve dtype raporu ekle."
+      ]
+    ],
+    "api": [
+      {
+        "name": "torch.finfo ve float32 matmul precision",
+        "signature": "torch.finfo(dtype)\ntorch.set_float32_matmul_precision(precision)",
+        "contract": "Finfo dtype sınırlarını sorgular. Matmul precision ayarı desteklenen float32 internal matmul hesaplarını etkiler.",
+        "example": "import torch\nassert torch.finfo(torch.float16).max < torch.finfo(torch.bfloat16).max\nassert torch.finfo(torch.float16).eps < torch.finfo(torch.bfloat16).eps",
+        "edge": "TF32 tensor dtype değildir. Kullanılabilirlik donanıma, kütüphaneye ve ayarlara bağlı.",
+        "alternatives": "Referans için gerçek FP32 veya float64 ile kıyasla.",
+        "url": "https://docs.pytorch.org/docs/stable/notes/cuda.html#tensorfloat-32-tf32-on-ampere-and-later-devices",
+        "depth": "D2–D4"
+      }
+    ],
+    "questions": [
+      {
+        "phase": "intuition",
+        "level": "E1",
+        "type": "Kavramsal soru",
+        "prompt": "FP16 ve BF16 arasında hangi dtype’ın exponent aralığı daha geniş?",
+        "answer": "BF16",
+        "explain": "8 exponent bit."
+      },
+      {
+        "phase": "micro",
+        "level": "E1",
+        "type": "Boşluk doldurma",
+        "prompt": "Max sonlu limitleri sorgulayan torch fonksiyonu?",
+        "answer": "finfo",
+        "explain": "Dtype alır."
+      },
+      {
+        "phase": "micro",
+        "level": "E2",
+        "type": "Doğru/Yanlış",
+        "prompt": "TF32, torch.Tensor dtype alanında torch.tf32 olarak görünür.",
+        "answer": "1",
+        "explain": "FP32 matmul hesap politikası.",
+        "options": [
+          "Doğru",
+          "Yanlış"
+        ]
+      },
+      {
+        "phase": "debug",
+        "level": "E2",
+        "type": "Hata ayıklama",
+        "prompt": "Float16’da NaN oluştu. Float32’ye yalnız en sonda çevirmek yeterli mi?",
+        "answer": "Hayır",
+        "explain": "Hesap sırasında bilgi kaybı geri gelmez."
+      },
+      {
+        "phase": "mastery",
+        "level": "E2",
+        "type": "Kavramsal soru",
+        "prompt": "FP16 veya BF16 hangisinin mantissa hassasiyeti daha yüksek?",
+        "answer": "FP16",
+        "explain": "10 fraction bit, BF16’da 7."
+      },
+      {
+        "phase": "mastery",
+        "level": "E3",
+        "type": "Deney tasarımı",
+        "prompt": "TF32 hız karşılaştırması için neler sabit?",
+        "answer": "0",
+        "explain": "İç hesap politikasını yalıt.",
+        "options": [
+          "Aynı GPU, op, shape ve girişler",
+          "Yalnız seed",
+          "Sadece dosya adı"
+        ]
+      }
+    ],
+    "exercises": [
+      {
+        "phase": "micro",
+        "level": "E1",
+        "engine": "python",
+        "title": "Aralık ihlallerini say",
+        "prompt": "values ve pozitif limit. Mutlak değeri limit’i aşan sayıyı dön.",
+        "starter": "def exceeds(values,limit):\n    raise NotImplementedError\n",
+        "solution": "def exceeds(values,limit):\n    return sum(abs(v)>limit for v in values)\n",
+        "tests": "assert exceeds([0,65504,65505,-65506],65504)==2\n",
+        "hints": [
+          "Sınır değeri aşım değil."
+        ]
+      },
+      {
+        "phase": "debug",
+        "level": "E2",
+        "engine": "torch",
+        "title": "Arranged dtype raporunda yanlış alan",
+        "prompt": "Max sonlu değerleri dtype tuple sırasıyla dön.",
+        "starter": "import torch\ndef limits(dtypes):\n    return [torch.finfo(d).eps for d in dtypes]\n",
+        "solution": "import torch\ndef limits(dtypes):\n    return [torch.finfo(d).max for d in dtypes]\n",
+        "tests": "out=limits((torch.float16,torch.bfloat16))\nassert out[0]==65504 and out[1]>1e30\n",
+        "hints": [
+          "Eps aralık değil çözünürlük."
+        ]
+      },
+      {
+        "phase": "independent",
+        "level": "E3",
+        "engine": "torch",
+        "title": "Cast hata tablosu",
+        "prompt": "x float64; hedefe cast edip float64’e dön. Sonlu öğeler için max abs hata ve non-finite sayısı dön. En az bir sonlu örnek var.",
+        "starter": "import torch\n\ndef cast_error(x,dtype):\n    raise NotImplementedError\n",
+        "solution": "import torch\n\ndef cast_error(x,dtype):\n    reduced=x.to(dtype).to(torch.float64)\n    good=torch.isfinite(reduced)\n    return (reduced[good]-x[good]).abs().max(),(~good).sum()\n",
+        "tests": "x=torch.tensor([1.,1.0001,1e5],dtype=torch.float64)\ne,bad=cast_error(x,torch.float16)\nassert bad.item()==1 and e.item()>0\nassert cast_error(x,torch.bfloat16)[1].item()==0\n",
+        "hints": [
+          "Aralık ihlali ile sonlu yuvarlama hatasını ayır."
+        ]
+      }
+    ],
+    "project": "Bir temsil hatası tablosu üret. Küçük farklar, minimum aralık ve büyük değerlerle FP16/BF16/FP32 profillerini kıyasla.",
+    "tasks": [
+      "Sayısal referans olarak float64 kullan.",
+      "Non-finite sayısı ve sonlu max hata ayrı.",
+      "TF32 yalnız destekli GPU’da benchmark."
+    ],
+    "engineering": [
+      "Range ve hassasiyet iki ayrı metrik.",
+      "Platforma göre kernel davranışını raporla."
+    ],
+    "takeaways": [
+      "FP16 aralığı dar.",
+      "BF16 geniş aralık, düşük mantissa.",
+      "TF32 ayrı tensor dtype değil."
+    ],
+    "references": [
+      {
+        "title": "PyTorch · Numerical accuracy",
+        "url": "https://docs.pytorch.org/docs/stable/notes/numerical_accuracy.html"
+      },
+      {
+        "title": "PyTorch · CUDA semantics",
+        "url": "https://docs.pytorch.org/docs/stable/notes/cuda.html"
+      }
+    ],
+    "review": "1 çevresindeki küçük fark ve 70.000 gibi büyük değeri FP16/BF16 için ayrı yorumla."
+  },
+  "16.2": {
+    "title": "Autocast, AMP ve GradScaler",
+    "lead": "Forward’un işlem bazlı dtype seçimini ve FP16 loss scaling zincirini kur. CPU’da bfloat16 autocast davranışını, GPU’da GradScaler protokolünü ayrı test et.",
+    "goals": [
+      "Autocast kapsamını forward ve loss etrafında seç.",
+      "Scale, backward, unscale, step ve update sırasını kur.",
+      "BF16 ve FP16 için scaler gereğini ayır."
+    ],
+    "prior": [
+      "7.3",
+      "12.5",
+      "15.1",
+      "16.1"
+    ],
+    "refresh": "Dtype yükseltmenin hangi noktada yapılması gerektiğini hatırla. Gradient’ler küçük olduğunda float16 temsilinde sıfıra düşebilir.",
+    "scenario": "Forward’un işlem bazlı dtype seçimini ve FP16 loss scaling zincirini kur. CPU’da bfloat16 autocast davranışını, GPU’da GradScaler protokolünü ayrı test et.",
+    "intuition": [
+      [
+        "CPU autocast bfloat16",
+        "Uygun matmul sonuç dtype’ı bfloat16 olabilir. Float32 saklanan parametre değişmez."
+      ],
+      [
+        "Loss scaling",
+        "Loss×S ile backward gradient×S üretir. Update öncesi unscale."
+      ],
+      [
+        "Non-finite GPU gradient",
+        "GradScaler step’i atlayabilir ve yeni ölçek hesaplar."
+      ]
+    ],
+    "sections": [
+      [
+        "Autocast",
+        "Op bazında çalışma dtype’ı seçer. Modelin tüm parametrelerini elle half() yapmakla aynı değildir. Forward loss hesapları autocast içinde, backward genellikle dışında. Bazı op’lar FP32’de kalır."
+      ],
+      [
+        "GradScaler",
+        "Scale loss→backward, gerekiyorsa scaler.unscale_(optimizer)→clip, scaler.step(optimizer)→scaler.update. Step finite olmadığında atlanabilir. Scale factor Adam/SGD öğrenme oranına çevrilmez."
+      ],
+      [
+        "BF16 ve FP16",
+        "BF16 daha geniş exponent aralığı nedeniyle çoğu eğitimde scaler gerektirmeyebilir. Gerçek model, kernel ve donanım koşulları ile doğrula. CPU autocast demo’su CUDA performance testi sayılmaz."
+      ]
+    ],
+    "api": [
+      {
+        "name": "torch.autocast ve torch.amp.GradScaler",
+        "signature": "with torch.autocast(device_type='cuda',dtype=torch.float16): ...\nscaler=torch.amp.GradScaler('cuda')",
+        "contract": "Forward dtype politikası ve dinamik loss scaling.",
+        "example": "import torch\nA=torch.ones(2,2)\nwith torch.autocast(\"cpu\",dtype=torch.bfloat16):\n    Y=A@A\nassert Y.dtype==torch.bfloat16 and A.dtype==torch.float32",
+        "edge": "CPU bfloat16 demo GPU hızını ölçmez. Unscale optimizer başına her step’te bir kez.",
+        "alternatives": "Uyumlu FP32 baseline ve BF16 deneyini ayrı kur.",
+        "url": "https://docs.pytorch.org/docs/stable/amp.html",
+        "depth": "D2–D4"
+      }
+    ],
+    "questions": [
+      {
+        "phase": "intuition",
+        "level": "E1",
+        "type": "Çıktı tahmini",
+        "prompt": "Scale 1024 ve g=.001. Scaled g?",
+        "answer": "1.024",
+        "explain": "Çarp."
+      },
+      {
+        "phase": "micro",
+        "level": "E1",
+        "type": "Boşluk doldurma",
+        "prompt": "CUDA AMP’de dinamik loss scaling sınıfı?",
+        "answer": "GradScaler",
+        "explain": "torch.amp altında."
+      },
+      {
+        "phase": "micro",
+        "level": "E2",
+        "type": "Doğru/Yanlış",
+        "prompt": "Autocast modelin bütün FP32 parametrelerini kalıcı half’a çevirir.",
+        "answer": "1",
+        "explain": "Op kapsamı seçilir.",
+        "options": [
+          "Doğru",
+          "Yanlış"
+        ]
+      },
+      {
+        "phase": "debug",
+        "level": "E2",
+        "type": "Kod sıralama",
+        "prompt": "A=backward, B=unscale, C=clip, D=step, E=update. Sıra?",
+        "answer": "ABCDE",
+        "explain": "Gerçek gradient üzerine clip."
+      },
+      {
+        "phase": "mastery",
+        "level": "E2",
+        "type": "Kavramsal soru",
+        "prompt": "BF16 neden FP16’ya göre çoğu modelde daha az scaling ihtiyacı duyar?",
+        "answer": "0",
+        "explain": "Underflow riski daha az olabilir.",
+        "options": [
+          "Exponent aralığı daha geniş",
+          "Bütün gradient’ler double",
+          "Backward yapılmaz"
+        ]
+      },
+      {
+        "phase": "mastery",
+        "level": "E3",
+        "type": "Deney tasarımı",
+        "prompt": "AMP performans kıyasında hangi değerler gerekir?",
+        "answer": "0",
+        "explain": "Hız, bellek ve kalite birlikte.",
+        "options": [
+          "Throughput, peak memory ve metric doğruluğu",
+          "Yalnız dtype adı",
+          "Sadece GPU markası"
+        ]
+      }
+    ],
+    "exercises": [
+      {
+        "phase": "micro",
+        "level": "E1",
+        "engine": "python",
+        "title": "Scale ve unscale",
+        "prompt": "Verilen scalar g ve pozitif scale’den scaled ve unscaled dön.",
+        "starter": "def scaling(g,scale):\n    raise NotImplementedError\n",
+        "solution": "def scaling(g,scale):\n    scaled=g*scale\n    return scaled,scaled/scale\n",
+        "tests": "assert scaling(.001,1024)==(1.024,.001)\n",
+        "hints": [
+          "Unscale scale etkisini geri alır."
+        ]
+      },
+      {
+        "phase": "debug",
+        "level": "E2",
+        "engine": "python",
+        "title": "AMP adım sırasını düzelt",
+        "prompt": "Verilen event callback ile doğru sıra olaylarını üret.",
+        "starter": "def protocol(emit):\n    emit(\"backward\"); emit(\"clip\"); emit(\"unscale\"); emit(\"step\"); emit(\"update\")\n",
+        "solution": "def protocol(emit):\n    for event in (\"backward\",\"unscale\",\"clip\",\"step\",\"update\"):\n        emit(event)\n",
+        "tests": "events=[]\nprotocol(events.append)\nassert events==[\"backward\",\"unscale\",\"clip\",\"step\",\"update\"]\n",
+        "hints": [
+          "Clip gerçek gradient ölçeğinde yapılır."
+        ]
+      },
+      {
+        "phase": "independent",
+        "level": "E3",
+        "engine": "torch",
+        "title": "CPU autocast sınırı",
+        "prompt": "Float32 A,B matmul işlemini CPU BF16 autocast context’inde yap. Y dtype bfloat16, girdiler korunmalı.",
+        "starter": "import torch\n\ndef matmul_amp(A,B):\n    raise NotImplementedError\n",
+        "solution": "import torch\n\ndef matmul_amp(A,B):\n    with torch.autocast(\"cpu\",dtype=torch.bfloat16):\n        return A@B\n",
+        "tests": "A=torch.ones(2,3)\nB=torch.ones(3,4)\ny=matmul_amp(A,B)\nassert y.shape==(2,4) and y.dtype==torch.bfloat16\nassert A.dtype==B.dtype==torch.float32\nassert not torch.is_autocast_enabled(\"cpu\")\n",
+        "hints": [
+          "İşlem dışına autocast durumu sızmamalı."
+        ]
+      }
+    ],
+    "project": "CPU autocast demo’su ile işlem dtype’ını doğrula. CUDA ortamı varsa FP32 ve AMP koşullarında aynı batch ve seed ile GradScaler olaylarını kaydet.",
+    "tasks": [
+      "Autocast içi ve dışı dtype raporu.",
+      "Unscale/clip sırasını göster.",
+      "Skip edilen step’i ayrı logla."
+    ],
+    "engineering": [
+      "GradScaler step atlaması scheduler sayımını etkileyebilir.",
+      "GPU doğruluğunu CPU demo’dan çıkarsama."
+    ],
+    "takeaways": [
+      "Autocast işlem dtype’ı seçer.",
+      "Scale→backward→unscale→clip→step→update.",
+      "BF16 ve FP16 farklı aralık."
+    ],
+    "references": [
+      {
+        "title": "PyTorch · AMP",
+        "url": "https://docs.pytorch.org/docs/stable/amp.html"
+      }
+    ],
+    "review": "FP16 training adımında clip gereken durumda scaler çağrılarının sırasını yaz."
+  },
+  "16.3": {
+    "title": "Gradient overflow, underflow ve non-finite tespiti",
+    "lead": "İlk NaN veya inf’in hangi adımda ortaya çıktığını küçük bir modelde tanıla. Gradient None, 0 ve non-finite çıktılarını birbirinden ayır.",
+    "goals": [
+      "Non-finite girişleri katman bazında izle.",
+      "Scale’in underflow/overflow etkisini ayır.",
+      "Update atlama koşulunu test et."
+    ],
+    "prior": [
+      "6.1",
+      "12.5",
+      "16.2"
+    ],
+    "refresh": "Overflow genellikle inf, underflow 0 veya alt-normal değer. Bu sorunları forward aktivasyon ve backward gradient’te ayrı ara.",
+    "scenario": "İlk NaN veya inf’in hangi adımda ortaya çıktığını küçük bir modelde tanıla. Gradient None, 0 ve non-finite çıktılarını birbirinden ayır.",
+    "intuition": [
+      [
+        "Gradient None",
+        "Graf bağlantısı olmayabilir, backward yapılmamış olabilir."
+      ],
+      [
+        "Gradient 0",
+        "Sonlu değer; gerçek türev 0 ya da temsil altında olabilir."
+      ],
+      [
+        "Gradient NaN/inf",
+        "Optimizer adımından önce kaynak operasyon incelenmeli."
+      ]
+    ],
+    "sections": [
+      [
+        "Tanı sırası",
+        "Input finite mi, ara aktivasyon ya da logits büyüklüğü nedir, loss sonlu mu, backward grad finite mi? İlk bozulmanın olduğu adımı ve shape/dtype’ı logla. Loss normal olsa da backward overflow yapabilir."
+      ],
+      [
+        "Underflow ve scale",
+        "Küçük gradient low precision’da 0 olabilir. Ölçeği artırmak temsil aralığında kalmaya yardımcı olabilir ama büyük değerleri overflow’a da itebilir. Dynamic scaler finite kontrolüyle bu iki uç arasında uyum sağlar."
+      ],
+      [
+        "None ve 0 farkı",
+        "None parametreye gradient yazılmadığını, 0 ise ölçülen değer olduğunu söyler. optimizer momentum veya decay ile 0 gradient’te bile parametreyi hareket ettirebilir. Grad None’ın semantiği optimizer’a göre kontrollü skip sağlar."
+      ]
+    ],
+    "api": [
+      {
+        "name": "torch.isfinite · torch.isnan · torch.isinf",
+        "signature": "torch.isfinite(x) → BoolTensor\ntorch.isnan(x) · torch.isinf(x)",
+        "contract": "Sonlu, NaN ve ±inf maskelerini ayır.",
+        "example": "import torch\nx=torch.tensor([0.,float(\"nan\"),float(\"inf\")])\nassert torch.isfinite(x).tolist()==[True,False,False]",
+        "edge": "Non-finite olan değeri 0 ile doldurmak kaynağı onarmaz.",
+        "alternatives": "İlk sorunlu op’u küçük girdi ve anomaly detection ile bul.",
+        "url": "https://docs.pytorch.org/docs/stable/generated/torch.isfinite.html",
+        "depth": "D1–D4"
+      }
+    ],
+    "questions": [
+      {
+        "phase": "intuition",
+        "level": "E1",
+        "type": "Kavramsal soru",
+        "prompt": "Gradient None mutlaka sayısal 0 mı?",
+        "answer": "Hayır",
+        "explain": "Bağlantı veya yazılma durumu."
+      },
+      {
+        "phase": "micro",
+        "level": "E1",
+        "type": "Boşluk doldurma",
+        "prompt": "NaN ve inf’i aynı anda dışlayan işlev?",
+        "answer": "isfinite",
+        "explain": "Bool maske üretir."
+      },
+      {
+        "phase": "micro",
+        "level": "E2",
+        "type": "Doğru/Yanlış",
+        "prompt": "Loss sonluysa bütün grad tensor’ları kesin sonlu.",
+        "answer": "1",
+        "explain": "Backward overflow olabilir.",
+        "options": [
+          "Doğru",
+          "Yanlış"
+        ]
+      },
+      {
+        "phase": "debug",
+        "level": "E2",
+        "type": "Hata ayıklama",
+        "prompt": "Yalnız isnan kullanan test sonsuz değeri kaçırıyor. Ne seçilmeli?",
+        "answer": "isfinite",
+        "explain": "NaN ve inf ikisi de kontrol."
+      },
+      {
+        "phase": "mastery",
+        "level": "E2",
+        "type": "Kavramsal soru",
+        "prompt": "Scale artırmak underflow’u azaltırken neyi artırabilir?",
+        "answer": "0",
+        "explain": "Değeri yüksek aralığa taşır.",
+        "options": [
+          "Overflow riski",
+          "Rank’i",
+          "Parametre sayısını"
+        ]
+      },
+      {
+        "phase": "mastery",
+        "level": "E3",
+        "type": "Deney tasarımı",
+        "prompt": "İlk bozulmayı bulmak için hangi sırada log alınır?",
+        "answer": "0",
+        "explain": "Forward ve backward ayrılır.",
+        "options": [
+          "Girdi, aktivasyon, loss, gradient",
+          "Yalnız final accuracy",
+          "Yalnız epoch sayısı"
+        ]
+      }
+    ],
+    "exercises": [
+      {
+        "phase": "micro",
+        "level": "E1",
+        "engine": "python",
+        "title": "None ve non-finite ayrımı",
+        "prompt": "Gradyan öğeleri float ya da None. (none_count,zero_count,bad_count) dön.",
+        "starter": "import math\ndef counts(items):\n    raise NotImplementedError\n",
+        "solution": "import math\ndef counts(items):\n    return (sum(x is None for x in items),sum(x==0 for x in items),\n            sum(x is not None and not math.isfinite(x) for x in items))\n",
+        "tests": "assert counts([None,0.,float(\"nan\"),float(\"inf\"),2.])==(1,1,2)\n",
+        "hints": [
+          "None float kontrollerine gitmemeli."
+        ]
+      },
+      {
+        "phase": "debug",
+        "level": "E2",
+        "engine": "torch",
+        "title": "Yalnız isnan yetmez",
+        "prompt": "Tüm gradient değerleri sonlu ise True dön. Inf’leri de yakala.",
+        "starter": "import torch\ndef safe(x):\n    return not bool(torch.isnan(x).any())\n",
+        "solution": "import torch\ndef safe(x):\n    return bool(torch.isfinite(x).all())\n",
+        "tests": "assert safe(torch.tensor([1.,0.,-3.]))\nassert not safe(torch.tensor([float(\"inf\")]))\nassert not safe(torch.tensor([float(\"nan\")]))\n",
+        "hints": [
+          "Inf de non-finite."
+        ]
+      },
+      {
+        "phase": "independent",
+        "level": "E3",
+        "engine": "torch",
+        "title": "Sorunlu parameter isimleri",
+        "prompt": "named_parameters iterable. None gradient’leri atla; non-finite olanların isimlerini listede döndür.",
+        "starter": "import torch\n\ndef grad_alerts(named_parameters):\n    raise NotImplementedError\n",
+        "solution": "import torch\n\ndef grad_alerts(named_parameters):\n    return [name for name,p in named_parameters if p.grad is not None and not bool(p.grad.isfinite().all())]\n",
+        "tests": "m=torch.nn.Linear(2,1)\nm.weight.grad=torch.tensor([[float(\"inf\"),1.]])\nassert grad_alerts(m.named_parameters())==[\"weight\"]\nm.weight.grad=torch.zeros_like(m.weight)\nassert grad_alerts(m.named_parameters())==[]\n",
+        "hints": [
+          "None ve finite ayrı sınama."
+        ]
+      }
+    ],
+    "project": "Bozuk data ve düşük dtype kaynaklı taşma için iki ayrı deney kur. Non-finite ilk kez hangi olayda oluştuğunu belirle.",
+    "tasks": [
+      "NaN, inf, 0 ve None ayrı fixture.",
+      "İlk sorunlu parametre ismi.",
+      "Update öncesi kontrol."
+    ],
+    "engineering": [
+      "Non-finite değerleri silmeden önce kaynağı kaydet.",
+      "Mixed precision’da scale ve unscale aşamalarını ayır."
+    ],
+    "takeaways": [
+      "None, 0 ve non-finite farklı.",
+      "Loss sonlu olabilirken grad bozulabilir."
+    ],
+    "references": [
+      {
+        "title": "PyTorch · AMP",
+        "url": "https://docs.pytorch.org/docs/stable/amp.html"
+      },
+      {
+        "title": "PyTorch · isfinite",
+        "url": "https://docs.pytorch.org/docs/stable/generated/torch.isfinite.html"
+      }
+    ],
+    "review": "İlk non-finite gradient’ten önce hangi iki forward değeri loglarsın?"
+  },
+  "16.4": {
+    "title": "Kararlı loss, clipping ve training recovery",
+    "lead": "Kararlı bir objective ile sonlu gradient doğrulamasını birleştir. Bilinçli olarak bozulmuş bir step’i atla ve iyi checkpoint’ten toparlanma protokolü tasarla.",
+    "goals": [
+      "Stable loss’u doğru girdilerle hesapla.",
+      "Non-finite update atlama koşulunu uygula.",
+      "Recovery’de model ve optimizer state’ini birlikte ele al."
+    ],
+    "prior": [
+      "6.2",
+      "12.5",
+      "15.5",
+      "16.2",
+      "16.3"
+    ],
+    "refresh": "Kararlı logsumexp ve AMP unscale sırasını hatırla. Non-finite durumda optimizer step atlanırsa hangi state’in ilerlememesi gerekir?",
+    "scenario": "Kararlı bir objective ile sonlu gradient doğrulamasını birleştir. Bilinçli olarak bozulmuş bir step’i atla ve iyi checkpoint’ten toparlanma protokolü tasarla.",
+    "intuition": [
+      [
+        "Loss NaN",
+        "Parametreye step uygulama; giriş ve scale kaydını al."
+      ],
+      [
+        "Gradient normu aşırı ama sonlu",
+        "Clip, step öncesi gerekebilir."
+      ],
+      [
+        "Checkpoint recovery",
+        "Model, optimizer, scheduler ve scaler aynı update sınırından gelmeli."
+      ]
+    ],
+    "sections": [
+      [
+        "Stable objective",
+        "Logits verilerinde CE/BCEWithLogits gibi stabil primitive seç. Mean reduction boş maske için özel politika ister. Model içindeki invalid değeri loss tek başına onaramaz."
+      ],
+      [
+        "Sonlu kontrol ve timing",
+        "Backward (AMP ise unscale) sonrasında finite testi, clip ve step. Step atlanıyorsa scheduler ve global successful_update sayısını planla. Clip NaN’ın kaynağını çözmez."
+      ],
+      [
+        "Recovery",
+        "İyi checkpoint’i optimizer ve scaler state’iyle geri yükle. İlk bozulmanın batch ID, LR, scale ve gradient normunu kaydet. Yalnız LR azaltıp aynı bozuk state’e devam etmek güvenilir kurtarma değildir."
+      ]
+    ],
+    "api": [
+      {
+        "name": "clip_grad_norm_ ve guarded update",
+        "signature": "torch.nn.utils.clip_grad_norm_(params,max_norm,error_if_nonfinite=True)",
+        "contract": "Sonlu olmayan global norm tespitinde hata üretebilir. Güncellemeden önce kullan.",
+        "example": "import torch\np=torch.nn.Parameter(torch.tensor(2.))\np.grad=torch.tensor(5.)\ntorch.nn.utils.clip_grad_norm_([p],1.,error_if_nonfinite=True)\ntorch.testing.assert_close(p.grad,torch.tensor(1.))",
+        "edge": "Clip scaler unscale sonrasında. Yalnız sonlu değerleri clip edip non-finite’i saklama.",
+        "alternatives": "GradScaler’ın skip/update protokolünü kullanırken ölçümü ayrı raporla.",
+        "url": "https://docs.pytorch.org/docs/stable/generated/torch.nn.utils.clip_grad_norm_.html",
+        "depth": "D1–D4"
+      }
+    ],
+    "questions": [
+      {
+        "phase": "intuition",
+        "level": "E1",
+        "type": "Kavramsal soru",
+        "prompt": "Grad NaN olduğunda normal optimizer.step yapmalı mı?",
+        "answer": "Hayır",
+        "explain": "Bozuk parametre state’i yayabilir."
+      },
+      {
+        "phase": "micro",
+        "level": "E1",
+        "type": "Boşluk doldurma",
+        "prompt": "Global norm clip, non-finite hata seçeneği?",
+        "answer": "error_if_nonfinite",
+        "explain": "PyTorch parametresi."
+      },
+      {
+        "phase": "micro",
+        "level": "E2",
+        "type": "Doğru/Yanlış",
+        "prompt": "Clipping NaN’ın kök nedenini otomatik onarır.",
+        "answer": "1",
+        "explain": "Sonlu büyük update’i sınırlar.",
+        "options": [
+          "Doğru",
+          "Yanlış"
+        ]
+      },
+      {
+        "phase": "debug",
+        "level": "E2",
+        "type": "Hata ayıklama",
+        "prompt": "LR ve scaler sayacı skip edilmiş step’te ilerlemiş. İlk inceleme?",
+        "answer": "0",
+        "explain": "Scheduler step sınırı önemli.",
+        "options": [
+          "Başarılı update sayımı",
+          "Input layout",
+          "Ders numarası"
+        ]
+      },
+      {
+        "phase": "mastery",
+        "level": "E2",
+        "type": "Kavramsal soru",
+        "prompt": "Recovery checkpoint yalnız weights içerirse ne eksik?",
+        "answer": "0",
+        "explain": "Yörünge tekrar başlamayabilir.",
+        "options": [
+          "Optimizer, scheduler ve scaler state’i",
+          "Yalnız görüntü shape’i",
+          "State yeterli"
+        ]
+      },
+      {
+        "phase": "mastery",
+        "level": "E3",
+        "type": "Deney tasarımı",
+        "prompt": "Bir recovery regresyon testinde ne kıyaslanır?",
+        "answer": "0",
+        "explain": "State tutarlılığı doğrulanır.",
+        "options": [
+          "Temiz koşul, bozuk adım ve resume sonrası ağırlık/state",
+          "Sadece final loss adı",
+          "Yalnız hata metni"
+        ]
+      }
+    ],
+    "exercises": [
+      {
+        "phase": "micro",
+        "level": "E1",
+        "engine": "python",
+        "title": "Başarılı update sayacı",
+        "prompt": "Olaylarda True update uygulandı. Scheduler için başarılı update sayısını döndür.",
+        "starter": "def count_updates(events):\n    raise NotImplementedError\n",
+        "solution": "def count_updates(events):\n    return sum(bool(event) for event in events)\n",
+        "tests": "assert count_updates([True,False,True])==2\n",
+        "hints": [
+          "Attempt ve update ayrı sayılar."
+        ]
+      },
+      {
+        "phase": "debug",
+        "level": "E2",
+        "engine": "torch",
+        "title": "Bozuk gradient’te step’i atla",
+        "prompt": "w.grad sonluysa step yap, değilse False döndür. Ağırlık aynı kalsın.",
+        "starter": "import torch\ndef safe_step(w,opt):\n    opt.step()\n    return True\n",
+        "solution": "import torch\ndef safe_step(w,opt):\n    if w.grad is None or not bool(w.grad.isfinite().all()):\n        return False\n    opt.step()\n    return True\n",
+        "tests": "w=torch.nn.Parameter(torch.tensor(2.))\nopt=torch.optim.SGD([w],lr=.1)\nw.grad=torch.tensor(float(\"inf\"))\nassert not safe_step(w,opt) and w.item()==2.\nw.grad=torch.tensor(2.)\nassert safe_step(w,opt)\ntorch.testing.assert_close(w,torch.tensor(1.8))\n",
+        "hints": [
+          "Doğrulamayı step öncesine koy."
+        ]
+      },
+      {
+        "phase": "independent",
+        "level": "E3",
+        "engine": "torch",
+        "title": "Temiz update ve norm raporu",
+        "prompt": "Parametre listesinde grad None atlanır. Diğerleri finite ise clip, step ve (True, before_norm); aksi halde (False,None).",
+        "starter": "import torch\n\ndef checked_step(params,opt,max_norm):\n    raise NotImplementedError\n",
+        "solution": "import torch\n\ndef checked_step(params,opt,max_norm):\n    finite=[p for p in params if p.grad is not None]\n    if not finite or any(not bool(p.grad.isfinite().all()) for p in finite):\n        return False,None\n    before=torch.nn.utils.clip_grad_norm_(finite,max_norm)\n    opt.step()\n    return True,before.item()\n",
+        "tests": "w=torch.nn.Parameter(torch.tensor(2.))\nopt=torch.optim.SGD([w],lr=.1)\nw.grad=torch.tensor(4.)\nok,norm=checked_step([w],opt,1.)\nassert ok and norm==4.\ntorch.testing.assert_close(w,torch.tensor(1.9))\nw.grad=torch.tensor(float(\"nan\"))\nassert checked_step([w],opt,1.)==(False,None)\ntorch.testing.assert_close(w,torch.tensor(1.9))\n",
+        "hints": [
+          "Norm işaretli scalar grad için bile mutlak büyüklük."
+        ]
+      }
+    ],
+    "project": "Tek bir sentetik training adımında gradient’i bilinçli boz. Step atlandıktan sonra son iyi state ile güvenli ileri yürütmeyi doğrula.",
+    "tasks": [
+      "Normal, aşırı finite ve non-finite üç koşul.",
+      "Skip sayısı ve state’leri logla.",
+      "Scheduler’ın gerçek update sayısıyla hizasını test et."
+    ],
+    "engineering": [
+      "Skip ve recovery semantiğini deneyde kaydet.",
+      "Checkpoint sınırını epoch ve global update ile belirt."
+    ],
+    "takeaways": [
+      "Stabil loss ve finite check ayrı.",
+      "Clip gerçek gradient ölçeğinde.",
+      "Recovery bütün optimizer state’ini kapsar."
+    ],
+    "references": [
+      {
+        "title": "PyTorch · clip_grad_norm_",
+        "url": "https://docs.pytorch.org/docs/stable/generated/torch.nn.utils.clip_grad_norm_.html"
+      },
+      {
+        "title": "PyTorch · AMP examples",
+        "url": "https://docs.pytorch.org/docs/stable/notes/amp_examples.html"
+      }
+    ],
+    "review": "Checkpoint restore sonrası hangi sayaçların eşleşmesi gerektiğini listele."
+  },
+  "16.5": {
+    "title": "Hassasiyet seçimi, accumulation ve doğruluk dengesi",
+    "lead": "FP32, BF16 ve destekli CUDA üzerinde FP16 koşullarını hız, doğruluk ve bellek açısından karşılaştır. Nümerik hatanın nereden kaynaklandığını trace et.",
+    "goals": [
+      "Compute, storage ve accumulator hassasiyetini ayır.",
+      "Referans için doğruluk metrikleri seç.",
+      "Throughput ve peak memory ölçüm planı hazırla."
+    ],
+    "prior": [
+      "6.1",
+      "12.5",
+      "16.1",
+      "16.4"
+    ],
+    "refresh": "Bir op’un hesap dtype’ı, çıktının saklandığı dtype ve indirgemede kullanılan birikim dtype’ı farklı kararlar olabilir.",
+    "scenario": "FP32, BF16 ve destekli CUDA üzerinde FP16 koşullarını hız, doğruluk ve bellek açısından karşılaştır. Nümerik hatanın nereden kaynaklandığını trace et.",
+    "intuition": [
+      [
+        "FP16 girdiler, FP32 birikim",
+        "Girdi cast hatası kalır. Birikim daha az yuvarlama yapabilir."
+      ],
+      [
+        "BF16 çıkarım",
+        "Aynı exponent aralığı büyük değerleri koruyabilir, küçük farkları daha çok yuvarlayabilir."
+      ],
+      [
+        "Model metriği",
+        "Loss parity ve validation accuracy ayrı kontrol edilir."
+      ]
+    ],
+    "sections": [
+      [
+        "Hassasiyet haritası",
+        "Model parametresi FP32 saklanıp bazı op’lar low precision çalışabilir. Matmul accumulation, kernel ve donanıma göre farklı olabilir. Reduction’da açık dtype seçimiyle toplam ölçeğini daha hassas tut."
+      ],
+      [
+        "Ölçüm seti",
+        "Forward ve backward max abs, relative hata, non-finite, geçerli örnek sayısı, throughput ve peak memory. Yakın 0 referans için relative hata paydasına ε koy ve mutlak hatayı da yaz."
+      ],
+      [
+        "Trade-off",
+        "Yalnız GPU hızını artırmak eğitim kalitesini garanti etmez. Aynı seed ve batch’i kullan; birden çok seed ile validation skorunu karşılaştır. Dynamic scaler skip’leri adım bütçesini etkileyebilir."
+      ]
+    ],
+    "api": [
+      {
+        "name": "Sum dtype ve hassasiyet kontrolü",
+        "signature": "x.sum(dtype=torch.float32)\ntorch.testing.assert_close(actual,reference,rtol=...,atol=...)",
+        "contract": "Birikim dtype’ı, input depolama dtype’ından ayrı seçilebilir.",
+        "example": "import torch\nx=torch.ones(3,dtype=torch.float16)\ny=x.sum(dtype=torch.float32)\nassert y.dtype==torch.float32 and y.item()==3",
+        "edge": "Önce düşük precision’a cast edilen verinin kaybolan bitleri geri yüklenmez.",
+        "alternatives": "Referansla dtype, değer ve NaN koşullarını birlikte test et.",
+        "url": "https://docs.pytorch.org/docs/stable/generated/torch.sum.html",
+        "depth": "D1–D4"
+      }
+    ],
+    "questions": [
+      {
+        "phase": "intuition",
+        "level": "E1",
+        "type": "Kavramsal soru",
+        "prompt": "FP32 toplama FP16’ya cast sırasında kaybolan giriş farkını geri getirir mi?",
+        "answer": "Hayır",
+        "explain": "Kaynak değer zaten yuvarlandı."
+      },
+      {
+        "phase": "micro",
+        "level": "E1",
+        "type": "Boşluk doldurma",
+        "prompt": "Biriktirme veri tipini açık seçen sum argümanı?",
+        "answer": "dtype",
+        "explain": "Hesap sırasında uygulanır."
+      },
+      {
+        "phase": "micro",
+        "level": "E2",
+        "type": "Doğru/Yanlış",
+        "prompt": "Yalnız hız arttıysa validation metriği aynı sayılır.",
+        "answer": "1",
+        "explain": "Doğruluğu ayrı ölç.",
+        "options": [
+          "Doğru",
+          "Yanlış"
+        ]
+      },
+      {
+        "phase": "debug",
+        "level": "E2",
+        "type": "Hata ayıklama",
+        "prompt": "x.sum().float() hala inf. Neden?",
+        "answer": "0",
+        "explain": "İşlem öncesi veya dtype argümanı.",
+        "options": [
+          "Toplam zaten FP16 taşmış",
+          "x shape yok",
+          "Float32 daha dar"
+        ]
+      },
+      {
+        "phase": "mastery",
+        "level": "E2",
+        "type": "Çıktı tahmini",
+        "prompt": "FP16 [65504,65504] FP32 birikim toplamı?",
+        "answer": "131008",
+        "explain": "Her iki değer sonlu, toplam FP32."
+      },
+      {
+        "phase": "mastery",
+        "level": "E3",
+        "type": "Deney tasarımı",
+        "prompt": "Relative error sıfır referansta nasıl ele alınır?",
+        "answer": "0",
+        "explain": "Göreli ölçüm tanımlı kalır.",
+        "options": [
+          "Mutlak hata ve epsilon tabanı",
+          "Sıfıra doğrudan böl",
+          "Her zaman 0 varsay"
+        ]
+      }
+    ],
+    "exercises": [
+      {
+        "phase": "micro",
+        "level": "E2",
+        "engine": "python",
+        "title": "Mutlak ve göreli hata",
+        "prompt": "Aynı uzunlukta boş olmayan actual/ref, eps>0 için max abs ve max relative error.",
+        "starter": "def errors(actual,ref,eps):\n    raise NotImplementedError\n",
+        "solution": "def errors(actual,ref,eps):\n    absolute=[abs(a-r) for a,r in zip(actual,ref)]\n    relative=[e/max(abs(r),eps) for e,r in zip(absolute,ref)]\n    return max(absolute),max(relative)\n",
+        "tests": "assert errors([5.,2.],[4.,2.],1e-6)==(1.,.25)\nassert errors([.001],[0.],.001)==(.001,1.)\n",
+        "hints": [
+          "Sıfıra yakın referans için eps tabanı."
+        ]
+      },
+      {
+        "phase": "debug",
+        "level": "E2",
+        "engine": "torch",
+        "title": "Toplam birikim dtype hatasını düzelt",
+        "prompt": "FP16 storage’dan FP32 accumulator ile toplam üret.",
+        "starter": "import torch\ndef total(x):\n    return x.sum().float()\n",
+        "solution": "import torch\ndef total(x):\n    return x.sum(dtype=torch.float32)\n",
+        "tests": "x=torch.full((2,),65504.,dtype=torch.float16)\ny=total(x)\nassert y.dtype==torch.float32 and y.item()==131008.\n",
+        "hints": [
+          "Cast sonucu değil hesap dtype’ını değiştir."
+        ]
+      },
+      {
+        "phase": "independent",
+        "level": "E3",
+        "engine": "torch",
+        "title": "Accumulation ve referans farkı",
+        "prompt": "x FP32 gerçek değerleri FP16 storage’a al. FP32 biriktir. (stored_sum,reference_sum) dön.",
+        "starter": "import torch\n\ndef compare_sum(x):\n    raise NotImplementedError\n",
+        "solution": "import torch\n\ndef compare_sum(x):\n    return x.to(torch.float16).sum(dtype=torch.float32),x.sum(dtype=torch.float64)\n",
+        "tests": "x=torch.tensor([1.,1.0001,2.])\na,b=compare_sum(x)\nassert a.dtype==torch.float32 and b.dtype==torch.float64 and a.item()==4.\nassert b.item()>4.\n",
+        "hints": [
+          "FP16 giriş yuvarlaması, FP32 toplam ile geri gelmez."
+        ]
+      }
+    ],
+    "project": "Aynı mini forward/backward için saklama ve birikim hassasiyetini farklı ayarla. Sonlu hata, bellek ve ölçülebilen süreyi raporla.",
+    "tasks": [
+      "Cast hatası ve accumulation hatasını iki deneyle ayır.",
+      "Karşılaştırma metriği ve toleransı belirle.",
+      "GPU throughput ölçümü varsa aynı step sayısı ve warmup kullan."
+    ],
+    "engineering": [
+      "Dtype’da çözünürlük ve range ayrı.",
+      "CPU demo GPU kernels performansıyla eşdeğer değil."
+    ],
+    "takeaways": [
+      "Storage, compute, accumulator ayrı.",
+      "Doğruluk ve throughput ayrı rapor.",
+      "Cast sırası önemli."
+    ],
+    "references": [
+      {
+        "title": "PyTorch · Numerical accuracy",
+        "url": "https://docs.pytorch.org/docs/stable/notes/numerical_accuracy.html"
+      },
+      {
+        "title": "PyTorch · AMP",
+        "url": "https://docs.pytorch.org/docs/stable/amp.html"
+      }
+    ],
+    "review": "Yakın sıfır, büyük ve eşit değerlerde mutlak/göreli hata raporunu karşılaştır."
   }
 }

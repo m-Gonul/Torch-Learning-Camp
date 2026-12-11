@@ -424,5 +424,32 @@
         "url": "https://docs.pytorch.org/vision/stable/generated/torchvision.datasets.CIFAR10.html"
       }
     ]
+  },
+  "16": {
+    "data": "Precision-Aware Trainer’ı önceki ResearchTrainer üzerine ekle. CUDA varsa küçük ResNet veya Transformer, CPU’da BF16 op uyumu ve failure detection testleri yap.",
+    "steps": [
+      "FP32, CUDA FP16+GradScaler ve uygun BF16 modlarını config ile seç.",
+      "Loss scaling, unscale, clipping, non-finite step atlama ve resume kaydı ekle.",
+      "Throughput, peak memory, loss ve validation accuracy ölç."
+    ],
+    "criteria": [
+      "FP32 baseline fixture’ının forward/backward ve update paritesi geçer.",
+      "Bozuk gradient adımı ağırlığı güncellemez ve skip loglanır.",
+      "Checkpoint sonrası scaler ve scheduler state bir adım referansıyla doğrulanır."
+    ],
+    "report": [
+      "Gerçek cihaz desteğini ve seçilen op dtype’larını raporla.",
+      "Aynı model, data, adım ve seed koşullarında bellek/hız/doğruluk tablosu oluştur."
+    ],
+    "links": [
+      {
+        "title": "PyTorch · AMP",
+        "url": "https://docs.pytorch.org/docs/stable/amp.html"
+      },
+      {
+        "title": "PyTorch · AMP examples",
+        "url": "https://docs.pytorch.org/docs/stable/notes/amp_examples.html"
+      }
+    ]
   }
 }
