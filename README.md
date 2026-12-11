@@ -7,6 +7,7 @@ Python ve tensor programlamadan sıfırdan sinir ağı mimarileri kurmaya uzanan
 - IV. aşamada CNN, ResNet, U-Net, RNN, LSTM, GRU, attention, Transformer, ViT, SSM, Mamba, GCN ve GAT mimarileri bileşenlerinden kurulur. [IV. aşamayı aç](https://m-gonul.github.io/Torch-Learning-Camp/#/mufredat/4)
 - IV. aşamanın altı ünite projesi Python betiği ve Colab notebook’u olarak indirilebilir. Deneyler PyTorch kurulu bir CPU ortamında sentetik veriyle çalışır ve örnek JSON raporları proje sayfalarında yer alır. [Projeleri aç](https://m-gonul.github.io/Torch-Learning-Camp/#/projeler)
 - Derslerde API kartları, 424 kod egzersizi, 803 kısa soru, mini projeler ve ustalık sınamaları bulunur.
+- Her uygulamalı derste adım adım bir anlatım, parametre açıklamaları, değiştirilebilir örnek değerleri ve kod bulunur. Ara hesaplar örneğe göre değer çubukları, tablolar veya indeks haritalarıyla gösterilir. [İlk anlatımı aç](https://m-gonul.github.io/Torch-Learning-Camp/#/ders/1.1/anlatim)
 - Python ve NumPy kodu Pyodide ile tarayıcıda çalışır. PyTorch egzersizleri testleriyle birlikte Python dosyası veya Colab notebook’u olarak indirilebilir.
 - Egzersiz bankası, API rehberi, aralıklı tekrar, hata defteri ve kaydedilmiş kodlar öğrenme akışını destekler. İlerleme tarayıcıdaki IndexedDB’de tutulur.
 - Veri kütüphanesindeki beş küçük sentetik set CSV olarak indirilebilir. Üretim kodu ve deneylerde önerilen veri bölmeleri de aynı sayfalardadır.
@@ -20,6 +21,12 @@ python -m http.server 8000 --directory docs
 ```
 
 Tarayıcıda http://localhost:8000 adresini aç. Python motoru ilk çalıştırmada Pyodide dosyalarını CDN’den alır. Ders verisi `docs/data` altındaki JSON dosyalarındadır.
+
+Adım adım örneklerin kaynakları `curriculum/walkthroughs` dizinindedir. NumPy ve PyTorch kurulu ortamda aşağıdaki komut örnekleri çalıştırır ve site için sonuç verisini yeniden üretir.
+
+```sh
+python curriculum/walkthroughs/build.py
+```
 
 ## GitHub Pages
 

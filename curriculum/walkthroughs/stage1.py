@@ -12,7 +12,7 @@ walk('1.1','Bir listeyi değiştirince hangi isimler etkilenir?','İki iç liste
 from copy import deepcopy
 a = [[1, 2], [3]]
 b = a if yontem == 'alias' else a.copy() if yontem == 'copy' else deepcopy(a)
-step('Bağlantı', 'İlk değer dış nesnenin, ikinci değer iç nesnenin kimlik eşitliğidir.', [a is b, a[0] is b[0]])
+step('Bağlantı', 'Dış ve iç listelerin kimliklerini ayrı ayrı karşılaştır.', {'dış liste ortak': a is b, 'ilk iç liste ortak': a[0] is b[0]})
 b.append([8])
 step('Dış listeye ekle', 'a ve b uzunluklarını sırayla oku. Uzunluk aynı kaldıysa iki isim de aynı dış listeyi görüyor olabilir.', [len(a), len(b)])
 b[0][0] = deger

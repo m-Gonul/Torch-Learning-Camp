@@ -154,7 +154,7 @@ reading('2.4',"""
 """)
 reading('2.5',"""
     Önce boolean karar, ardından değer seçimi
-    x=[0,2;0,5;0,7;0,9] gibi skorlarda eşik 0,5 ise ge olan üç değer doğrudur. `torch.ge(x,0.5)` karşılaştırma sonucunu bool tensör yapar. `torch.where(mask, 3*x, 0)` True olduğunda çarpılmış sayıyı alır. Üçüncü değerin sonucu 3×0,7=2,1, ilk konum 0. Eşiği 0,9 yapınca yalnız son skor seçilir.
+    0,2, 0,5, 0,7 ve 0,9 skorları için eşik 0,5 ise ge olan üç değer doğrudur. `torch.ge(x,0.5)` karşılaştırma sonucunu bool tensör yapar. `torch.where(mask, 3*x, 0)` True olduğunda çarpılmış sayıyı alır. Üçüncü değerin sonucu 3×0,7=2,1, ilk konum 0. Eşiği 0,9 yapınca yalnız son skor seçilir.
 ---
     Aritmetik ve shape kuralları
     `torch.mul(input, other)` eleman bazında çarpım yapar. other skaler ise bütün input’a uygulanır, bir tensör ise şekiller broadcasting’e uymalıdır. `where(condition,input,other)` için üç operand da uyumlu olmalı. `where(condition)` ayrı bir overload’dur ve True indekslerinin tuple’ını döndürür. Python if dallanması ve tensör içindeki toplu seçim aynı sözleşmeyi kullanmaz.

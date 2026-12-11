@@ -599,7 +599,7 @@ from random import Random
 from statistics import mean,stdev
 scores=[.79,.80,.81,.78,.82,.80] if spread=='dar' else [.69,.78,.91,.73,.89,.82]
 step('Seed skorları','Her sayı farklı bir koşu.',scores)
-step('Özet','Ortalama ve örnek standard sapma.',[mean(scores),stdev(scores)])
+step('Özet','Ortalama ve örnek standart sapma.',[mean(scores),stdev(scores)])
 rng=Random(18)
 means=sorted(mean(rng.choices(scores,k=len(scores))) for _ in range(repeats))
 bounds=[means[int(.025*(repeats-1))],means[int(.975*(repeats-1))]]
