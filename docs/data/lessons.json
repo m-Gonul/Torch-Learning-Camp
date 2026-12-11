@@ -7,21 +7,274 @@
       "İç içe listelerde shallow copy hatasını düzelt.",
       "NumPy view ve bağımsız kopyayı test et."
     ],
-    "sections": [
+    "prior": [],
+    "refresh": "Bir listeyi indeksle, bir fonksiyona geçir ve ilk elemanını değiştir. Fonksiyonun içinde yapılan atama ile listenin bir elemanına yapılan atama için ayrı tahminler yaz.",
+    "scenario": "Bir doğrulama örneğinin eğitim havuzundan ayrıldığını varsay. Eğitim dönüşümü bu örneğin ilk değerini değiştirdiğinde doğrulama metriği de değişiyorsa veri hazırlama hattının sınırlarını test etmek gerekir.\nKüçük bir 2×2 liste üzerinde yazarak başlayacağız. Paylaşımın hangi seviyede kırıldığını saptadıktan sonra aynı deneyi NumPy görünümlerine taşıyacağız.",
+    "intuition": [
       [
-        "Adlar ve nesneler",
-        "b = a ifadesi a ile aynı nesneye yeni bir ad bağlar. b = [] bağı değiştirir, b.append(4) ise bağlı nesneyi değiştirir. a is b kimliği, a == b ise değeri karşılaştırır."
+        "Atama · b = a",
+        "a=[1,2] ve b=a iken b[0]=9 her iki adda da [9,2] olarak görünür. İki ad tek listeye bağlı."
       ],
       [
-        "İç içe kopya",
-        "list(a) veya a[:] yeni bir dış liste üretir. Satırlar birer listeyse paylaşılmaya devam eder. Her satırı ayrı kopyalamak iki boyutlu sayısal listenin bağımsız olmasını sağlar."
+        "Dış kopya · b = a.copy()",
+        "a=[[1,2],[3,4]] için b yeni dış listeye, b[0] ise a[0] ile aynı satıra bağlı. b[0][0]=9 kaynak satırı da değiştirir."
+      ],
+      [
+        "Satır kopyası · b = [row.copy() for row in a]",
+        "Her satır ayrı bir liste. b[0][0]=9 yalnızca kopyayı değiştirir."
+      ],
+      [
+        "NumPy görünümü · b = x[:, :1]",
+        "Satır başına bir eleman seçen dilim depolamayı paylaşır. b’ye yazılan değer x’in ilk sütununda görünür. .copy() ile bağımsızlaştır."
       ]
     ],
-    "question": "a = [[1, 2], [3, 4]], b = a[:]. Ardından b[0][1] = 9. a[0][1] kaç olur?",
-    "answer": "9",
-    "reasoning": "Dış liste kopyalanır ama 0. satır iki liste tarafından paylaşılır.",
-    "project": "Bir örnek havuzunu train ve validation olarak ayır. Train örneklerinin ilk özelliğini değiştir ve orijinal havuzun değişmediğini doğrula. Boş girdi ve değişken uzunluklu satırlarla dene.",
-    "review": "NumPy x[:, :2] ile x[:, :2].copy() için np.shares_memory sonuçlarını ve x üzerindeki yazma etkisini karşılaştır.",
+    "sections": [
+      [
+        "Atama, kimlik ve eşitlik",
+        "Bir ad bir nesneye bağlanır. `b = a` ikinci bir bağ kurar. `b = [7]` bu bağı değiştirirken `b[0] = 7` bağlı nesneyi günceller. `a is b` aynı nesneyi, `a == b` listeler için eleman eşitliğini sorgular. İki farklı liste aynı değerlere sahip olabilir."
+      ],
+      [
+        "Fonksiyon sınırında sahiplik",
+        "Fonksiyon yerel parametre adını çağıranın nesnesine bağlar. Parametreyi yeni bir nesneye bağlamak çağıranın adını değiştirmez. Üzerinde mutasyon yapmak diğer sahipler tarafından görülebilir. Bir dönüşümün girdi üzerinde yazma yetkisi API sözleşmesinin parçasıdır."
+      ],
+      [
+        "Nesne grafı ve kopya derinliği",
+        "`list.copy()` dış kapsayıcıyı yeniler ve elemanların referanslarını korur. İki boyutlu sayısal listede satır başına kopya yeterlidir. Satırlar dict veya başka listeler içeriyorsa paylaşılan dalı incele. `copy.deepcopy` nesne grafını özyinelemeli kopyalar ve aynı grafa ait ortak referansları memo ile izler."
+      ],
+      [
+        "NumPy dilimleri",
+        "Basic slicing çoğunlukla aynı veri alanına bakan bir view üretir. İlk sütun `x[:, 0]` şekli `(N,)`, `x[:, :1]` şekli `(N, 1)` olur. Tamsayı listesiyle advanced indexing kopya üretir. `np.shares_memory(x, y)` dizilerin veride üst üste gelen yerlerini sınar."
+      ],
+      [
+        "Varsayılan argümanın ömrü",
+        "`def collect(x, acc=[])` içindeki liste fonksiyon tanımlandığında bir kez oluşur. Sonraki çağrılar aynı nesneyi kullanabilir. Her çağrıya yeni liste gerekiyorsa `None` kullan ve çağrı sırasında oluştur. Açıkça geçirilen listenin sahiplik sözleşmesini ayrıca belirle."
+      ]
+    ],
+    "api": [
+      {
+        "name": "list.copy ve copy.deepcopy",
+        "signature": "list.copy() → list\ncopy.deepcopy(obj[, memo])",
+        "contract": "İlki dış kapsayıcıyı kopyalar. İkincisi iç nesne grafına iner. Satırları bağımsız sayısal listeler olarak saklayan veri hattında bir kopyayı değiştirmek diğerini etkilememelidir.",
+        "example": "from copy import deepcopy\na = [[1]]\nb = deepcopy(a)\nb[0].append(2)\nassert a == [[1]]",
+        "edge": "NumPy dizisinde veya dosya tanıtıcısında genel Python kopyası seçmeden nesnenin API’sine bak. Tekrarlı satır referansları deepcopy çıktısında kendi aralarında paylaşılabilir.",
+        "alternatives": "Düz listede a.copy() yeterli. Aynı veri kaynağına bakmak istediğinde referansı bırak.",
+        "url": "https://docs.python.org/3/library/copy.html",
+        "depth": "D1–D2"
+      },
+      {
+        "name": "numpy.ndarray.copy",
+        "signature": "ndarray.copy(order=\"C\") → ndarray",
+        "contract": "Aynı shape ve dtype ile yeni veri arabelleği oluşturur. Nümerik dizide çıktı üzerinde yazma girdiyi değiştirmez.",
+        "example": "import numpy as np\nx = np.arange(6).reshape(3, 2)\ny = x[:, 0].copy()\nassert not np.shares_memory(x, y)",
+        "edge": "dtype=object dizisi içindeki Python nesneleri paylaşılabilir. Boş diziler aynı öğeyi paylaşmadığı için shares_memory sonucu False olabilir.",
+        "alternatives": "Salt okunur kısa dilim için view. Çakışmayı ölçmek için np.shares_memory.",
+        "url": "https://numpy.org/doc/stable/reference/generated/numpy.ndarray.copy.html",
+        "depth": "D1–D2"
+      }
+    ],
+    "questions": [
+      {
+        "phase": "intuition",
+        "level": "E0",
+        "type": "Çıktı tahmini",
+        "prompt": "`a=[2]`, `b=a`, `b.append(7)`. `len(a)` kaç?",
+        "answer": "2",
+        "explain": "append paylaşılan listeyi büyütür."
+      },
+      {
+        "phase": "intuition",
+        "level": "E1",
+        "type": "Çıktı tahmini",
+        "prompt": "`a=[[1,2],[3,4]]`, `b=a[:]`, `b[0][1]=9`. `a[0][1]` kaç?",
+        "answer": "9",
+        "explain": "Satır iki dış listeden de erişilebilir."
+      },
+      {
+        "phase": "intuition",
+        "level": "E1",
+        "type": "Çıktı tahmini",
+        "prompt": "`a=[3]`, `b=a`, `b=[4]`. `a[0]` kaç?",
+        "answer": "3",
+        "explain": "b adı başka nesneye bağlandı."
+      },
+      {
+        "phase": "intuition",
+        "level": "E1",
+        "type": "Şekil tahmini",
+        "prompt": "`x.shape == (4,3)`. `x[:, :1].shape` nedir?",
+        "answer": "(4,1)",
+        "explain": "Dilim sütun eksenini uzunluğu 1 olarak korur."
+      },
+      {
+        "phase": "intuition",
+        "level": "E0",
+        "type": "Doğru/Yanlış",
+        "prompt": "`b=a` tek başına yeni bir liste oluşturur.",
+        "answer": "1",
+        "explain": "Atama yeni ad bağı oluşturur.",
+        "options": [
+          "Doğru",
+          "Yanlış"
+        ]
+      },
+      {
+        "phase": "micro",
+        "level": "E1",
+        "type": "Boşluk doldurma",
+        "prompt": "Aynı nesneyi gösterme durumunu Python’da hangi operatör sorgular?",
+        "answer": "is",
+        "explain": "==, listeler için değer eşitliğini sınar."
+      },
+      {
+        "phase": "micro",
+        "level": "E1",
+        "type": "Çoktan seçmeli",
+        "prompt": "Sayısal NumPy dilimini bağımsızlaştırmak için ne yaparsın?",
+        "answer": "2",
+        "explain": "copy yeni veri alanı oluşturur.",
+        "options": [
+          "`y=x[:, 0]`",
+          "`y=x`",
+          "`y=x[:, 0].copy()`"
+        ]
+      },
+      {
+        "phase": "micro",
+        "level": "E1",
+        "type": "Boşluk doldurma",
+        "prompt": "`a=[[1]]`. Bağımsız satır için `a[0].___()` boşluğunu doldur.",
+        "answer": "copy",
+        "explain": "Satırın elemanı tamsayı olduğu için satır kopyası yeterlidir."
+      },
+      {
+        "phase": "micro",
+        "level": "E0",
+        "type": "Kavramsal soru",
+        "prompt": "Dış liste kopyalanınca iç satırın kimliği değişir mi?",
+        "answer": "1",
+        "explain": "Dış kopya eleman bağı taşır.",
+        "options": [
+          "Değişir",
+          "Aynı kalır"
+        ]
+      },
+      {
+        "phase": "micro",
+        "level": "E2",
+        "type": "Şekil tahmini",
+        "prompt": "`x.shape == (5,4)`. `x[:, 2].shape` nedir? ",
+        "answer": "(5,)",
+        "explain": "Bir sütun tamsayıyla seçildiği için sütun ekseni kaldırılır."
+      },
+      {
+        "phase": "micro",
+        "level": "E2",
+        "type": "Çoktan seçmeli",
+        "prompt": "`np.shares_memory(x, x[:, ::2])` için 3×4 dolu x’te beklenen değer? ",
+        "answer": "0",
+        "explain": "Dilim stride ile aynı arabellekten sütunlar okur.",
+        "options": [
+          "True",
+          "False",
+          "None"
+        ]
+      },
+      {
+        "phase": "micro",
+        "level": "E2",
+        "type": "Kavramsal soru",
+        "prompt": "Derin kopya aynı kaynak satır iki kez görünüyorsa iki ayrı yeni satır garanti eder mi?",
+        "answer": "1",
+        "explain": "Memo, kopyalanmış ortak referansı tekrar kullanabilir.",
+        "options": [
+          "Evet",
+          "Hayır"
+        ]
+      },
+      {
+        "phase": "guided",
+        "level": "E2",
+        "type": "Kod sıralama",
+        "prompt": "Girdi korunacak. A=kopya al, B=kopyayı değiştir, C=kopyayı döndür. Sıra?",
+        "answer": "ABC",
+        "explain": "Mutasyon kopyalama sonrasında gerçekleşir."
+      },
+      {
+        "phase": "guided",
+        "level": "E2",
+        "type": "Çıktı tahmini",
+        "prompt": "`a=[[0]]`, `b=a.copy()`, `b[0]=[8]`. `a[0][0]` kaç?",
+        "answer": "0",
+        "explain": "Bu işlem iç satırda yazmaz, b’nin dış elemanını değiştirir."
+      },
+      {
+        "phase": "independent",
+        "level": "E2",
+        "type": "Deney tasarımı",
+        "prompt": "Bellek bağımsızlığını hangi deney doğrudan sınar?",
+        "answer": "1",
+        "explain": "Aynı shape ve dtype ile view da üretilebilir.",
+        "options": [
+          "Yalnız shape karşılaştır",
+          "Çıktıya yaz ve girdinin değişmediğini kontrol et",
+          "Yalnız dtype karşılaştır"
+        ]
+      },
+      {
+        "phase": "debug",
+        "level": "E2",
+        "type": "Hata ayıklama",
+        "prompt": "`def f(acc=[])` çağrılar arası veri taşıyor. Liste yerine hangi sentinel ile başlarsın?",
+        "answer": "None",
+        "explain": "Sentinel olduğunda fonksiyon içinde yeni liste açılır."
+      },
+      {
+        "phase": "mastery",
+        "level": "E2",
+        "type": "Çıktı tahmini",
+        "prompt": "`row=[4]`, `a=[row,row]`, `a[0][0]=6`. `a[1][0]` kaç?",
+        "answer": "6",
+        "explain": "İki konum aynı satır nesnesine bakar."
+      },
+      {
+        "phase": "mastery",
+        "level": "E2",
+        "type": "Çoktan seçmeli",
+        "prompt": "Bir özellik sütununu düzenleyip ana veriyi koruyacaksın. En dar kopyalama seçeneği? ",
+        "answer": "0",
+        "explain": "Düzenlenen sütun bağımsızsa tablonun geri kalanını kopyalamak gerekmez.",
+        "options": [
+          "Yalnız sütunu kopyala",
+          "Tüm tabloyu her zaman deepcopy yap",
+          "Dilim al ve doğrudan yaz"
+        ]
+      },
+      {
+        "phase": "mastery",
+        "level": "E3",
+        "type": "Hata ayıklama",
+        "prompt": "Testte train güncellemesi validation’ı bozuyor. İlk hangi hipotezi sınarsın? ",
+        "answer": "1",
+        "explain": "Bu belirti mutasyon sınırının ihlaline işaret eder.",
+        "options": [
+          "Öğrenme oranı yüksek",
+          "Aynı satır nesnesi ya da depolama paylaşılıyor",
+          "Etiket tipi int64"
+        ]
+      },
+      {
+        "phase": "mastery",
+        "level": "E2",
+        "type": "Doğru/Yanlış",
+        "prompt": "Aynı değerlere sahip iki ayrı Python listesi için `is` True olabilir.",
+        "answer": "1",
+        "explain": "Ayrı nesnelerde kimlik farklıdır.",
+        "options": [
+          "Doğru",
+          "Yanlış"
+        ]
+      }
+    ],
     "exercises": [
       {
         "title": "Bağımsız örnek normalizasyonu",
@@ -30,7 +283,9 @@
         "solution": "def shifted(rows, delta):\n    result = []\n    for row in rows:\n        item = row.copy()\n        if item:\n            item[0] += delta\n        result.append(item)\n    return result\n",
         "tests": "source = [[1, 2], [], [7]]\nactual = shifted(source, 3)\nassert actual == [[4, 2], [], [10]], \"Kaydırılan değerler yanlış.\"\nassert source == [[1, 2], [], [7]], \"Girdi değişti.\"\nassert actual[0] is not source[0], \"İç satır paylaşılmamalı.\"\nassert shifted([], 2) == []\n",
         "hint": "Dış listeyle birlikte her iç satıra ayrı .copy() uygula.",
-        "engine": "python"
+        "engine": "python",
+        "phase": "guided",
+        "level": "E2"
       },
       {
         "title": "NumPy view hatasını gider",
@@ -39,9 +294,97 @@
         "solution": "import numpy as np\ndef first_feature(x):\n    return x[:, 0].copy()\n",
         "tests": "x = np.arange(6).reshape(3, 2)\ny = first_feature(x)\nnp.testing.assert_array_equal(y, [0, 2, 4])\nassert y.shape == (3,), \"Tek boyutlu çıktı gerekli.\"\nassert not np.shares_memory(x, y), \"Çıktı, girdiyle bellek paylaşıyor.\"\ny[0] = -1\nassert x[0, 0] == 0\n",
         "hint": "Basic slicing bir view oluşturabilir. Sonucu kopyala.",
-        "engine": "numpy"
+        "engine": "numpy",
+        "phase": "debug",
+        "level": "E3"
+      },
+      {
+        "phase": "micro",
+        "level": "E1",
+        "engine": "python",
+        "title": "Atama ile kopyayı karşılaştır",
+        "prompt": "Aynı listeye bakan bir ad ve bağımsız dış kopya döndür.",
+        "starter": "def alias_and_copy(a):\n    raise NotImplementedError\n",
+        "solution": "def alias_and_copy(a):\n    return a, a.copy()\n",
+        "tests": "a = [[1], [2]]\nalias, copied = alias_and_copy(a)\nassert alias is a\nassert copied == a and copied is not a\nassert copied[0] is a[0]\n",
+        "hints": [
+          "İki dönüş değerinin iç ve dış kimliğini ayrı düşün.",
+          "İlk öğe a, ikinci öğe a.copy() olmalı."
+        ]
+      },
+      {
+        "phase": "independent",
+        "level": "E3",
+        "engine": "python",
+        "title": "Örnekleri bağımsız ayır",
+        "prompt": "Sıralı satırları cut konumundan ayır ve her satırı ayrı kopyala. 0 ≤ cut ≤ len(rows). Aynı satır nesnesi birden çok konumda olsa da her çıktı satırı ayrı olsun.",
+        "starter": "def split_rows(rows, cut):\n    raise NotImplementedError\n",
+        "solution": "def split_rows(rows, cut):\n    train = [row.copy() for row in rows[:cut]]\n    validation = [row.copy() for row in rows[cut:]]\n    return train, validation\n",
+        "tests": "row = [3, 4]\ntrain, valid = split_rows([row, [], row], 2)\nassert train == [[3, 4], []] and valid == [[3, 4]]\ntrain[0][0] = -10\nassert row == [3, 4] and valid == [[3, 4]]\nassert split_rows([], 0) == ([], [])\nassert split_rows([[1]], 0) == ([], [[1]])\n",
+        "hints": [
+          "Önce dış listeyi iki parçaya ayır. İçte her satır için ayrı kopya üret."
+        ]
+      },
+      {
+        "phase": "debug",
+        "level": "E2",
+        "engine": "python",
+        "title": "Paylaşılan varsayılan listeyi düzelt",
+        "prompt": "Her bağımsız çağrı kendi geçmişini başlatsın. Açıkça bir liste verilirse, onun sonuna ekle ve aynı listeyi döndür.",
+        "starter": "def record(value, history=[]):\n    history.append(value)\n    return history\n",
+        "solution": "def record(value, history=None):\n    if history is None:\n        history = []\n    history.append(value)\n    return history\n",
+        "tests": "first = record(4)\nsecond = record(5)\nassert first == [4] and second == [5] and first is not second\nselected = []\nassert record(8, selected) is selected\nassert record(9, selected) == [8, 9]\n",
+        "hints": [
+          "İlk çağrıdan sonra varsayılan nesnenin değeri ne?",
+          "Açıkça verilen boş listeyi korumak için is None kullan."
+        ]
+      },
+      {
+        "phase": "project",
+        "level": "E3",
+        "engine": "numpy",
+        "title": "Sızıntıyı engelleyen veri bölmesi",
+        "prompt": "X’in ilk cut satırını train olarak kopyala. Bu kopyanın ilk sütununa delta ekle. Kalan satırları da bağımsız doğrulama verisi olarak döndür. X 2B ve en az bir sütunlu.",
+        "starter": "import numpy as np\ndef prepare_split(X, cut, delta):\n    raise NotImplementedError\n",
+        "solution": "import numpy as np\ndef prepare_split(X, cut, delta):\n    train = X[:cut].copy()\n    valid = X[cut:].copy()\n    train[:, 0] += delta\n    return train, valid\n",
+        "tests": "X = np.array([[1., 2.], [3., 4.], [5., 6.]])\ntrain, valid = prepare_split(X, 2, 10)\nnp.testing.assert_array_equal(train, [[11., 2.], [13., 4.]])\nnp.testing.assert_array_equal(valid, [[5., 6.]])\nnp.testing.assert_array_equal(X, [[1., 2.], [3., 4.], [5., 6.]])\nassert not np.shares_memory(X, train)\nassert not np.shares_memory(X, valid)\nassert prepare_split(X, 0, 1)[0].shape == (0, 2)\n",
+        "hints": [
+          "Kopyalama adımını yazma işleminden önce yap.",
+          "X[:cut].copy() veri sınırını oluşturur."
+        ]
       }
-    ]
+    ],
+    "project": "Dört satırlı küçük bir veri havuzunda bağımsız train ve validation ayır. Train’de özellik ekleme uygula ve aynı satır nesnesinin havuzda iki defa geçtiği örneği sınamaya ekle.",
+    "tasks": [
+      "Başlangıç ve sonuç shape’lerini kaydet.",
+      "Mutasyon sonrası validation ve kaynak değerlerini sabit referansla karşılaştır.",
+      "NumPy ve saf Python sonuçlarını aynı girdi için eşleştir."
+    ],
+    "engineering": [
+      "İşlem yerinde yazıyorsa belgeye ekle. API sınırında gerekirse kopya oluştur ve sıcak döngüde kalan kopyaları ölç.",
+      "Yalnız `id()` veya `is` ile NumPy bellek örtüşmesi ölçülemez. Dizi nesnesi ayrı iken depolama paylaşılabilir.",
+      "Kopyalamadan önce 0 örnekli ve tek özellikli batch’lerin shape sözleşmesini yaz."
+    ],
+    "takeaways": [
+      "`=` bağ kurar. `is` kimliğe, `==` değere bakar.",
+      "`list.copy()` dış listeyi kopyalar. NumPy view üzerinde yazma kaynak arabelleğe gidebilir.",
+      "Train ve validation ayrımında hem değer paritesini hem sahiplik sınırını test et."
+    ],
+    "references": [
+      {
+        "title": "Python · Nesneler ve veri modeli",
+        "url": "https://docs.python.org/3/reference/datamodel.html"
+      },
+      {
+        "title": "Python · Kopyalama",
+        "url": "https://docs.python.org/3/library/copy.html"
+      },
+      {
+        "title": "NumPy · Kopyalar ve görünümler",
+        "url": "https://numpy.org/doc/stable/user/basics.copies.html"
+      }
+    ],
+    "review": "NumPy x[:, :2] ile x[:, :2].copy() için np.shares_memory sonuçlarını ve x üzerindeki yazma etkisini karşılaştır."
   },
   "1.2": {
     "title": "Fonksiyonlar, closures ve context managers",
@@ -51,21 +394,240 @@
       "Decorator ile çağrı sarmala.",
       "Context manager ile durumu güvenli geri yükle."
     ],
-    "sections": [
+    "prior": [
+      "1.1"
+    ],
+    "refresh": "Bir fonksiyona sayı ve liste ver. Hangi işlemin yeniden bağlama, hangisinin in-place değişim olduğunu hatırla. İç işlevi döndürdüğünde dış işlevin yerel adları artık çağrı yığınında görünmez.",
+    "scenario": "Bir model değerlendirme hattında skor eşiğini her çağrıda taşımak, ölçüm fonksiyonunu tekrar tekrar sarmak ve eğitim durumunu elle açıp kapamak kolayca tutarsızlık yaratır. Eşiği closure’da tut, ölçümü decorator ile ekle ve geçici modu with bloğuyla geri yükle.",
+    "intuition": [
       [
-        "Kapsam ve closure",
-        "İç fonksiyon, dış fonksiyonun parametresini kullanabilir. Factory iki kez çağrılırsa iki bağımsız bağlam oluşur. Bir döngüde ortak değişkeni yakalamak ise late binding yaratır. Değeri bir factory argümanına geçir."
+        "Factory · eşik 0.5",
+        "make_flag(0.5) ayrı bir fonksiyon üretir. 0.5 eşiğiyle 0.49 False, 0.50 True."
       ],
       [
-        "Decorator ve cleanup",
-        "@decorator, f = decorator(f) dönüşümünü ifade eder. functools.wraps sarmalanan fonksiyonun metadata bilgisini taşır. contextlib.contextmanager, yield öncesinde giriş işini yapar. finally bloğunda durum geri yüklenir."
+        "Factory · eşik 0.8",
+        "Aynı skor 0.50 bu factory’nin ürettiği işlevde False. İki factory çağrısı farklı bağlama sahiptir."
+      ],
+      [
+        "with bloğunda hata",
+        "Bloğa girerken True olan training alanı False olur. İstisna fırlasa bile finally eski True değerini geri koyar."
       ]
     ],
-    "question": "threshold = 0.7 iken score >= threshold. 0.69, 0.70, 0.90 değerlerinden kaçı geçer?",
-    "answer": "2",
-    "reasoning": "Eşitlik kabul edilir. 0.70 ve 0.90 geçer.",
-    "project": "Bir metric logger yaz. Bir decorator ile çağrı sayısını kaydet ve her çağrının orijinal dönüş değerini aynen ilet. Bir fonksiyon hata fırlattığında hatanın çağırana ulaştığını test et.",
-    "review": "Fonksiyon argümanı referans olarak taşınır. Closure içindeki mutable ayarı çağrıdan sonra değiştirirsen tahmin nasıl değişir?",
+    "sections": [
+      [
+        "İmza ve argüman sınırı",
+        "Konumsal ve anahtar sözcük argümanları imzada açıklanır. `*args` konumsal argümanları tuple, `**kwargs` isimli argümanları dict olarak toplar. Bir wrapper, ikisini de asıl fonksiyona aktararak çağrı biçimini korur."
+      ],
+      [
+        "Closure ve late binding",
+        "İç fonksiyon, gövdesinde kullanılan dış kapsam değişkenlerine erişir. Döngüde oluşturulan fonksiyonlar aynı değişken hücresini okuyabilir. Döngü bittikten sonra çağrıldıklarında son değeri görürler. Her eşik için ayrı factory çağrısı bu durumu çözer. Bir mutable ayar yakalanırsa sonradan yapılan yazma görünür."
+      ],
+      [
+        "Decorator ve hata akışı",
+        "`@decorate` tanım sonunda `name = decorate(name)` uygular. Wraps, ad ve belgeyi taşır ve `__wrapped__` alanını ayarlar. Wrapper sonuç döndürmeli ve sırf kaydetmek için istisnayı yutmamalıdır. Çağrı denemesi ve başarı sayısı farklı metriklerdir."
+      ],
+      [
+        "Context manager yaşam döngüsü",
+        "`with` girişte `__enter__`, çıkışta `__exit__` çağırır. Generator tabanlı `contextmanager`, girişte ilk yield’e gider. İstisna varsa yield noktasına taşınır. `finally` önceki durumu her çıkışta geri yükler."
+      ],
+      [
+        "PyTorch’a aktarım",
+        "PyTorch’ta model modu ve gradyan kaydı farklı mekanizmalardır. Şimdiki mini deney sözlükteki bir training bayrağını yönetir. Gradyan bağlamı otomatik türev ünitesinde gerçek PyTorch ile sınanacak."
+      ]
+    ],
+    "api": [
+      {
+        "name": "functools.wraps",
+        "signature": "functools.wraps(wrapped)(wrapper) → wrapper",
+        "contract": "Wrapper üzerinde güncellenen metadata asıl fonksiyonun kimliğini tanıtır. Çağrıyı wrapper gövdesi aktarmalıdır.",
+        "example": "from functools import wraps\ndef traced(fn):\n    @wraps(fn)\n    def wrapper(*args, **kwargs):\n        return fn(*args, **kwargs)\n    return wrapper\n@traced\ndef score(x):\n    return x + 1\nassert score.__name__ == \"score\"",
+        "edge": "wraps sonucu kendiliğinden döndürmez. Wrapper’da return unutulursa çağıran None alır.",
+        "alternatives": "Tek bir çağrının etrafında geçici kaynak yönetimi için context manager kullan.",
+        "url": "https://docs.python.org/3/library/functools.html#functools.wraps",
+        "depth": "D1–D2"
+      },
+      {
+        "name": "contextlib.contextmanager",
+        "signature": "contextmanager(func) → context manager factory",
+        "contract": "Generator bir kez yield eder. Öncesi giriş, sonrası çıkış mantığıdır. with as hedefi yield edilen değere bağlanır.",
+        "example": "from contextlib import contextmanager\n@contextmanager\ndef scope():\n    yield 7\nwith scope() as value:\n    assert value == 7",
+        "edge": "Sıfır ya da iki yield protokol hatasıdır. Cleanup için try/finally kullan.",
+        "alternatives": "Özel __enter__ ve __exit__ protokolü yeniden kullanılabilir nesne davranışı gerektiğinde uygundur.",
+        "url": "https://docs.python.org/3/library/contextlib.html#contextlib.contextmanager",
+        "depth": "D1–D2"
+      }
+    ],
+    "questions": [
+      {
+        "phase": "intuition",
+        "level": "E0",
+        "type": "Çıktı tahmini",
+        "prompt": "Eşik 0.7. 0.69, 0.70, 0.90 skorlarından kaçı `score >= threshold` koşulunu sağlar?",
+        "answer": "2",
+        "explain": "Eşitlik dahil."
+      },
+      {
+        "phase": "intuition",
+        "level": "E1",
+        "type": "Çıktı tahmini",
+        "prompt": "`fs=[lambda: i for i in range(3)]`. Liste bittikten sonra `fs[0]()` kaç?",
+        "answer": "2",
+        "explain": "İşlevler döngünün aynı değişken hücresini okur."
+      },
+      {
+        "phase": "intuition",
+        "level": "E1",
+        "type": "Doğru/Yanlış",
+        "prompt": "İki ayrı factory çağrısı farklı yerel bağlamlar oluşturabilir.",
+        "answer": "0",
+        "explain": "Her çağrı parametrelerini kendi kapsamına bağlar.",
+        "options": [
+          "Doğru",
+          "Yanlış"
+        ]
+      },
+      {
+        "phase": "intuition",
+        "level": "E1",
+        "type": "Çıktı tahmini",
+        "prompt": "Wrapper asıl işlevi çağırıp return ifadesi kullanmazsa sonuç nedir?",
+        "answer": "None",
+        "explain": "Fonksiyonun örtük dönüş değeri None’dır."
+      },
+      {
+        "phase": "micro",
+        "level": "E1",
+        "type": "Boşluk doldurma",
+        "prompt": "İsimli argümanları toplayan `def f(*args, ___):` boşluğu nedir?",
+        "answer": "**kwargs",
+        "explain": "İki yıldız isimli argümanları sözlük olarak toplar."
+      },
+      {
+        "phase": "micro",
+        "level": "E1",
+        "type": "Boşluk doldurma",
+        "prompt": "İstisna gelse de cleanup yapılacak. `try` sonrasında hangi blok kullanılır?",
+        "answer": "finally",
+        "explain": "finally normal ve istisnai çıkışta çalışır."
+      },
+      {
+        "phase": "micro",
+        "level": "E1",
+        "type": "Çoktan seçmeli",
+        "prompt": "Wrapper’da fonksiyon adını ve metadata bilgisini taşımak için? ",
+        "answer": "1",
+        "explain": "Wraps metadata aktarır.",
+        "options": [
+          "`contextmanager`",
+          "`functools.wraps`",
+          "`iter`"
+        ]
+      },
+      {
+        "phase": "micro",
+        "level": "E1",
+        "type": "Kavramsal soru",
+        "prompt": "`@decorate` uygulaması hangi atamaya denktir?",
+        "answer": "0",
+        "explain": "Decorator fonksiyon nesnesini alır.",
+        "options": [
+          "`f=decorate(f)`",
+          "`f=decorate()`",
+          "`decorate=f()`"
+        ]
+      },
+      {
+        "phase": "micro",
+        "level": "E2",
+        "type": "Doğru/Yanlış",
+        "prompt": "Generator tabanlı tek context manager normal yürütmede iki değer yield edebilir.",
+        "answer": "1",
+        "explain": "Protokol yalnız bir yield bekler.",
+        "options": [
+          "Doğru",
+          "Yanlış"
+        ]
+      },
+      {
+        "phase": "guided",
+        "level": "E2",
+        "type": "Kod sıralama",
+        "prompt": "A=eski durumu sakla, B=geçici durumu ata, C=yield, D=finally’de geri al. Sıra?",
+        "answer": "ABCD",
+        "explain": "Durum girişte alınır, korunan bloktan sonra onarılır."
+      },
+      {
+        "phase": "guided",
+        "level": "E2",
+        "type": "Çıktı tahmini",
+        "prompt": "Dış mod True, dış with False, iç with True yapıyor. İç blok bittiğinde dış blokta değer? ",
+        "answer": "False",
+        "explain": "İç blok kendi girişindeki önceki değeri geri koyar."
+      },
+      {
+        "phase": "independent",
+        "level": "E2",
+        "type": "Deney tasarımı",
+        "prompt": "Sayaç başarıları ölçecek. Artırma asıl işlev çağrısından önce mi sonra mı? ",
+        "answer": "1",
+        "explain": "Hatalı çağrı başarı sayılmaz.",
+        "options": [
+          "Önce",
+          "Başarılı dönüşten sonra"
+        ]
+      },
+      {
+        "phase": "debug",
+        "level": "E2",
+        "type": "Hata ayıklama",
+        "prompt": "Varsayılan None ile hiç bulunmayan alan ayrılacak. Hangi mekanizma? ",
+        "answer": "1",
+        "explain": "Sentinel yalnız yokluk için kullanılır.",
+        "options": [
+          "Aynı None değeri",
+          "Benzersiz sentinel nesnesi",
+          "Son değeri silmek"
+        ]
+      },
+      {
+        "phase": "mastery",
+        "level": "E2",
+        "type": "Çoktan seçmeli",
+        "prompt": "Asıl fonksiyon ValueError fırlattı. Wrapper yalnız metrik topluyorsa ne yapmalı?",
+        "answer": "1",
+        "explain": "Ölçüm, sözleşmeyi değiştirmemeli.",
+        "options": [
+          "Hata yerine sıfır dön",
+          "Hatanın çağırana ulaşmasına izin ver",
+          "Hata yerine None dön"
+        ]
+      },
+      {
+        "phase": "mastery",
+        "level": "E2",
+        "type": "Kavramsal soru",
+        "prompt": "Closure içindeki yakalanan mutable dict’in alanı sonra değiştirilirse okuyuş değişebilir mi?",
+        "answer": "0",
+        "explain": "Closure aynı nesneyi okumaya devam edebilir.",
+        "options": [
+          "Evet",
+          "Hayır"
+        ]
+      },
+      {
+        "phase": "mastery",
+        "level": "E3",
+        "type": "Hata ayıklama",
+        "prompt": "with bloğu istisna sonrası eski bayrağı kaybediyor. İlk hangi bölümü kontrol edersin?",
+        "answer": "0",
+        "explain": "Cleanup çıkış yollarını kapsamalıdır.",
+        "options": [
+          "finally içindeki geri yükleme",
+          "Fonksiyonun adı",
+          "Sayıların dtype’ı"
+        ]
+      }
+    ],
     "exercises": [
       {
         "title": "Threshold factory",
@@ -74,7 +636,9 @@
         "solution": "def make_flag(threshold):\n    def flag(score):\n        return score >= threshold\n    return flag\n",
         "tests": "lo = make_flag(0.2)\nhi = make_flag(0.8)\nassert lo(0.2) is True and lo(0.19) is False\nassert hi(0.4) is False and lo(0.4) is True\nassert hi(0.8) is True\n",
         "hint": "İç fonksiyon dış fonksiyonun threshold argümanına erişebilir.",
-        "engine": "python"
+        "engine": "python",
+        "phase": "guided",
+        "level": "E2"
       },
       {
         "title": "Hata sonrası durumu geri yükle",
@@ -83,9 +647,96 @@
         "solution": "from contextlib import contextmanager\n@contextmanager\ndef evaluating(state):\n    previous = state[\"training\"]\n    state[\"training\"] = False\n    try:\n        yield\n    finally:\n        state[\"training\"] = previous\n",
         "tests": "state = {\"training\": True}\ntry:\n    with evaluating(state):\n        assert state[\"training\"] is False\n        with evaluating(state):\n            assert state[\"training\"] is False\n        assert state[\"training\"] is False\n        raise RuntimeError(\"deney\")\nexcept RuntimeError:\n    pass\nassert state[\"training\"] is True, \"Önceki mod geri yüklenmeli.\"\n",
         "hint": "Önceki değeri sakla. yield ifadesini try bloğuna koy.",
-        "engine": "python"
+        "engine": "python",
+        "phase": "debug",
+        "level": "E3"
+      },
+      {
+        "phase": "micro",
+        "level": "E1",
+        "engine": "python",
+        "title": "Argümanları olduğu gibi ilet",
+        "prompt": "call_with(fn, *args, **kwargs) fonksiyonu fn’nin özgün dönüş değerini döndürsün.",
+        "starter": "def call_with(fn, *args, **kwargs):\n    raise NotImplementedError\n",
+        "solution": "def call_with(fn, *args, **kwargs):\n    return fn(*args, **kwargs)\n",
+        "tests": "def metric(a, *, weight=1):\n    return a * weight\nassert call_with(metric, 3, weight=4) == 12\nassert call_with(lambda: 'ok') == 'ok'\n",
+        "hints": [
+          "Çağırırken bir yıldızla tuple’ı, iki yıldızla sözlüğü aç."
+        ]
+      },
+      {
+        "phase": "independent",
+        "level": "E3",
+        "engine": "python",
+        "title": "Bağımsız metrik sayaçları",
+        "prompt": "Her counted(fn) çağrısı ayrı bir wrapper döndürsün. wrapper.calls çağrı denemelerini saymalı. Return, hata ve fonksiyon adı korunmalı.",
+        "starter": "from functools import wraps\ndef counted(fn):\n    raise NotImplementedError\n",
+        "solution": "from functools import wraps\ndef counted(fn):\n    @wraps(fn)\n    def wrapper(*args, **kwargs):\n        wrapper.calls += 1\n        return fn(*args, **kwargs)\n    wrapper.calls = 0\n    return wrapper\n",
+        "tests": "def score(x, *, factor=1):\n    if x < 0:\n        raise ValueError(\"x\")\n    return x * factor\nfirst = counted(score)\nsecond = counted(score)\nassert first(3, factor=4) == 12\nassert first.__name__ == \"score\" and first.calls == 1 and second.calls == 0\ntry:\n    first(-1)\nexcept ValueError:\n    pass\nelse:\n    raise AssertionError(\"İstisna çağırana ulaşmalı.\")\nassert first.calls == 2\n",
+        "hints": [
+          "Sayaç wrapper’a ait olsun.",
+          "Deneme sayısı için fn çağrısından önce artır."
+        ]
+      },
+      {
+        "phase": "debug",
+        "level": "E2",
+        "engine": "python",
+        "title": "Late binding hatasını gider",
+        "prompt": "Her işlev kendi eşik değerini saklasın. İşlev listesi threshold sırasını korusun.",
+        "starter": "def flags(thresholds):\n    return [lambda score: score >= threshold for threshold in thresholds]\n",
+        "solution": "def flags(thresholds):\n    def make_flag(threshold):\n        return lambda score: score >= threshold\n    return [make_flag(value) for value in thresholds]\n",
+        "tests": "outputs = flags([.3, .7, .9])\nassert [check(.7) for check in outputs] == [True, True, False]\nassert flags([]) == []\nassert flags([0.0])[0](-.1) is False\n",
+        "hints": [
+          "Her lambda için ayrı bir kapsam oluştur."
+        ]
+      },
+      {
+        "phase": "project",
+        "level": "E3",
+        "engine": "python",
+        "title": "Geçici deney ayarı",
+        "prompt": "with içinde threshold değişsin. İç içe kullanım ve istisnalarda önceki değer geri gelsin. Sözlükte başlangıçta threshold yoksa çıkışta alan yine eksik kalsın.",
+        "starter": "from contextlib import contextmanager\n@contextmanager\ndef use_threshold(config, threshold):\n    raise NotImplementedError\n    yield\n",
+        "solution": "from contextlib import contextmanager\n@contextmanager\ndef use_threshold(config, threshold):\n    missing = object()\n    old = config.get(\"threshold\", missing)\n    config[\"threshold\"] = threshold\n    try:\n        yield config\n    finally:\n        if old is missing:\n            del config[\"threshold\"]\n        else:\n            config[\"threshold\"] = old\n",
+        "tests": "config = {}\ntry:\n    with use_threshold(config, .5) as current:\n        assert current is config and config[\"threshold\"] == .5\n        with use_threshold(config, .9):\n            assert config[\"threshold\"] == .9\n        assert config[\"threshold\"] == .5\n        raise RuntimeError(\"test\")\nexcept RuntimeError:\n    pass\nassert config == {}\nconfig[\"threshold\"] = None\nwith use_threshold(config, .3):\n    assert config[\"threshold\"] == .3\nassert config == {\"threshold\": None}\n",
+        "hints": [
+          "Hiç anahtar olmaması ile değerinin None olması farklı durumlar.",
+          "Benzersiz bir sentinel kullanıp finally içinde eski durumu onar."
+        ]
       }
-    ]
+    ],
+    "project": "Bir skor hattında `make_flag`, çağrı sayacı ve geçici eşik bağlamını birlikte kullan. İki farklı eşikle aynı skor listesini karşılaştır. Çıkış istisnası üretip başlangıç ayarını test et.",
+    "tasks": [
+      "En az bir skoru eşik değerine eşitle.",
+      "Hatalı skorda istisnanın kaybolmadığını test et.",
+      "Aynı config üzerinde iç içe iki deneyin eski değere döndüğünü doğrula."
+    ],
+    "engineering": [
+      "`functools.wraps` wrapper’ı izlemeyi kolaylaştırır. Çağrı davranışını test etmek için anahtar sözcük argümanı ekle.",
+      "Uzun ömürlü global state yerine bağlamı parametreyle geçir. Bir istisna altında kalıcı değişiklik üretmemeli.",
+      "Sayaç, süre ölçümü ve başarı metriği için neyin sayıldığını rapora yaz."
+    ],
+    "takeaways": [
+      "Closure bir ayarı yakalar. Her parametre için farklı çağrı bağı oluşturabilirsin.",
+      "Decorator giriş ve çıkışı sarmalar. Return ve istisna sözleşmesini koru.",
+      "Context manager geri dönüşü finally ile güvenceye alır."
+    ],
+    "references": [
+      {
+        "title": "Python · Fonksiyon tanımlama ve argümanlar",
+        "url": "https://docs.python.org/3/tutorial/controlflow.html#defining-functions"
+      },
+      {
+        "title": "Python · functools.wraps",
+        "url": "https://docs.python.org/3/library/functools.html#functools.wraps"
+      },
+      {
+        "title": "Python · contextlib",
+        "url": "https://docs.python.org/3/library/contextlib.html"
+      }
+    ],
+    "review": "Fonksiyon argümanı referans olarak taşınır. Closure içindeki mutable ayarı çağrıdan sonra değiştirirsen tahmin nasıl değişir?"
   },
   "1.3": {
     "title": "Sınıflar, kompozisyon ve callable nesneler",
@@ -95,21 +746,177 @@
       "Kompozisyonla dönüşümleri sırala.",
       "Paylaşılan mutable varsayılanları fark et."
     ],
+    "prior": [
+      "1.1",
+      "1.2"
+    ],
+    "refresh": "Closure bir ayarı saklar. Şimdi aynı ayarı callable nesnenin alanına taşı ve iki instance’ın hangi durumda veri paylaştığını hatırla.",
+    "scenario": "Ölçekleme ve kırpma adımlarını yeniden kullanılabilir bir veri hattına taşı. Her adımı tek başına sınadıktan sonra sıralarını değiştirip sonuçları gözlemle.",
+    "intuition": [
+      [
+        "Ölçekle, sonra kaydır",
+        "x=4 için önce ×3, sonra +2 sonucu 14. Ara değer 12."
+      ],
+      [
+        "Kaydır, sonra ölçekle",
+        "x=4 için önce +2, sonra ×3 sonucu 18. Ara değer 6."
+      ],
+      [
+        "Boş pipeline",
+        "Hiç adım yoksa girdi aynen döner. Herhangi bir dönüştürme yapılmaz."
+      ]
+    ],
     "sections": [
       [
-        "Çağrılabilir nesne",
-        "Python obj(x) çağrısını obj türünün __call__ metodu üzerinden yapar. __init__ konfigürasyonu saklar. __call__ veri geldikçe çalışır."
+        "Instance alanları",
+        "`__init__` oluşturulan nesnenin alanlarını hazırlar. Sınıf gövdesinde tanımlanan mutable liste, instance’lar alanı gölgelemediği sürece paylaşılır. `self.steps = list(steps)` dış listenin sahipliğini ayırır, adım nesnelerini kopyalamaz."
+      ],
+      [
+        "Callable protokolü",
+        "`obj(x)` türün `__call__` metodunu çağırır. Durum taşıyan bir nesne fonksiyon gibi kullanılabilir. `callable(obj)` çağrı biçiminin desteklenip desteklenmediğini söyler. Belirli argümanlarla başarılı çalışmayı garanti etmez."
       ],
       [
         "Kompozisyon",
-        "Pipeline, nesneleri adım olarak tutar ve her adımın çıktısını sıradakine verir. Örneğin add(2) ve scale(3) bu sırayla x=4 için 18 üretir. Sıra değişirse 14 elde edilir."
+        "Pipeline bir adımın çıktısını diğerinin girdisine geçirir. F(x)=2x ve G(x)=x+3 için G(F(4))=11, F(G(4))=14. Adım sırası ve ara değer tipi sözleşmenin parçasıdır."
+      ],
+      [
+        "Kalıtım ve super",
+        "`super().__init__(...)` metot çözümleme sırasındaki önceki kurucuya ulaşır. Alt sınıf temel sözleşmeyi koruyarak davranışı genişletebilir. Fazladan dönüşümün önceden mi sonradan mı uygulandığını test et. PyTorch’un parametre kayıt mekanizması Ünite 9’da ele alınacak."
       ]
     ],
-    "question": "x=4 için önce 3 ile çarpıp sonra 2 ekleyen pipeline sonucu nedir?",
-    "answer": "14",
-    "reasoning": "3 × 4 + 2 = 14.",
-    "project": "Bir örneğe önce merkezleme, sonra ölçekleme uygulayan iki callable nesne yaz. Boş adım listesinde pipeline kimlik fonksiyonu gibi davranmalı.",
-    "review": "Aynı nesnenin instance alanı ile sınıf alanı arasındaki farkı iki ayrı instance üzerinde karşılaştır.",
+    "api": [
+      {
+        "name": "callable ve __call__",
+        "signature": "callable(obj) → bool\nobj(*args, **kwargs)",
+        "contract": "Callable instance konfigürasyonu saklayıp çağrı başına girdi alabilir.",
+        "example": "class Add:\n    def __init__(self, amount):\n        self.amount = amount\n\n    def __call__(self, x):\n        return x + self.amount\n\nassert callable(Add(3)) and Add(3)(4) == 7",
+        "edge": "Yanlış argüman sayısında TypeError oluşabilir.",
+        "alternatives": "Durum gerekmiyorsa fonksiyon, sabit ayar için closure, bağımsız adımlar için kompozisyon.",
+        "url": "https://docs.python.org/3/reference/datamodel.html#object.__call__",
+        "depth": "D1–D2"
+      }
+    ],
+    "questions": [
+      {
+        "phase": "intuition",
+        "level": "E0",
+        "type": "Çıktı tahmini",
+        "prompt": "4’e önce 3 ile çarpma, sonra 2 ekleme uygula.",
+        "answer": "14",
+        "explain": "Ara değer 12."
+      },
+      {
+        "phase": "intuition",
+        "level": "E1",
+        "type": "Çıktı tahmini",
+        "prompt": "4’e önce 2 ekle, sonra 3 ile çarp.",
+        "answer": "18",
+        "explain": "Ara değer 6."
+      },
+      {
+        "phase": "intuition",
+        "level": "E1",
+        "type": "Çıktı tahmini",
+        "prompt": "Boş adım listesinde pipeline(5) kaç döner?",
+        "answer": "5",
+        "explain": "Girdi kimlik dönüşümünden geçer."
+      },
+      {
+        "phase": "micro",
+        "level": "E0",
+        "type": "Boşluk doldurma",
+        "prompt": "obj(x) çağrı davranışını hangi özel metot tanımlar?",
+        "answer": "__call__",
+        "explain": "Callable nesnenin çağrısını yürütür."
+      },
+      {
+        "phase": "micro",
+        "level": "E1",
+        "type": "Boşluk doldurma",
+        "prompt": "Instance alanlarını hazırlayan özel metot?",
+        "answer": "__init__",
+        "explain": "Nesne oluşturulduktan sonra çalışır."
+      },
+      {
+        "phase": "micro",
+        "level": "E1",
+        "type": "Kavramsal soru",
+        "prompt": "callable(obj) True ise her argüman listesi geçerli midir?",
+        "answer": "1",
+        "explain": "İmza ayrıca doğrulanır.",
+        "options": [
+          "Evet",
+          "Hayır"
+        ]
+      },
+      {
+        "phase": "micro",
+        "level": "E2",
+        "type": "Boşluk doldurma",
+        "prompt": "Üst metodu kooperatif biçimde çağırmak için `___().__init__()`?",
+        "answer": "super",
+        "explain": "Metot çözümleme sırasını izler."
+      },
+      {
+        "phase": "guided",
+        "level": "E2",
+        "type": "Deney tasarımı",
+        "prompt": "Kompozisyonun sırası değişirse hangi fixture bunu yakalar?",
+        "answer": "1",
+        "explain": "Sıraları değiştiğinde sonuç farklıdır.",
+        "options": [
+          "İki eşit toplama",
+          "Toplama ve çarpma",
+          "Boş liste"
+        ]
+      },
+      {
+        "phase": "debug",
+        "level": "E2",
+        "type": "Hata ayıklama",
+        "prompt": "Her instance ayrı history tutmalı. Listeyi nerede oluşturursun?",
+        "answer": "1",
+        "explain": "Her çağrıda yeni liste ayrılır.",
+        "options": [
+          "Sınıf gövdesinde",
+          "Kurucuda instance alanı olarak",
+          "Modül seviyesinde"
+        ]
+      },
+      {
+        "phase": "mastery",
+        "level": "E2",
+        "type": "Çıktı tahmini",
+        "prompt": "F(x)=x+3, G(x)=2x. G(F(4)) kaç?",
+        "answer": "14",
+        "explain": "F(4)=7."
+      },
+      {
+        "phase": "mastery",
+        "level": "E2",
+        "type": "Kavramsal soru",
+        "prompt": "İki bağımsız callable adımı sırayla çalıştırmak hangi yaklaşımdır?",
+        "answer": "1",
+        "explain": "Adımlar birbirini miras almaz.",
+        "options": [
+          "Kalıtım",
+          "Kompozisyon"
+        ]
+      },
+      {
+        "phase": "mastery",
+        "level": "E3",
+        "type": "Hata ayıklama",
+        "prompt": "İkinci adım dict bekliyor, birinci list veriyor. Hangi kontrolü eklersin?",
+        "answer": "0",
+        "explain": "Her sınırda uyum kontrolü yap.",
+        "options": [
+          "Ara çıktı sözleşmesi",
+          "Yalnız süre",
+          "Yalnız son shape"
+        ]
+      }
+    ],
     "exercises": [
       {
         "title": "Affine dönüşüm",
@@ -118,7 +925,9 @@
         "solution": "class Affine:\n    def __init__(self, scale, bias):\n        self.scale = scale\n        self.bias = bias\n    def __call__(self, x):\n        return self.scale * x + self.bias\n",
         "tests": "assert Affine(2, 3)(4) == 11\nassert Affine(-1, 0)(5) == -5\nassert Affine(0, 7)(3) == 7\n",
         "hint": "Çağrı sırasında self üzerinden her iki konfigürasyon değerine ulaş.",
-        "engine": "python"
+        "engine": "python",
+        "phase": "guided",
+        "level": "E2"
       },
       {
         "title": "Pipeline sırasını düzelt",
@@ -127,9 +936,76 @@
         "solution": "class Pipeline:\n    def __init__(self, steps):\n        self.steps = tuple(steps)\n    def __call__(self, x):\n        for step in self.steps:\n            x = step(x)\n        return x\n",
         "tests": "assert Pipeline([lambda x: x + 2, lambda x: 3*x])(4) == 18\nassert Pipeline([lambda x: 3*x, lambda x: x+2])(4) == 14\nassert Pipeline([])(5) == 5\n",
         "hint": "step(x) dönüşünü bir sonraki iterasyon için sakla.",
-        "engine": "python"
+        "engine": "python",
+        "phase": "independent",
+        "level": "E3"
+      },
+      {
+        "phase": "micro",
+        "level": "E1",
+        "engine": "python",
+        "title": "Dönüşümleri ardışık çağır",
+        "prompt": "steps içindeki callable nesneleri sırayla çağır. Boş adım listesinde x’i döndür.",
+        "starter": "def apply(steps, x):\n    raise NotImplementedError\n",
+        "solution": "def apply(steps, x):\n    for step in steps:\n        x = step(x)\n    return x\n",
+        "tests": "assert apply([lambda x: x+2, lambda x: x*3], 4) == 18\nvalue = []\nassert apply([], value) is value\n",
+        "hints": [
+          "Ara değeri her adımın sonucuyla güncelle."
+        ]
+      },
+      {
+        "phase": "debug",
+        "level": "E2",
+        "engine": "python",
+        "title": "Paylaşılan adım listesini düzelt",
+        "prompt": "Her Pipeline için adım listesini bağımsız sakla. Dış adım listesi sonradan değiştiğinde instance’a yansımasın.",
+        "starter": "class Pipeline:\n    steps = []\n    def __init__(self, steps=()):\n        self.steps.extend(steps)\n\n    def __call__(self, x):\n        for step in self.steps:\n            x = step(x)\n        return x\n",
+        "solution": "class Pipeline:\n    def __init__(self, steps=()):\n        self.steps = list(steps)\n\n    def __call__(self, x):\n        for step in self.steps:\n            x = step(x)\n        return x\n",
+        "tests": "ops = [lambda x: x+1]\nfirst = Pipeline(ops)\nsecond = Pipeline()\nops.clear()\nassert first(3) == 4 and second(3) == 3\nsecond.steps.append(lambda x: x*2)\nassert first(3) == 4 and second(3) == 6\n",
+        "hints": [
+          "Sınıf alanı yerine kurucuda yeni bir dış liste oluştur."
+        ]
+      },
+      {
+        "phase": "project",
+        "level": "E3",
+        "engine": "python",
+        "title": "Merkezleme ve ölçekleme hattı",
+        "prompt": "make_scaler(train) ortalama ve population standart sapmayı eğitim listesinden hesaplayıp callable döndürsün. Standart sapma 0 ise 1 kullan. Boş eğitim listesi ValueError üretmeli.",
+        "starter": "import math\ndef make_scaler(train):\n    raise NotImplementedError\n",
+        "solution": "import math\ndef make_scaler(train):\n    if not train:\n        raise ValueError(\"Eğitim verisi boş.\")\n    mean = sum(train) / len(train)\n    scale = math.sqrt(sum((x - mean)**2 for x in train) / len(train)) or 1.0\n    def transform(x):\n        return (x - mean) / scale\n    return transform\n",
+        "tests": "transform = make_scaler([1., 3.])\nassert [transform(x) for x in (1., 3., 5.)] == [-1., 1., 3.]\nassert make_scaler([4., 4.])(5.) == 1.\ntry:\n    make_scaler([])\nexcept ValueError:\n    pass\nelse:\n    raise AssertionError(\"Boş train kabul edilmemeli.\")\n",
+        "hints": [
+          "Önce istatistikleri hesapla. Döndürülen callable bu sabitleri kullansın."
+        ]
       }
-    ]
+    ],
+    "project": "Sütun değerlerini merkezleyen ve ölçekleyen iki adımı birleştir. Yeni veriyi eğitim istatistikleriyle dönüştür.",
+    "tasks": [
+      "Train [1,3] iken [−1,1] bekle.",
+      "Sabit özellik için ölçek 1 kullan.",
+      "İstatistikleri validation’dan öğrenme."
+    ],
+    "engineering": [
+      "Adımların girdiyi değiştirip değiştirmediğini belgeye yaz.",
+      "Paylaşılan state için iki instance kullanarak test yap."
+    ],
+    "takeaways": [
+      "Kurucu konfigürasyonu, callable çağrı davranışını taşır.",
+      "Kompozisyon uygulama sırasını belirler.",
+      "Dış liste kopyası içteki callable nesneleri paylaşabilir."
+    ],
+    "references": [
+      {
+        "title": "Python · Sınıflar",
+        "url": "https://docs.python.org/3/tutorial/classes.html"
+      },
+      {
+        "title": "Python · Callable protokolü",
+        "url": "https://docs.python.org/3/reference/datamodel.html#object.__call__"
+      }
+    ],
+    "review": "Aynı nesnenin instance alanı ile sınıf alanı arasındaki farkı iki ayrı instance üzerinde karşılaştır."
   },
   "1.4": {
     "title": "Iterators, generators ve lazy evaluation",
@@ -139,21 +1015,186 @@
       "yield ile lazy batch üret.",
       "Son eksik batch ve yeniden kullanım durumlarını test et."
     ],
-    "sections": [
+    "prior": [
+      "1.1",
+      "1.3"
+    ],
+    "refresh": "Bir listeyi iki defa dolaş. Sonra iter(liste) sonucunu tüket ve aynı iterator’ı tekrar kullanmayı dene.",
+    "scenario": "Veri setini RAM’e tamamen yüklemeden öğeleri mini batch’lerde işle. İlk grup çıkana kadar kaynaktan kaç öğe çekildiğini ve eksik son grubun davranışını ölç.",
+    "intuition": [
       [
-        "Iterator protokolü",
-        "iter(obj) bir iterator verir. next(it) bir öğe ilerler. Kaynak bitince StopIteration oluşur. Bir for döngüsü bu protokolü otomatik kullanır."
+        "5 örnek, boyut 2",
+        "drop_last=False → [0,1], [2,3], [4]."
       ],
       [
-        "Generator ve lazy tüketim",
-        "yield, değeri gönderip fonksiyonun durumunu askıya alır. list(generator) tüm öğeleri hemen tüketir. islice(iterator, k) ise en fazla k öğe alır. Her batch bir listeye alınabilir, ancak kaynak iterable tek seferde alınmak zorunda değildir."
+        "Eksik batch’i bırak",
+        "drop_last=True → [0,1], [2,3]. [4] okunur ve verilmez."
+      ],
+      [
+        "Yeniden dolaşım",
+        "iter(range(5)) ayrı iterator verir. Tüketilmiş iterator üzerinde iter(it) yeniden başlamaz."
       ]
     ],
-    "question": "Beş öğe ve batch size 2 ile son eksik batch korunursa kaç batch çıkar?",
-    "answer": "3",
-    "reasoning": "Batch boyutları 2, 2 ve 1.",
-    "project": "Bir sayaç generator’ına filter ve batch uygula. İlk batch üretildiğinde kaynaktan kaç örnek okunduğunu bir sayaçla ölç. Eksik batch davranışını ayrı test et.",
-    "review": "Bir iterator bittikten sonra ikinci bir epoch için neden yeni bir iterator gerekir?",
+    "sections": [
+      [
+        "Iterable ve iterator",
+        "iter(obj) bir iterator üretir. next(it) durumu ilerletir. Tükenmiş akış StopIteration verir. Liste yeniden dolaşılabilir. Generator tek geçişlidir."
+      ],
+      [
+        "Generator yaşam döngüsü",
+        "Yield içeren fonksiyon çağrıldığında gövde çalışmadan generator nesnesi döner. İlk next, yield’e dek yürütür. Yield ara değerleri ve yerel state’i saklar. Return akışı sonlandırır."
+      ],
+      [
+        "Comprehension ve generator expression",
+        "`[f(x) for x in xs]` sonuç listesini hemen doldurur. `(f(x) for x in xs)` değerleri tüketim sırasında oluşturur. Generator expression’ın en dış iterable ifadesi nesne oluşturulurken değerlendirilir."
+      ],
+      [
+        "Batch sayısı ve bellek",
+        "B>0 ve N biliniyorsa eksik son batch korununca ⌈N/B⌉, bırakılınca ⌊N/B⌋ batch vardır. Tek geçişte ara bellek O(B). Aynı liste nesnesini yield edip clear çağırırsan önceki batch’i elinde tutan kod değişimi görebilir."
+      ]
+    ],
+    "api": [
+      {
+        "name": "iter ve next",
+        "signature": "iter(iterable) → iterator\nnext(iterator[, default])",
+        "contract": "next, sıradaki öğeyi üretir. Akış bittiyse default veya StopIteration.",
+        "example": "it = iter([10, 20])\nassert next(it) == 10\nassert next(it) == 20\nassert next(it, None) is None",
+        "edge": "None geçerli veriyse sonu ayırmak için benzersiz sentinel seç.",
+        "alternatives": "Listede bir konuma rastgele erişmek için indeks, akış için next.",
+        "url": "https://docs.python.org/3/library/functions.html#iter",
+        "depth": "D1–D2"
+      },
+      {
+        "name": "itertools.islice",
+        "signature": "islice(iterable, stop)\nislice(iterable, start, stop[, step])",
+        "contract": "Aynı iterator’dan sınırlı sayıda öğe tüketir.",
+        "example": "from itertools import islice\nit = iter(range(5))\nassert list(islice(it, 2)) == [0, 1]\nassert next(it) == 2",
+        "edge": "Negatif konum ve negatif adım desteklenmez.",
+        "alternatives": "Dizinin dilimi rastgele erişim kullanır. islice tek geçişli akışta da çalışır.",
+        "url": "https://docs.python.org/3/library/itertools.html#itertools.islice",
+        "depth": "D1–D2"
+      }
+    ],
+    "questions": [
+      {
+        "phase": "intuition",
+        "level": "E0",
+        "type": "Çıktı tahmini",
+        "prompt": "N=5, B=2, drop_last=False. Kaç batch?",
+        "answer": "3",
+        "explain": "İki tam, bir eksik batch."
+      },
+      {
+        "phase": "intuition",
+        "level": "E1",
+        "type": "Çıktı tahmini",
+        "prompt": "N=5, B=2, drop_last=True. Kaç batch?",
+        "answer": "2",
+        "explain": "Eksik grup bırakılır."
+      },
+      {
+        "phase": "intuition",
+        "level": "E1",
+        "type": "Kavramsal soru",
+        "prompt": "Generator fonksiyon gövdesi ne zaman çalışır?",
+        "answer": "1",
+        "explain": "Çağrı önce generator nesnesi verir.",
+        "options": [
+          "Oluşturulunca",
+          "İlk next çağrısında"
+        ]
+      },
+      {
+        "phase": "micro",
+        "level": "E0",
+        "type": "Boşluk doldurma",
+        "prompt": "Iterator’ı bir adım ilerleten fonksiyon?",
+        "answer": "next",
+        "explain": "Öğe ya da StopIteration üretir."
+      },
+      {
+        "phase": "micro",
+        "level": "E1",
+        "type": "Çoktan seçmeli",
+        "prompt": "Hangisi sonuçları tembel üretir?",
+        "answer": "1",
+        "explain": "Generator tüketildikçe çalışır.",
+        "options": [
+          "[x*x for x in xs]",
+          "(x*x for x in xs)",
+          "list(xs)"
+        ]
+      },
+      {
+        "phase": "micro",
+        "level": "E1",
+        "type": "Doğru/Yanlış",
+        "prompt": "Tükenmiş iterator’a iter uygulamak başa sarar.",
+        "answer": "1",
+        "explain": "Iterator kendisini döndürür.",
+        "options": [
+          "Doğru",
+          "Yanlış"
+        ]
+      },
+      {
+        "phase": "micro",
+        "level": "E2",
+        "type": "Çıktı tahmini",
+        "prompt": "it=iter([7,8,9]); list(islice(it,2)) sonrası next(it)?",
+        "answer": "9",
+        "explain": "İlk iki değer çekildi."
+      },
+      {
+        "phase": "guided",
+        "level": "E2",
+        "type": "Kod sıralama",
+        "prompt": "A=iterator al, B=grup çıkar, C=boşsa dur, D=yield et. Sıra?",
+        "answer": "ABCD",
+        "explain": "Akışın sonunda boş grup vermezsin."
+      },
+      {
+        "phase": "guided",
+        "level": "E2",
+        "type": "Şekil tahmini",
+        "prompt": "5×3 veride batch=2, son batch tutuluyor. Son shape?",
+        "answer": "(1,3)",
+        "explain": "Özellik ekseni sabittir."
+      },
+      {
+        "phase": "debug",
+        "level": "E2",
+        "type": "Hata ayıklama",
+        "prompt": "Yield sonrası aynı liste clear ediliyor. Önceki tutulan batch değişebilir mi?",
+        "answer": "0",
+        "explain": "Tüketici aynı listeye bakıyor olabilir.",
+        "options": [
+          "Evet",
+          "Hayır"
+        ]
+      },
+      {
+        "phase": "mastery",
+        "level": "E2",
+        "type": "Çıktı tahmini",
+        "prompt": "N=9, B=4, drop_last=False. Son grup kaç öğe?",
+        "answer": "1",
+        "explain": "8 örnek iki tam gruba gider."
+      },
+      {
+        "phase": "mastery",
+        "level": "E3",
+        "type": "Optimizasyon",
+        "prompt": "B sabitken tek geçişli batching ara bellek maliyeti?",
+        "answer": "1",
+        "explain": "Yalnız etkin batch bellekte tutulur.",
+        "options": [
+          "O(N)",
+          "O(B)",
+          "O(N²)"
+        ]
+      }
+    ],
     "exercises": [
       {
         "title": "Lazy batch üret",
@@ -162,7 +1203,9 @@
         "solution": "from itertools import islice\ndef batches(items, size):\n    if size < 1:\n        raise ValueError(\"size pozitif olmalı\")\n    source = iter(items)\n    while batch := list(islice(source, size)):\n        yield batch\n",
         "tests": "assert list(batches(range(5), 2)) == [[0, 1], [2, 3], [4]]\nassert list(batches([], 3)) == []\nsource = iter(range(100))\nassert next(batches(source, 2)) == [0, 1]\nassert next(source) == 2, \"Kaynağı erken tüketme.\"\ntry:\n    list(batches([1], 0))\nexcept ValueError:\n    pass\nelse:\n    raise AssertionError(\"size=0 reddedilmeli.\")\n",
         "hint": "islice ile her turda bir batch al. Boş liste kaynak sonunu gösterir.",
-        "engine": "python"
+        "engine": "python",
+        "phase": "guided",
+        "level": "E2"
       },
       {
         "title": "Tükenmiş iterator hatası",
@@ -171,9 +1214,77 @@
         "solution": "def epoch_sums(factory, epochs):\n    return [sum(factory()) for _ in range(epochs)]\n",
         "tests": "assert epoch_sums(lambda: iter([2, 3, 4]), 3) == [9, 9, 9]\nassert epoch_sums(lambda: iter([]), 2) == [0, 0]\nassert epoch_sums(lambda: iter([8]), 0) == []\n",
         "hint": "sum bir iterator’ın tamamını tüketir. Kaynağı döngünün içinde oluştur.",
-        "engine": "python"
+        "engine": "python",
+        "phase": "debug",
+        "level": "E3"
+      },
+      {
+        "phase": "micro",
+        "level": "E1",
+        "engine": "python",
+        "title": "En fazla iki öğe oku",
+        "prompt": "Akışı en fazla iki öğe tüketerek oku. Kalan öğeler aynı iterator’da kalsın.",
+        "starter": "from itertools import islice\ndef first_two(stream):\n    raise NotImplementedError\n",
+        "solution": "from itertools import islice\ndef first_two(stream):\n    return list(islice(stream, 2))\n",
+        "tests": "it = iter(range(4))\nassert first_two(it) == [0, 1]\nassert next(it) == 2\nassert first_two(iter([])) == []\n",
+        "hints": [
+          "Üst sınır olarak 2 ver."
+        ]
+      },
+      {
+        "phase": "independent",
+        "level": "E3",
+        "engine": "python",
+        "title": "Sınırlı filtreli akış",
+        "prompt": "Negatif olmayan en fazla limit öğeyi yield et. limit=0 ise kaynaktan değer çekme.",
+        "starter": "def valid_scores(stream, limit):\n    raise NotImplementedError\n",
+        "solution": "def valid_scores(stream, limit):\n    if limit <= 0:\n        return\n    produced = 0\n    for score in stream:\n        if score < 0:\n            continue\n        yield score\n        produced += 1\n        if produced == limit:\n            return\n",
+        "tests": "it = iter([-4, 0, -1, 7, 99])\nassert list(valid_scores(it, 2)) == [0, 7]\nassert next(it) == 99\nassert list(valid_scores(iter([]), 2)) == []\nuntouched = iter([1, 2])\nassert list(valid_scores(untouched, 0)) == []\nassert next(untouched) == 1\n",
+        "hints": [
+          "Üretilen geçerli örnek sayısını izle."
+        ]
+      },
+      {
+        "phase": "project",
+        "level": "E3",
+        "engine": "python",
+        "title": "Akıştan mini batch çıkar",
+        "prompt": "size pozitifken iterable’ı bağımsız listelere böl. drop_last doğruysa eksik son listeyi atla. size≤0 için ValueError üret.",
+        "starter": "from itertools import islice\ndef stream_batches(items, size, drop_last=False):\n    raise NotImplementedError\n    yield\n",
+        "solution": "from itertools import islice\ndef stream_batches(items, size, drop_last=False):\n    if size <= 0:\n        raise ValueError(\"Boyut pozitif olmalı.\")\n    it = iter(items)\n    while True:\n        batch = list(islice(it, size))\n        if not batch or (drop_last and len(batch) < size):\n            return\n        yield batch\n",
+        "tests": "it = iter(range(5))\nbatches = stream_batches(it, 2)\nfirst = next(batches)\nassert first == [0, 1]\nassert next(batches) == [2, 3]\nassert next(batches) == [4]\nassert list(batches) == [] and first == [0, 1]\nassert list(stream_batches(range(5), 2, True)) == [[0, 1], [2, 3]]\nassert list(stream_batches([], 4)) == []\ntry:\n    list(stream_batches([1], 0))\nexcept ValueError:\n    pass\nelse:\n    raise AssertionError(\"Boyut doğrulanmadı.\")\n",
+        "hints": [
+          "iter(items) bir defa çağrılmalı.",
+          "Her tur en çok size öğe al."
+        ]
       }
-    ]
+    ],
+    "project": "Sentetik log akışından geçerli skorları çekip mini batch üret. Sınır durumunda hangi öğelerin tüketildiğini ayrıca kontrol et.",
+    "tasks": [
+      "0, B−1 ve B+1 girdi dene.",
+      "İlk yield’den sonra kaynak okuyuş sayısını ölç.",
+      "Liste ve tek geçişli generator için sonuçları karşılaştır."
+    ],
+    "engineering": [
+      "Debug için akışı list’e dönüştürmek iterator’ı tüketir.",
+      "Eksik batch üzerinde metrik birleştirirken gerçek örnek sayısını kullan."
+    ],
+    "takeaways": [
+      "Generator tek geçişlidir.",
+      "Akışta islice ile sınırlı sayıda öğe çek.",
+      "Drop policy ve bellek sınırını sözleşmeye yaz."
+    ],
+    "references": [
+      {
+        "title": "Python · Iterator’lar",
+        "url": "https://docs.python.org/3/tutorial/classes.html#iterators"
+      },
+      {
+        "title": "Python · itertools.islice",
+        "url": "https://docs.python.org/3/library/itertools.html#itertools.islice"
+      }
+    ],
+    "review": "Bir iterator bittikten sonra ikinci bir epoch için neden yeni bir iterator gerekir?"
   },
   "1.5": {
     "title": "NumPy, sayısal hesaplama ve vektörizasyon",
@@ -183,21 +1294,208 @@
       "Broadcasting ile [N,D] ve [D] dizilerini birleştir.",
       "Sabit feature için sıfıra bölünmeyi önle."
     ],
-    "sections": [
+    "prior": [
+      "1.1",
+      "1.4"
+    ],
+    "refresh": "3×2 matrisin her sütununu döngüyle topla ve örnek sayısına böl. Toplamı satır boyunca alırsan hangi shape ortaya çıkar?",
+    "scenario": "Bir modelin özellik ölçeklerini ortaklaştırmak için eğitim verisinden sütun ortalaması ve ölçek çıkar. Saf Python ve NumPy sonuçlarını eşleştirip aynı dönüşümü validation’a uygula.",
+    "intuition": [
       [
-        "Eksenler",
-        "x.shape = (N,D) ise x.mean(axis=0) D feature için N gözlem üzerinden ortalama verir. x.mean(axis=1) ise her örnek için D feature üzerinden ortalama verir."
+        "Sütun ortalaması",
+        "[[1,2],[3,6],[5,10]] için axis=0 → [3,6]."
       ],
       [
-        "Broadcasting ve ölçek",
-        "(x - mean) / scale ifadesinde mean ve scale biçimi (D,) ise her satıra aynı vektör uygulanır. scale sıfır olursa 1 kullan. train split’inde öğrenilen mean ve scale, validation’da yeniden öğrenilmeden uygulanır."
+        "Satır ortalaması",
+        "Aynı girdi için axis=1 → [1.5,4.5,7.5]."
+      ],
+      [
+        "Sabit özellik",
+        "[8,8,8] sütununda ortalama 8 ve std 0. Ölçek 1 seçilince bu sütun 0’a dönüşür."
       ]
     ],
-    "question": "x=[[1,5],[3,5]]. İlk feature’ın ortalaması kaçtır?",
-    "answer": "2",
-    "reasoning": "(1+3)/2 = 2. İkinci feature sabittir.",
-    "project": "Üç feature’lı sentetik bir veri seti üret. Bir feature sabit olsun. Train istatistiklerini validation üzerine uygula ve validation ortalamasının neden zorunlu olarak 0 olmadığını açıkla.",
-    "review": "Döngü ve vektörize uygulamaları aynı girdide timeit ile ölç. İlk çağrı ve tekrarlar için ayrı değer raporla.",
+    "sections": [
+      [
+        "Eksen sözleşmesi",
+        "X[N,D] biçiminde ilk eksen örnek, ikinci eksen özellik. X.mean(axis=0) shape (D,), keepdims=True ile (1,D) üretir. X - mean ifadesinde her örnekten aynı özellik ortalaması çıkar."
+      ],
+      [
+        "Population varyansı",
+        "μⱼ=Σᵢ Xᵢⱼ/N, σⱼ=√(Σᵢ(Xᵢⱼ−μⱼ)²/N). zᵢⱼ=(Xᵢⱼ−μⱼ)/σⱼ. Bu derste ddof=0. N=1 ve sabit sütunlarda std=0. Bölmeden önce sıfır ölçekleri 1’e eşitle."
+      ],
+      [
+        "dtype ve hassasiyet",
+        "Tamsayı girdiye kayan nokta sonucu in-place yazma girişimi casting hatası oluşturabilir. np.asarray(X, dtype=np.float64) işlem tipini açık seçer. Kayan nokta farkları için toleranslı doğrulama yap."
+      ],
+      [
+        "Fit ve transform",
+        "Fit yalnız train’den μ ve ölçek çıkarır. Valid ve test aynı parametreleri kullanır. Her veri bölümünü kendi ortalamasıyla normalize etmek, karşılaştırılan modellerin ön işlem sözleşmesini değiştirir."
+      ],
+      [
+        "Zamanlama ve çıktı paritesi",
+        "Saf Python ve NumPy sonucunu önce eşleştir. Girdi oluşturma ve dönüştürme maliyetini ayrı ölç. Aynı shape ve dtype üzerinde ısınma ve tekrar yap, medyanı raporla."
+      ]
+    ],
+    "api": [
+      {
+        "name": "numpy.asarray",
+        "signature": "np.asarray(a, dtype=None, order=None) → ndarray",
+        "contract": "Listeyi diziye çevirir. Uyumlu ndarray verilirse kopyasız dönebilir.",
+        "example": "import numpy as np\nx = np.asarray([[1, 2], [3, 6]], dtype=np.float64)\nassert x.shape == (2, 2) and x.dtype == np.float64",
+        "edge": "Düzensiz satırlar 2B nümerik tablo oluşturmaz.",
+        "alternatives": "Bağımsız bellek gerekiyorsa np.array(a, copy=True).",
+        "url": "https://numpy.org/doc/stable/reference/generated/numpy.asarray.html",
+        "depth": "D1–D2"
+      },
+      {
+        "name": "numpy.mean ve numpy.std",
+        "signature": "np.mean(a, axis=None, dtype=None, keepdims=False)\nnp.std(a, axis=None, dtype=None, ddof=0, keepdims=False)",
+        "contract": "axis indirgenecek eksendir. X[N,D], axis=0 için [D] üretir. std, N−ddof bölenini kullanır.",
+        "example": "import numpy as np\nX = np.array([[1., 2.], [3., 6.]])\nassert X.mean(axis=0).tolist() == [2., 4.]\nassert X.std(axis=0).tolist() == [1., 2.]",
+        "edge": "N=0 için istatistik tanımsızdır. N≤ddof güvensiz payda verir.",
+        "alternatives": "NaN içeren veri için nanmean/nanstd ancak bu politika gerçekten isteniyorsa.",
+        "url": "https://numpy.org/doc/stable/reference/generated/numpy.std.html",
+        "depth": "D1–D2"
+      }
+    ],
+    "questions": [
+      {
+        "phase": "intuition",
+        "level": "E0",
+        "type": "Şekil tahmini",
+        "prompt": "X[3,2] için `X.mean(axis=0).shape` nedir?",
+        "answer": "(2,)",
+        "explain": "Örnek ekseni indirgenir."
+      },
+      {
+        "phase": "intuition",
+        "level": "E1",
+        "type": "Çıktı tahmini",
+        "prompt": "[1,3,5] ortalaması?",
+        "answer": "3",
+        "explain": "Toplamı örnek sayısına böl."
+      },
+      {
+        "phase": "intuition",
+        "level": "E1",
+        "type": "Çıktı tahmini",
+        "prompt": "μ=2, ölçek 2 ve x=8. Normalize değer?",
+        "answer": "3",
+        "explain": "(8−2)/2=3."
+      },
+      {
+        "phase": "intuition",
+        "level": "E1",
+        "type": "Çıktı tahmini",
+        "prompt": "Population varyansı [1,3] için kaç?",
+        "answer": "1",
+        "explain": "Kare farkların toplamı 2, bölen 2."
+      },
+      {
+        "phase": "micro",
+        "level": "E1",
+        "type": "Boşluk doldurma",
+        "prompt": "İndirgenen ekseni uzunluğu 1 olarak saklayan argüman?",
+        "answer": "keepdims",
+        "explain": "Boyut indirgemeden sonra açık kalır."
+      },
+      {
+        "phase": "micro",
+        "level": "E0",
+        "type": "Boşluk doldurma",
+        "prompt": "Population std için ddof değeri?",
+        "answer": "0",
+        "explain": "Bölen N−ddof."
+      },
+      {
+        "phase": "micro",
+        "level": "E2",
+        "type": "Şekil tahmini",
+        "prompt": "X=(6,4). mean(axis=0, keepdims=True).shape?",
+        "answer": "(1,4)",
+        "explain": "Örnek ekseni singleton kalır."
+      },
+      {
+        "phase": "micro",
+        "level": "E1",
+        "type": "Çoktan seçmeli",
+        "prompt": "Float64 seçimini hangi argüman belirler?",
+        "answer": "1",
+        "explain": "dtype temsil biçimidir.",
+        "options": [
+          "axis",
+          "dtype",
+          "ddof"
+        ]
+      },
+      {
+        "phase": "guided",
+        "level": "E2",
+        "type": "Kod sıralama",
+        "prompt": "A=train ortalama, B=train std, C=sıfır ölçeği düzelt, D=dönüşümü uygula. Sıra?",
+        "answer": "ABCD",
+        "explain": "İstatistik ve payda önce hazırlanır."
+      },
+      {
+        "phase": "independent",
+        "level": "E3",
+        "type": "Deney tasarımı",
+        "prompt": "Hız karşılaştırmasında hangi koşul olmalı?",
+        "answer": "1",
+        "explain": "İşi ve ölçüm koşullarını kontrol et.",
+        "options": [
+          "Yalnız tek zaman",
+          "Aynı shape, dtype ve tekrar koşulu",
+          "Yalnız CPU adı"
+        ]
+      },
+      {
+        "phase": "debug",
+        "level": "E2",
+        "type": "Hata ayıklama",
+        "prompt": "Sabit sütunda NaN var. En olası işlem?",
+        "answer": "0",
+        "explain": "Merkezlenen sabit sütunun std değeri 0’dır.",
+        "options": [
+          "0/0",
+          "Transpose",
+          "Çarpma"
+        ]
+      },
+      {
+        "phase": "mastery",
+        "level": "E2",
+        "type": "Şekil tahmini",
+        "prompt": "X[12,4] için mean(axis=1).shape?",
+        "answer": "(12,)",
+        "explain": "Her satır tek değere iner."
+      },
+      {
+        "phase": "mastery",
+        "level": "E2",
+        "type": "Doğru/Yanlış",
+        "prompt": "Validation’u kendi ortalamasıyla normalleştirmek train dönüşümünü aynen uygular.",
+        "answer": "1",
+        "explain": "Validation’dan yeni parametre çıkarır.",
+        "options": [
+          "Doğru",
+          "Yanlış"
+        ]
+      },
+      {
+        "phase": "mastery",
+        "level": "E3",
+        "type": "Hata ayıklama",
+        "prompt": "Tek satır train’de hangi sınırı test edersin?",
+        "answer": "0",
+        "explain": "Tek satırda bütün özelliklerin ölçeği sıfır çıkar.",
+        "options": [
+          "Sonluluk ve shape",
+          "Her özellik 1 olmalı",
+          "Ortalama daima 1"
+        ]
+      }
+    ],
     "exercises": [
       {
         "title": "Sütun merkezleme · Python",
@@ -206,7 +1504,9 @@
         "solution": "def center(rows):\n    if not rows:\n        return []\n    means = [sum(column) / len(rows) for column in zip(*rows)]\n    return [[value - mean for value, mean in zip(row, means)] for row in rows]\n",
         "tests": "assert center([[1, 5], [3, 5]]) == [[-1, 0], [1, 0]]\nassert center([[1, 2]]) == [[0, 0]]\nassert center([]) == []\n",
         "hint": "zip(*rows) her sütunu bir araya getirir.",
-        "engine": "python"
+        "engine": "python",
+        "phase": "guided",
+        "level": "E2"
       },
       {
         "title": "Z-score · NumPy",
@@ -215,9 +1515,80 @@
         "solution": "import numpy as np\ndef standardize(x):\n    spread = x.std(axis=0)\n    safe_spread = np.where(spread == 0, 1, spread)\n    return (x - x.mean(axis=0)) / safe_spread\n",
         "tests": "import ast\nassert not any(isinstance(n, (ast.For, ast.While, ast.comprehension))\n               for n in ast.walk(ast.parse(student_source))), \"NumPy işlemleri kullan.\"\nx = np.array([[1., 5., -4.], [3., 5., -2.]])\ny = standardize(x)\nassert y.shape == x.shape\nnp.testing.assert_allclose(y, [[-1, 0, -1], [1, 0, 1]], atol=1e-7)\nnp.testing.assert_allclose(standardize(np.ones((3, 4))), 0)\n",
         "hint": "mean ve std için axis=0. np.where ile ölçeği güvenli hale getir.",
-        "engine": "numpy"
+        "engine": "numpy",
+        "phase": "independent",
+        "level": "E3"
+      },
+      {
+        "phase": "micro",
+        "level": "E1",
+        "engine": "numpy",
+        "title": "Ekseni koruyan ortalama",
+        "prompt": "X[N,D] için shape [1,D] olacak sütun ortalamasını üret. En az bir satır vardır.",
+        "starter": "import numpy as np\ndef mean_row(X):\n    raise NotImplementedError\n",
+        "solution": "import numpy as np\ndef mean_row(X):\n    return np.mean(X, axis=0, keepdims=True)\n",
+        "tests": "X = np.array([[1., 3.], [3., 7.]])\nactual = mean_row(X)\nnp.testing.assert_allclose(actual, [[2., 5.]])\nassert actual.shape == (1, 2)\n",
+        "hints": [
+          "keepdims boyut bilgisini korur."
+        ]
+      },
+      {
+        "phase": "debug",
+        "level": "E2",
+        "engine": "numpy",
+        "title": "Sıfır ölçeği düzelt",
+        "prompt": "Standartlaştırma sabit özelliklerde sonlu olmalı ve girdi değişmemeli.",
+        "starter": "import numpy as np\ndef standardize(X):\n    return (X - X.mean(axis=0)) / X.std(axis=0)\n",
+        "solution": "import numpy as np\ndef standardize(X):\n    mean = X.mean(axis=0)\n    std = X.std(axis=0)\n    return (X - mean) / np.where(std == 0, 1.0, std)\n",
+        "tests": "X = np.array([[1., 5.], [3., 5.]])\nactual = standardize(X)\nnp.testing.assert_allclose(actual, [[-1., 0.], [1., 0.]])\nnp.testing.assert_array_equal(X, [[1., 5.], [3., 5.]])\nassert np.isfinite(actual).all()\n",
+        "hints": [
+          "Bölmeden önce paydanın sıfır olduğu hücrelere 1 seç."
+        ]
+      },
+      {
+        "phase": "project",
+        "level": "E3",
+        "engine": "numpy",
+        "title": "Fit ve transform’u ayır",
+        "prompt": "Train’den float64 özellik ortalama ve ölçek hesapla. Train ve valid aynı dönüşümü alsın. Boş train ValueError, boş valid shape’ini korusun.",
+        "starter": "import numpy as np\ndef fit_and_apply(train, valid):\n    raise NotImplementedError\n",
+        "solution": "import numpy as np\ndef fit_and_apply(train, valid):\n    train = np.asarray(train, dtype=np.float64)\n    valid = np.asarray(valid, dtype=np.float64)\n    if len(train) == 0:\n        raise ValueError(\"Eğitim verisi boş.\")\n    mean = train.mean(axis=0)\n    std = train.std(axis=0)\n    scale = np.where(std == 0, 1.0, std)\n    return (train - mean) / scale, (valid - mean) / scale\n",
+        "tests": "train = np.array([[1, 7], [3, 7]], dtype=np.int32)\nvalid = np.array([[5, 10]])\na, b = fit_and_apply(train, valid)\nnp.testing.assert_allclose(a, [[-1., 0.], [1., 0.]])\nnp.testing.assert_allclose(b, [[3., 3.]])\nassert a.dtype == b.dtype == np.float64\nassert fit_and_apply(train, np.empty((0, 2)))[1].shape == (0, 2)\ntry:\n    fit_and_apply(np.empty((0, 2)), valid)\nexcept ValueError:\n    pass\nelse:\n    raise AssertionError(\"Boş eğitim bölmesi reddedilmeli.\")\n",
+        "hints": [
+          "İstatistikler yalnız train’den hesaplanır."
+        ]
       }
-    ]
+    ],
+    "project": "Küçük bir train ve validation üzerinde aynı standardizasyonu Python döngüsü ve NumPy ile yap. Doğruluğu gösterdikten sonra süreyi ölç.",
+    "tasks": [
+      "Train ve validation şekillerini yaz.",
+      "Sabit özellik, tek örnek ve boş validation’ı sına.",
+      "Shape, dtype, ısınma ve ölçüm tekrarlarını kaydet."
+    ],
+    "engineering": [
+      "Kayan nokta çıktısını toleransla karşılaştır ve shape’i ayrıca doğrula.",
+      "CSV okuma ve ndarray dönüşümünü benchmark’tan ayrı raporla."
+    ],
+    "takeaways": [
+      "Örnek eksenini indirgersen özellik istatistikleri kalır.",
+      "Boşluk, sıfır ölçek ve dtype için politika seç.",
+      "Fit yalnız train’e bakar."
+    ],
+    "references": [
+      {
+        "title": "NumPy · Yayınlama",
+        "url": "https://numpy.org/doc/stable/user/basics.broadcasting.html"
+      },
+      {
+        "title": "NumPy · İstatistik",
+        "url": "https://numpy.org/doc/stable/reference/routines.statistics.html"
+      },
+      {
+        "title": "Scikit-learn · Veri sızıntısı",
+        "url": "https://scikit-learn.org/stable/common_pitfalls.html"
+      }
+    ],
+    "review": "Döngü ve vektörize uygulamaları aynı girdide timeit ile ölç. İlk çağrı ve tekrarlar için ayrı değer raporla."
   },
   "2.1": {
     "title": "Scalar, vector, matrix ve tensor shape",
@@ -227,21 +1598,202 @@
       "Python dizisi ve tensor çıktısını karşılaştır.",
       "torch.stack ile yeni bir eksen oluştur."
     ],
-    "sections": [
+    "prior": [
+      "1.5"
+    ],
+    "refresh": "Bir 3×2 NumPy dizisinde örnek ve özellik eksenlerini ayır. Üç vektörü grup olarak yaz ve tek bir vektörle temsil edilen örnekten farkını gözlemle.",
+    "scenario": "Bir sınıflandırıcının tek örnek, batch ve görüntü girdileri birbirine benzeyebilir. Yanlış ekseni indirgemeden önce shape sözleşmesini yaz ve katman girdisini küçük sayılarla doğrula.",
+    "intuition": [
       [
-        "Rank, shape ve numel",
-        "Bir skalerin shape’i (), üç elemanlı bir vektörün shape’i (3,), iki satır üç sütunlu matrisin shape’i (2,3) olur. Rank, eksen sayısıdır. Tüm eksen boyutlarının çarpımı numel’ı verir. Sıfır uzunluklu eksen numel’ı sıfır yapar."
+        "Skaler",
+        "shape (), rank 0, numel 1."
       ],
       [
-        "stack API sözleşmesi",
-        "torch.stack(tensors, dim=0) aynı shape’teki tensor’ları yeni bir eksende birleştirir. Her örnek (D,) ise B örneği dim=0 üzerinde stack etmek (B,D) üretir."
+        "Tek örnek",
+        "[7,8,9] shape (3,), rank 1."
+      ],
+      [
+        "Tek örnekli grup",
+        "[[7,8,9]] shape (1,3), rank 2. Örnek ekseni korunur."
+      ],
+      [
+        "Boş grup",
+        "shape (0,3), rank 2, numel 0. Özellik sözleşmesi korunabilir."
       ]
     ],
-    "question": "(4, 3, 2) shape’li bir tensor kaç eleman içerir?",
-    "answer": "24",
-    "reasoning": "4 × 3 × 2 = 24.",
-    "project": "Dört RGB pikseli iki satırlı görüntü oluşturacak şekilde grupla. HWC ve CHW şekillerindeki her ekseni adlandır. Her iki düzende numel değerini karşılaştır.",
-    "review": "B=1 ile çalışan bir modelde squeeze() hangi eksenleri kaldırır? Batch eksenini koruyan biçimi araştır.",
+    "sections": [
+      [
+        "Rank, shape ve eleman sayısı",
+        "Rank eksen sayısıdır. shape her eksenin uzunluğunu sıralar. numel = ∏ᵢ shape[i]. Rank 0 için boş çarpım 1. Bir eksen uzunluğu 0 ise toplam eleman 0."
+      ],
+      [
+        "Tensor sözleşmesi",
+        "Bir RGB görüntü HWC=(H,W,3) veya CHW=(3,H,W) olabilir. PyTorch görsel batch’lerinde çoğu kez NCHW=(N,3,H,W) kullanılır. Eksen sırasını değiştirmek şekli yorumlayan her kodu etkiler."
+      ],
+      [
+        "Batch oluşturma",
+        "stack yeni eksen açar ve bütün girişlerin shape’i aynı olmalı. x,y∈ℝ^D için stack dim=0 → (2,D); dim=1 → (D,2). cat ise mevcut ekseni uzatır ve Ünite 4’te ayrıntılı incelenir."
+      ],
+      [
+        "Bir elemanı sayıya çevirme",
+        "item yalnız tek elemanlı tensorda çalışır. Çıktı Python sayısıdır. Kayan nokta tensor’unu item ile metrik olarak yazdırmak uygun olabilir. Eğitilebilir kaybı bu sayıya çevirip graf üzerinde kullanmaya çalışma."
+      ]
+    ],
+    "api": [
+      {
+        "name": "Tensor.dim, shape ve numel",
+        "signature": "x.dim() → int\nx.shape → torch.Size\nx.numel() → int",
+        "contract": "dim = len(shape), numel eksen boyutlarının çarpımıdır.",
+        "example": "import torch\nx = torch.zeros(2, 3)\nassert (x.dim(), tuple(x.shape), x.numel()) == (2, (2, 3), 6)",
+        "edge": "Boş shape ile boş veri farklıdır. torch.tensor(1) tek eleman taşır.",
+        "alternatives": "Python scalar’ın shape’i için önce açık tensor dönüşümü yap.",
+        "url": "https://docs.pytorch.org/docs/stable/generated/torch.Tensor.numel.html",
+        "depth": "D1–D2"
+      },
+      {
+        "name": "torch.stack",
+        "signature": "torch.stack(tensors, dim=0, *, out=None) → Tensor",
+        "contract": "Eşit şekilli K tensor’un arasına yeni bir eksen ekler. rank r → r+1.",
+        "example": "import torch\nx = torch.tensor([1, 2])\ny = torch.tensor([3, 4])\nassert torch.stack((x, y), dim=1).tolist() == [[1, 3], [2, 4]]",
+        "edge": "Boş tensor listesi veya farklı shape’ler hata verir. Tek girişle de yeni eksen oluşur.",
+        "alternatives": "cat var olan ekseni uzatır.",
+        "url": "https://docs.pytorch.org/docs/stable/generated/torch.stack.html",
+        "depth": "D1–D2"
+      }
+    ],
+    "questions": [
+      {
+        "phase": "intuition",
+        "level": "E0",
+        "type": "Şekil tahmini",
+        "prompt": "Tek skalerin shape’i nedir?",
+        "answer": "()",
+        "explain": "Rank 0’dır."
+      },
+      {
+        "phase": "intuition",
+        "level": "E0",
+        "type": "Çıktı tahmini",
+        "prompt": "(4,3,2) kaç eleman?",
+        "answer": "24",
+        "explain": "Boyutları çarp."
+      },
+      {
+        "phase": "intuition",
+        "level": "E1",
+        "type": "Çıktı tahmini",
+        "prompt": "(2,0,5) kaç eleman?",
+        "answer": "0",
+        "explain": "Bir eksen uzunluğu 0."
+      },
+      {
+        "phase": "intuition",
+        "level": "E1",
+        "type": "Şekil tahmini",
+        "prompt": "[7,8,9] shape’i?",
+        "answer": "(3,)",
+        "explain": "Tek eksen var."
+      },
+      {
+        "phase": "micro",
+        "level": "E0",
+        "type": "Boşluk doldurma",
+        "prompt": "Toplam eleman sayısı için x.___() kullan.",
+        "answer": "numel",
+        "explain": "dim eksen sayısıdır."
+      },
+      {
+        "phase": "micro",
+        "level": "E1",
+        "type": "Doğru/Yanlış",
+        "prompt": "Tek örnekli batch mutlaka rank 1’dir.",
+        "answer": "1",
+        "explain": "[1,D] iki eksen taşır.",
+        "options": [
+          "Doğru",
+          "Yanlış"
+        ]
+      },
+      {
+        "phase": "micro",
+        "level": "E1",
+        "type": "Şekil tahmini",
+        "prompt": "Üç (2,4) tensor’u dim=0 ile stack edersen?",
+        "answer": "(3,2,4)",
+        "explain": "Yeni eksen en başa gelir."
+      },
+      {
+        "phase": "micro",
+        "level": "E1",
+        "type": "Şekil tahmini",
+        "prompt": "Üç (2,4) tensor’u dim=-1 ile stack edersen?",
+        "answer": "(2,4,3)",
+        "explain": "Yeni eksen en sona gelir."
+      },
+      {
+        "phase": "micro",
+        "level": "E1",
+        "type": "Çoktan seçmeli",
+        "prompt": "Tensor’dan bir Python sayısı almak için tensor ne taşır? ",
+        "answer": "1",
+        "explain": "item tek eleman koşuluna bağlıdır.",
+        "options": [
+          "0 eleman",
+          "Tam bir eleman",
+          "En az iki eleman"
+        ]
+      },
+      {
+        "phase": "guided",
+        "level": "E2",
+        "type": "Çıktı tahmini",
+        "prompt": "shape (1,3,2,4) NCHW. Kanal sayısı kaç?",
+        "answer": "3",
+        "explain": "C ikinci eksendir."
+      },
+      {
+        "phase": "debug",
+        "level": "E2",
+        "type": "Hata ayıklama",
+        "prompt": "İki tensor shape’i (2,3) ve (2,4). Stack hatasının nedeni? ",
+        "answer": "1",
+        "explain": "Stack şekillerin eşitliğini ister.",
+        "options": [
+          "dtype zorunlu float",
+          "Giriş şekilleri farklı",
+          "dim=0 yasak"
+        ]
+      },
+      {
+        "phase": "mastery",
+        "level": "E2",
+        "type": "Şekil tahmini",
+        "prompt": "Dört CHW görüntü, C=3 H=2 W=5 ile batch shape?",
+        "answer": "(4,3,2,5)",
+        "explain": "Örnek eksenini en başa koy."
+      },
+      {
+        "phase": "mastery",
+        "level": "E2",
+        "type": "Çıktı tahmini",
+        "prompt": "Rank 0 tensor’un numel değeri?",
+        "answer": "1",
+        "explain": "Boş çarpım."
+      },
+      {
+        "phase": "mastery",
+        "level": "E3",
+        "type": "Hata ayıklama",
+        "prompt": "N=1 iken model batch’i kaybediyor. Hangi regresyonu eklersin?",
+        "answer": "1",
+        "explain": "Singleton eksen özel durumu yakalanır.",
+        "options": [
+          "Yalnız N=8 testi",
+          "N=1 çıktısında batch ekseni kontrolü",
+          "Yalnız dtype testi"
+        ]
+      }
+    ],
     "exercises": [
       {
         "title": "Shape’ten eleman sayısı",
@@ -250,7 +1802,9 @@
         "solution": "def numel(shape):\n    answer = 1\n    for size in shape:\n        answer *= size\n    return answer\n",
         "tests": "assert numel(()) == 1\nassert numel((4, 3, 2)) == 24\nassert numel((2, 0, 5)) == 0\n",
         "hint": "Boş çarpımın başlangıç değeri 1’dir.",
-        "engine": "python"
+        "engine": "python",
+        "phase": "guided",
+        "level": "E2"
       },
       {
         "title": "İki feature vektörünü batch yap",
@@ -259,9 +1813,93 @@
         "solution": "import torch\ndef make_batch(a, b):\n    return torch.stack((a, b), dim=0)\n",
         "tests": "a = torch.tensor([1, 2, 3])\nb = torch.tensor([4, 5, 6])\nout = make_batch(a, b)\nassert out.shape == (2, 3)\nassert torch.equal(out, torch.tensor([[1, 2, 3], [4, 5, 6]]))\nassert make_batch(torch.empty(0), torch.empty(0)).shape == (2,0)\n",
         "hint": "Yeni bir batch ekseni gerekiyorsa torch.stack kullan.",
-        "engine": "torch"
+        "engine": "torch",
+        "phase": "guided",
+        "level": "E2"
+      },
+      {
+        "phase": "micro",
+        "level": "E1",
+        "engine": "torch",
+        "title": "Tensor sözleşmesini çıkar",
+        "prompt": "(rank, shape tuple, eleman sayısı) döndür. Skaler ve boş tensorda doğru olmalı.",
+        "starter": "import torch\n\ndef describe(x):\n    raise NotImplementedError\n",
+        "solution": "import torch\n\ndef describe(x):\n    return x.dim(), tuple(x.shape), x.numel()\n",
+        "tests": "assert describe(torch.tensor(8)) == (0, (), 1)\nassert describe(torch.empty(0, 3)) == (2, (0, 3), 0)\nassert describe(torch.zeros(2, 3, 1)) == (3, (2, 3, 1), 6)\n",
+        "hints": [
+          "Rank eksen uzunluğu değil eksen sayısıdır."
+        ]
+      },
+      {
+        "phase": "independent",
+        "level": "E2",
+        "engine": "torch",
+        "title": "İki kanalın düzenini seç",
+        "prompt": "a ve b eş shape’li 1B tensor’lar. orientation=row için iki satır, column için iki sütun üret.",
+        "starter": "import torch\n\ndef channels(a, b, orientation):\n    raise NotImplementedError\n",
+        "solution": "import torch\n\ndef channels(a, b, orientation):\n    dim = {\"row\": 0, \"column\": 1}[orientation]\n    return torch.stack((a, b), dim=dim)\n",
+        "tests": "a, b = torch.tensor([1, 2, 3]), torch.tensor([4, 5, 6])\nassert channels(a, b, \"row\").tolist() == [[1, 2, 3], [4, 5, 6]]\nassert channels(a, b, \"column\").tolist() == [[1, 4], [2, 5], [3, 6]]\n",
+        "hints": [
+          "Yeni kanal eksenini dim ile konumlandır."
+        ]
+      },
+      {
+        "phase": "debug",
+        "level": "E2",
+        "engine": "torch",
+        "title": "Yanlış eksende stack hatasını düzelt",
+        "prompt": "Her pikselin R,G,B değerleri son eksende olsun. r, g, b şekli [H,W].",
+        "starter": "import torch\ndef to_hwc(r, g, b):\n    return torch.stack((r, g, b), dim=0)\n",
+        "solution": "import torch\ndef to_hwc(r, g, b):\n    return torch.stack((r, g, b), dim=-1)\n",
+        "tests": "r, g, b = torch.full((2, 4), 2), torch.full((2, 4), 7), torch.full((2, 4), 9)\nx = to_hwc(r, g, b)\nassert x.shape == (2, 4, 3)\nassert x[1, 3].tolist() == [2, 7, 9]\n",
+        "hints": [
+          "Negatif eksen son konumu ifade edebilir."
+        ]
+      },
+      {
+        "phase": "project",
+        "level": "E3",
+        "engine": "torch",
+        "title": "RGB batch paketle",
+        "prompt": "Her görüntünün üç [H,W] kanalını CHW olarak birleştir, sonra N görüntüyü NCHW olarak paketle. Girdi en az bir görüntü içerir.",
+        "starter": "import torch\n\ndef pack(images):\n    raise NotImplementedError\n",
+        "solution": "import torch\n\ndef pack(images):\n    return torch.stack([torch.stack(channels) for channels in images])\n",
+        "tests": "images = [[torch.full((2,4), n*3+c) for c in range(3)] for n in range(2)]\nbatch = pack(images)\nassert batch.shape == (2, 3, 2, 4)\nassert batch[1, 2, 1, 3].item() == 5\nassert pack(images[:1]).shape == (1, 3, 2, 4)\n",
+        "hints": [
+          "Önce kanalları, sonra görüntüleri ayrı stack çağrılarıyla birleştir."
+        ]
       }
-    ]
+    ],
+    "project": "RGB kanallarından NCHW batch oluştur. HWC ve CHW’de aynı pikseli ayrı indekslerle işaretle.",
+    "tasks": [
+      "N=1 ve N=2 örneklerini sına.",
+      "R, G ve B’ye farklı sabit değerler ver.",
+      "Bir pikselin adresini iki düzende de yorumla."
+    ],
+    "engineering": [
+      "Shape yorumlarını çağrının yanında tut.",
+      "Örnek ve kanal sayısını farklı seç, yanlış eksen eşit boyutlarla saklanmasın."
+    ],
+    "takeaways": [
+      "Rank varyasyonu eksen sayısına bakar.",
+      "Stack yeni eksen ekler.",
+      "Numel shape boyutlarının çarpımıdır."
+    ],
+    "references": [
+      {
+        "title": "PyTorch · Tensor’lar",
+        "url": "https://docs.pytorch.org/docs/stable/generated/torch.Tensor.html"
+      },
+      {
+        "title": "PyTorch · stack",
+        "url": "https://docs.pytorch.org/docs/stable/generated/torch.stack.html"
+      },
+      {
+        "title": "Türkçe temel bilgiler",
+        "url": "./sources/pytorch-tr.html#tensorlar"
+      }
+    ],
+    "review": "B=1 ile çalışan bir modelde squeeze() hangi eksenleri kaldırır? Batch eksenini koruyan biçimi araştır."
   },
   "2.2": {
     "title": "Tensor oluşturma ve bellek paylaşımı",
@@ -270,21 +1908,179 @@
       "Amacına uygun oluşturma fonksiyonunu seç.",
       "NumPy dizisiyle tensor arasındaki bellek paylaşımını sına."
     ],
-    "sections": [
+    "prior": [
+      "1.1",
+      "2.1"
+    ],
+    "refresh": "Bir view ve bağımsız kopyayı kendi değeriyle test et. 0 uzunluklu boyutta bir şekil sözleşmesi yaz.",
+    "scenario": "Bir sensör batch’i için veri tamponu, işleme maskesi ve sabit test sinyali üret. NumPy dizisini PyTorch’a verirken aynı depolamayı kullanmanın hangi etkileri olduğunu deneyle doğrula.",
+    "intuition": [
       [
-        "Sabit ve başlatılmamış değerler",
-        "`torch.zeros`, `ones` ve `full` belirli başlangıç değerleri üretir. `empty` bir alan ayırır fakat değerleri başlatmaz. Okumadan önce her elemana değer yaz."
+        "torch.full((2,3),7)",
+        "2×3 şekil, altı adet 7 ve toplam 42."
       ],
       [
-        "Mevcut veriden oluşturma",
-        "`torch.tensor` veriyi kopyalar. `torch.as_tensor`, uygun dtype ve device ile bellek paylaşabilir. Uyumlu bir CPU NumPy dizisinde `torch.from_numpy` aynı belleğe bakar. Dönüştürdükten sonra bir tarafı değiştirerek ilişkiyi doğrula."
+        "Tensor ve NumPy bellek paylaşımı",
+        "Uygun CPU ndarray’i as_tensor ile çevirirsen bir taraftaki yazı diğerine yansıyabilir."
+      ],
+      [
+        "empty tamponu",
+        "Shape ve dtype belli. Okumadan önce her hücreyi yaz."
       ]
     ],
-    "question": "`torch.full((2, 3), 7)` içindeki değerlerin toplamı kaçtır?",
-    "answer": "42",
-    "reasoning": "Altı elemanın her biri 7 olduğu için toplam 42’dir.",
-    "project": "Bir görüntü batch’i için sıfırlarla başlangıç tamponu, birlerle maske ve 255 ile dolu bir test girdisi oluştur. Shape ile dtype’ı üretim anında belirt.",
-    "review": "Kaynak dizinin sonradan değiştirilmesi hangi durumda tensor’ı değiştirir?",
+    "sections": [
+      [
+        "Mevcut veri ve yeni tensor",
+        "torch.tensor veriyi kopyalar. torch.as_tensor tensor veya ndarray ile dtype ve device uyumluysa veri paylaşabilir. torch.from_numpy uygun CPU ndarray’i aynı depolamaya bağlar."
+      ],
+      [
+        "Başlatma politikası",
+        "zeros ve ones verilen şekli sırasıyla 0 ve 1 ile doldurur. full doldurma değerini alır. empty bellek ayırır, nihai değer garanti etmez. Başlatılmamış elemanı model girdisi olarak kullanma."
+      ],
+      [
+        "dtype çıkarımı",
+        "torch.tensor([1,2]) tamsayı, torch.tensor([1.,2.]) varsayılan kayan nokta tipinde. full fill_value üzerinden dtype çıkarabilir. Deney sözleşmesinde dtype ve device açık seçilebilir."
+      ],
+      [
+        "Sahiplik sınırı",
+        "Kopya bağımsızlık sağlar. Paylaşım büyük veriyi tekrar kopyalamayı önleyebilir. Read-only NumPy verisine PyTorch üzerinden yazma. NumPy görüntüsünde negatif stride varsa kopya gerekebilir. CPU verisini farklı aygıta taşımak kopyalama gerektirir."
+      ]
+    ],
+    "api": [
+      {
+        "name": "torch.tensor · as_tensor · from_numpy",
+        "signature": "torch.tensor(data, *, dtype=None, device=None)\ntorch.as_tensor(data, dtype=None, device=None)\ntorch.from_numpy(ndarray)",
+        "contract": "Shape veri yapısından gelir. tensor kopyalar. Diğerleri desteklenen bellek düzeninde paylaşabilir.",
+        "example": "import numpy as np\nimport torch\nsource = np.array([1, 2])\nshared = torch.as_tensor(source)\ncopied = torch.tensor(source)\nsource[0] = 8\nassert shared[0].item() == 8 and copied[0].item() == 1",
+        "edge": "Aygıt ya da dtype değişikliği kopyalamaya neden olabilir. Negatif NumPy stride’ı önce düzelt.",
+        "alternatives": "Aynı dizi değiştirilecekse bağımsız kopya tercih et.",
+        "url": "https://docs.pytorch.org/docs/stable/generated/torch.as_tensor.html",
+        "depth": "D1–D2"
+      },
+      {
+        "name": "torch.zeros · ones · empty · full",
+        "signature": "torch.zeros(*size, dtype=None, device=None)\ntorch.ones(*size, dtype=None, device=None)\ntorch.empty(*size, dtype=None, device=None)\ntorch.full(size, fill_value, *, dtype=None, device=None)",
+        "contract": "Her fonksiyon verilen size ile tensor ayırır. İlk, ikinci ve dördüncü başlatır. empty çıktı gözlemlenmeden doldurulmalı.",
+        "example": "import torch\nx = torch.full((2, 3), 7, dtype=torch.int32)\nassert x.shape == (2, 3) and x.sum().item() == 42",
+        "edge": "Sıfır boyut geçerli, negatif boyut geçersiz. empty değerlerini varsayma.",
+        "alternatives": "Mevcut tensor sözleşmesini kopyalamak için *_like fonksiyonlarına bak.",
+        "url": "https://docs.pytorch.org/docs/stable/generated/torch.full.html",
+        "depth": "D1–D2"
+      }
+    ],
+    "questions": [
+      {
+        "phase": "intuition",
+        "level": "E0",
+        "type": "Çıktı tahmini",
+        "prompt": "torch.full((2,3),7) toplamı?",
+        "answer": "42",
+        "explain": "Altı adet 7."
+      },
+      {
+        "phase": "intuition",
+        "level": "E1",
+        "type": "Şekil tahmini",
+        "prompt": "torch.zeros(4,0,2).shape?",
+        "answer": "(4,0,2)",
+        "explain": "Sıfır boyut mümkündür."
+      },
+      {
+        "phase": "intuition",
+        "level": "E1",
+        "type": "Doğru/Yanlış",
+        "prompt": "empty ile ayrılan tensor’daki bütün sayıların 0 olması garanti.",
+        "answer": "1",
+        "explain": "Arabellek başlatılmaz.",
+        "options": [
+          "Doğru",
+          "Yanlış"
+        ]
+      },
+      {
+        "phase": "micro",
+        "level": "E1",
+        "type": "Boşluk doldurma",
+        "prompt": "Bir shape ve fill_value alıp her hücreyi dolduran torch fonksiyonu?",
+        "answer": "full",
+        "explain": "Shape’i size argümanı olarak alır."
+      },
+      {
+        "phase": "micro",
+        "level": "E1",
+        "type": "Çoktan seçmeli",
+        "prompt": "NumPy verisini kesin bağımsızlaştırmak için hangisini kullanırsın?",
+        "answer": "1",
+        "explain": "tensor veriyi kopyalar.",
+        "options": [
+          "as_tensor",
+          "tensor",
+          "from_numpy"
+        ]
+      },
+      {
+        "phase": "micro",
+        "level": "E1",
+        "type": "Kavramsal soru",
+        "prompt": "Uyumlu ndarray ve from_numpy arasında mutasyon paylaşılabilir mi?",
+        "answer": "0",
+        "explain": "CPU arabelleği ortaktır.",
+        "options": [
+          "Evet",
+          "Hayır"
+        ]
+      },
+      {
+        "phase": "micro",
+        "level": "E2",
+        "type": "Çoktan seçmeli",
+        "prompt": "float32 çıktı için hangi anahtar?",
+        "answer": "1",
+        "explain": "dtype sayısal temsili seçer.",
+        "options": [
+          "device",
+          "dtype",
+          "layout"
+        ]
+      },
+      {
+        "phase": "debug",
+        "level": "E2",
+        "type": "Hata ayıklama",
+        "prompt": "İlk denemede empty sıfır verdi. Bütün girdilere güvenebilir misin?",
+        "answer": "1",
+        "explain": "Bellek yeniden kullanımına göre değer değişebilir.",
+        "options": [
+          "Evet",
+          "Hayır"
+        ]
+      },
+      {
+        "phase": "mastery",
+        "level": "E2",
+        "type": "Kavramsal soru",
+        "prompt": "Aynı dtype’ta CPU ndarray’i GPU’ya taşıyan bir tensor CPU belleğini paylaşabilir mi?",
+        "answer": "1",
+        "explain": "Aygıt belleği farklı.",
+        "options": [
+          "Evet",
+          "Hayır"
+        ]
+      },
+      {
+        "phase": "mastery",
+        "level": "E3",
+        "type": "Deney tasarımı",
+        "prompt": "Kopya davranışını doğrulamak için hangi test?",
+        "answer": "1",
+        "explain": "Paylaşım değer değişimi ile sınanır.",
+        "options": [
+          "Yalnız dtype eşitliği",
+          "Kaynağa yaz ve çıktıyı kontrol et",
+          "Yalnız shape"
+        ]
+      }
+    ],
     "exercises": [
       {
         "title": "Sabit değerli matris",
@@ -293,7 +2089,9 @@
         "engine": "numpy",
         "starter": "import numpy as np\n\ndef filled(rows, cols, v):\n    raise NotImplementedError\n",
         "solution": "import numpy as np\n\ndef filled(rows, cols, v):\n    return np.full((rows, cols), v)\n",
-        "tests": "assert filled(2, 3, 7).tolist() == [[7, 7, 7], [7, 7, 7]]\nassert filled(0, 2, -1).shape == (0, 2)\nassert filled(1, 1, 0.5).item() == 0.5\n"
+        "tests": "assert filled(2, 3, 7).tolist() == [[7, 7, 7], [7, 7, 7]]\nassert filled(0, 2, -1).shape == (0, 2)\nassert filled(1, 1, 0.5).item() == 0.5\n",
+        "phase": "guided",
+        "level": "E2"
       },
       {
         "title": "Paylaşılan görünüm ve kopya",
@@ -302,9 +2100,89 @@
         "engine": "torch",
         "starter": "import torch\n\ndef convert(a):\n    raise NotImplementedError\n",
         "solution": "import torch\n\ndef convert(a):\n    return torch.from_numpy(a), torch.tensor(a)\n",
-        "tests": "import numpy as np\na = np.array([2, 3], dtype=np.int64)\nshared, copied = convert(a)\na[0] = 9\nassert shared.tolist() == [9, 3]\nassert copied.tolist() == [2, 3]\nshared[1] = 11\nassert a.tolist() == [9, 11]\n"
+        "tests": "import numpy as np\na = np.array([2, 3], dtype=np.int64)\nshared, copied = convert(a)\na[0] = 9\nassert shared.tolist() == [9, 3]\nassert copied.tolist() == [2, 3]\nshared[1] = 11\nassert a.tolist() == [9, 11]\n",
+        "phase": "guided",
+        "level": "E2"
+      },
+      {
+        "phase": "micro",
+        "level": "E1",
+        "engine": "torch",
+        "title": "Başlatılmış sinyal tamponu",
+        "prompt": "(N,D) boyutunda value ile dolu float32 tensor üret.",
+        "starter": "import torch\n\ndef buffer(n, d, value):\n    raise NotImplementedError\n",
+        "solution": "import torch\n\ndef buffer(n, d, value):\n    return torch.full((n, d), value, dtype=torch.float32)\n",
+        "tests": "x = buffer(3, 2, -2)\nassert x.shape == (3, 2) and x.dtype == torch.float32\nassert x.tolist() == [[-2., -2.]] * 3\nassert buffer(0, 2, 7).shape == (0, 2)\n",
+        "hints": [
+          "full için şekli tek tuple olarak ver."
+        ]
+      },
+      {
+        "phase": "independent",
+        "level": "E2",
+        "engine": "torch",
+        "title": "Kopya ve görünüm seçimi",
+        "prompt": "a uyumlu CPU NumPy dizisi. share=True için paylaşımlı, false için bağımsız tensor döndür.",
+        "starter": "import torch\n\ndef convert_array(a, share):\n    raise NotImplementedError\n",
+        "solution": "import torch\n\ndef convert_array(a, share):\n    return torch.as_tensor(a) if share else torch.tensor(a)\n",
+        "tests": "import numpy as np\na = np.array([1, 4])\nshared = convert_array(a, True)\ncopied = convert_array(a, False)\na[0] = 13\nassert shared.tolist() == [13, 4] and copied.tolist() == [1, 4]\n",
+        "hints": [
+          "Paylaşım için as_tensor, kopya için tensor."
+        ]
+      },
+      {
+        "phase": "debug",
+        "level": "E2",
+        "engine": "torch",
+        "title": "Başlatılmamış maskeyi düzelt",
+        "prompt": "Maskenin bütün değerleri False olsun. Şekil [N,D], dtype bool.",
+        "starter": "import torch\ndef mask(n, d):\n    return torch.empty((n, d), dtype=torch.bool)\n",
+        "solution": "import torch\ndef mask(n, d):\n    return torch.zeros((n, d), dtype=torch.bool)\n",
+        "tests": "x = mask(9, 7)\nassert x.shape == (9, 7) and x.dtype == torch.bool\nassert not bool(x.any())\nassert mask(0, 7).shape == (0, 7)\nassert \"empty\" not in student_source, \"Arabelleği başlatan işlem kullan.\"\n",
+        "hints": [
+          "empty başlatmaz."
+        ]
+      },
+      {
+        "phase": "project",
+        "level": "E3",
+        "engine": "torch",
+        "title": "Sensör batch başlangıcı",
+        "prompt": "(batch, mask, default) döndür. batch float32 sıfır, mask bool bir, default float32 verilen fill ile dolu. Her biri [N,D].",
+        "starter": "import torch\n\ndef initialize(n, d, fill):\n    raise NotImplementedError\n",
+        "solution": "import torch\n\ndef initialize(n, d, fill):\n    return torch.zeros((n,d)), torch.ones((n,d), dtype=torch.bool), torch.full((n,d), fill, dtype=torch.float32)\n",
+        "tests": "x, mask, baseline = initialize(3, 2, 4.5)\nassert x.dtype == baseline.dtype == torch.float32 and mask.dtype == torch.bool\nassert x.tolist() == [[0., 0.]] * 3 and mask.all()\nassert baseline.tolist() == [[4.5, 4.5]] * 3\nx[0,0] = 99\nassert baseline[0,0].item() == 4.5\n",
+        "hints": [
+          "Her tampon için başlangıç değerini ve dtype’ı açık belirt."
+        ]
       }
-    ]
+    ],
+    "project": "Aynı [N,D] şekilli batch, boolean maske ve sabit referans oluştur. NumPy kaynağına sonraki yazmanın kopya ve view üzerinde etkisini kaydet.",
+    "tasks": [
+      "N=0 durumunda üç shape’i doğrula.",
+      "Başlangıç dtype ve maskeyi açık belirt.",
+      "Kopyayı değiştirip kaynak paritesini sına."
+    ],
+    "engineering": [
+      "empty yalnız tüm elemanlar kullanılmadan önce yazılacaksa seç.",
+      "Kopyalama ve aygıt taşıma maliyetini benchmark’ta ayrı ölç."
+    ],
+    "takeaways": [
+      "tensor kopyalar; as_tensor koşullu paylaşır.",
+      "zeros, ones ve full başlatılmış değerler üretir.",
+      "Aygıt ve dtype sözleşmesini açık tut."
+    ],
+    "references": [
+      {
+        "title": "PyTorch · Oluşturma işlemleri",
+        "url": "https://docs.pytorch.org/docs/stable/torch.html#creation-ops"
+      },
+      {
+        "title": "Türkçe PyTorch · Tensor’lar",
+        "url": "./sources/pytorch-tr.html#tensorlar"
+      }
+    ],
+    "review": "Kaynak dizinin sonradan değiştirilmesi hangi durumda tensor’ı değiştirir?"
   },
   "2.3": {
     "title": "Aralıklar, birim matris ve rastgele tensor’lar",
@@ -313,21 +2191,158 @@
       "arange ve linspace’in bitiş noktalarını açıkla.",
       "Bir generator ile deterministik örnek üret."
     ],
-    "sections": [
+    "prior": [
+      "2.1",
+      "2.2"
+    ],
+    "refresh": "Shape ile bellek başlatma politikasını ayır. Bir sinyal örneğinde kaç noktaya ihtiyacın olduğunu ve uç noktaları dahil edip etmeyeceğini önceden belirle.",
+    "scenario": "Bir deney için eşit aralıklı zaman ekseni ve tekrarlanabilir gürültü üret. Adım büyüklüğünü, örnek sayısını ve generator durumunu bağımsız kontrol et.",
+    "intuition": [
       [
-        "Adım veya örnek sayısı",
-        "`arange(start, end, step)` sabit adımla ilerler ve end değerini dahil etmez. `linspace(start, end, steps)` belirtilen sayıda değer üretir ve steps en az 2 ise iki ucu içerir. Kayan noktalı adımlar yuvarlama etkisi gösterebilir."
+        "arange(2,10,2)",
+        "2, 4, 6, 8. Bitiş noktası 10 dahil değil."
       ],
       [
-        "Matris ve rassallık",
-        "`torch.eye(n)` ana köşegeni 1 olan kare matris üretir. `torch.rand` [0,1) aralığında, `torch.randn` standart normal dağılımdan değerler örnekler. Bir `torch.Generator` kullanarak rassallık durumunu ayrı tutabilirsin."
+        "linspace(2,10,5)",
+        "2, 4, 6, 8, 10. Beş nokta iki uç arasında."
+      ],
+      [
+        "Ayrı generator",
+        "Aynı seed ile iki yeni generator ilk çağrıda aynı örneği verir. Aynı nesnenin sonraki çağrısı durumunu ilerletir."
       ]
     ],
-    "question": "`torch.arange(2, 10, 2)` kaç eleman üretir?",
-    "answer": "4",
-    "reasoning": "Çıktı 2, 4, 6 ve 8’dir. 10 aralığın dışında kalır.",
-    "project": "0 ile 1 arasında 11 nokta üret, x² değerlerini hesapla ve aynı nokta sayısında normal dağılımdan üretilecek değerlere ait ortalama ve standart sapmayla karşılaştır.",
-    "review": "Bitiş noktasını içeren tam 11 nokta istediğinde hangi fonksiyonu seçersin?",
+    "sections": [
+      [
+        "Adım ve uç noktalar",
+        "arange(start,end,step) sabit adımla [start,end) üretir. Negatif adımda end yine dahil değildir. Kayan nokta adımlarında yuvarlama sınırı etkileyebilir. Sabit nokta sayısında linspace(start,end,steps) seç. steps=1 ise başlangıç kullanılır."
+      ],
+      [
+        "Birim matris",
+        "eye(n,m) şekli [n,m] olan ana köşegen maskesini üretir. i=j hücreleri 1 ve diğerleri 0. Kare birim matris çarpımın kimlik elemanıdır."
+      ],
+      [
+        "Rassal sayı durumu",
+        "rand [0,1) uniform, randn standart normal, randint(low,high,size) low dahil high hariç tamsayı örnekler. torch.Generator(device=...) ayrı bir state tutar. manual_seed ile başlangıç belirlenir ve her çekiş state’i ilerletir."
+      ],
+      [
+        "Tekrarlanabilirlik",
+        "Aynı seed ve girdi shape’i aynı runtime ve aygıtta kontrol için anlamlıdır. Farklı aygıtlar veya PyTorch sürümleri arasında bit düzeyinde eşleşme genellenmemeli."
+      ]
+    ],
+    "api": [
+      {
+        "name": "torch.arange ve torch.linspace",
+        "signature": "torch.arange(start=0, end, step=1, *, dtype=None, device=None)\ntorch.linspace(start, end, steps, *, dtype=None, device=None)",
+        "contract": "İlk fonksiyon adımı, ikincisi nokta sayısını sözleşmeye koyar.",
+        "example": "import torch\nassert torch.arange(2, 10, 2).tolist() == [2, 4, 6, 8]\nassert torch.linspace(2, 10, 5).tolist() == [2, 4, 6, 8, 10]",
+        "edge": "step=0 geçersizdir. linspace steps=1 için başlangıç döndürür.",
+        "alternatives": "Tamsayı indis için arange, zaman örnekleme ızgarası için linspace.",
+        "url": "https://docs.pytorch.org/docs/stable/generated/torch.linspace.html",
+        "depth": "D1–D2"
+      },
+      {
+        "name": "torch.eye ve Generator",
+        "signature": "torch.eye(n, m=None, *, dtype=None, device=None)\ntorch.Generator(device=\"cpu\").manual_seed(seed)",
+        "contract": "eye [n,m] köşegen birleri. Generator, rand/randn/randint içindeki yerel rastgele akışı kontrol eder.",
+        "example": "import torch\nassert torch.eye(2, 3).tolist() == [[1.,0.,0.],[0.,1.,0.]]\ng = torch.Generator().manual_seed(7)\nassert torch.rand(3, generator=g).shape == (3,)",
+        "edge": "Generator ve tensor aygıtları uyumlu olmalı. Aynı nesneyi yeniden kullanmak state’i ilerletir.",
+        "alternatives": "Tüm süreci seed’lemek yerine bağımsız deneyler için ayrı generator kullan.",
+        "url": "https://docs.pytorch.org/docs/stable/generated/torch.Generator.html",
+        "depth": "D1–D2"
+      }
+    ],
+    "questions": [
+      {
+        "phase": "intuition",
+        "level": "E0",
+        "type": "Çıktı tahmini",
+        "prompt": "arange(2,10,2) kaç eleman?",
+        "answer": "4",
+        "explain": "10 dahil değil."
+      },
+      {
+        "phase": "intuition",
+        "level": "E1",
+        "type": "Çıktı tahmini",
+        "prompt": "linspace(2,10,5) son değeri?",
+        "answer": "10",
+        "explain": "İki uç dahil."
+      },
+      {
+        "phase": "intuition",
+        "level": "E1",
+        "type": "Çıktı tahmini",
+        "prompt": "linspace(3,8,1) tek değeri?",
+        "answer": "3",
+        "explain": "Tek nokta başlangıçtır."
+      },
+      {
+        "phase": "micro",
+        "level": "E1",
+        "type": "Şekil tahmini",
+        "prompt": "torch.eye(2,3).shape?",
+        "answer": "(2,3)",
+        "explain": "İkinci boyut m ile verilir."
+      },
+      {
+        "phase": "micro",
+        "level": "E0",
+        "type": "Çoktan seçmeli",
+        "prompt": "Standart normal örnekleyen fonksiyon?",
+        "answer": "1",
+        "explain": "Ortalama 0 ve varyans 1.",
+        "options": [
+          "rand",
+          "randn",
+          "randint"
+        ]
+      },
+      {
+        "phase": "micro",
+        "level": "E1",
+        "type": "Doğru/Yanlış",
+        "prompt": "randint(0,5,(8,)) içinde 5 çıkabilir.",
+        "answer": "1",
+        "explain": "Üst sınır hariç.",
+        "options": [
+          "Doğru",
+          "Yanlış"
+        ]
+      },
+      {
+        "phase": "debug",
+        "level": "E2",
+        "type": "Hata ayıklama",
+        "prompt": "Her batch’te aynı gürültü çıkıyor. Generator’ı her adımda aynı seed ile oluşturmak neden olabilir mi?",
+        "answer": "0",
+        "explain": "İlk state tekrar kuruluyor.",
+        "options": [
+          "Evet",
+          "Hayır"
+        ]
+      },
+      {
+        "phase": "mastery",
+        "level": "E2",
+        "type": "Deney tasarımı",
+        "prompt": "İki algoritmanın gürültü dayanımını adil ölçmek için?",
+        "answer": "0",
+        "explain": "Kontrollü değişken gürültü hariç yöntem olur.",
+        "options": [
+          "Aynı seed ve gürültü örnekleri",
+          "Her koşulda serbest rastgele gürültü",
+          "Yalnız daha uzun dizi"
+        ]
+      },
+      {
+        "phase": "mastery",
+        "level": "E2",
+        "type": "Çıktı tahmini",
+        "prompt": "eye(2,5) kaç adet 1 içerir?",
+        "answer": "2",
+        "explain": "Ana köşegen kısa boyutla sınırlı."
+      }
+    ],
     "exercises": [
       {
         "title": "Kapalı aralığı örnekle",
@@ -336,7 +2351,9 @@
         "engine": "numpy",
         "starter": "import numpy as np\n\ndef grid(start, stop, count):\n    raise NotImplementedError\n",
         "solution": "import numpy as np\n\ndef grid(start, stop, count):\n    return np.linspace(start, stop, count)\n",
-        "tests": "np.testing.assert_allclose(grid(-1, 1, 5), [-1, -.5, 0, .5, 1])\nnp.testing.assert_allclose(grid(3, -1, 3), [3, 1, -1])\nnp.testing.assert_allclose(grid(2, 9, 1), [2])\n"
+        "tests": "np.testing.assert_allclose(grid(-1, 1, 5), [-1, -.5, 0, .5, 1])\nnp.testing.assert_allclose(grid(3, -1, 3), [3, 1, -1])\nnp.testing.assert_allclose(grid(2, 9, 1), [2])\n",
+        "phase": "guided",
+        "level": "E2"
       },
       {
         "title": "Yerel generator ile tekrar üret",
@@ -345,9 +2362,93 @@
         "engine": "torch",
         "starter": "import torch\n\ndef sample(shape, seed):\n    raise NotImplementedError\n",
         "solution": "import torch\n\ndef sample(shape, seed):\n    generator = torch.Generator().manual_seed(seed)\n    return torch.rand(shape, generator=generator)\n",
-        "tests": "initial_state = torch.random.get_rng_state()\nfirst = sample((2, 3), 11)\nassert first.shape == (2, 3)\nassert torch.all((first >= 0) & (first < 1))\nassert torch.equal(first, sample((2, 3), 11))\nassert not torch.equal(first, sample((2, 3), 12))\nassert torch.equal(initial_state, torch.random.get_rng_state())\n"
+        "tests": "initial_state = torch.random.get_rng_state()\nfirst = sample((2, 3), 11)\nassert first.shape == (2, 3)\nassert torch.all((first >= 0) & (first < 1))\nassert torch.equal(first, sample((2, 3), 11))\nassert not torch.equal(first, sample((2, 3), 12))\nassert torch.equal(initial_state, torch.random.get_rng_state())\n",
+        "phase": "guided",
+        "level": "E2"
+      },
+      {
+        "phase": "micro",
+        "level": "E1",
+        "engine": "torch",
+        "title": "Tamsayı zaman indisleri",
+        "prompt": "start dahil, stop hariç ve step=2 ile int64 indisler döndür.",
+        "starter": "import torch\n\ndef even_steps(start, stop):\n    raise NotImplementedError\n",
+        "solution": "import torch\n\ndef even_steps(start, stop):\n    return torch.arange(start, stop, 2, dtype=torch.int64)\n",
+        "tests": "assert even_steps(2,10).tolist() == [2,4,6,8]\nassert even_steps(1,6).tolist() == [1,3,5]\nassert even_steps(3,3).numel() == 0\n",
+        "hints": [
+          "arange bitişi hariç tutar."
+        ]
+      },
+      {
+        "phase": "independent",
+        "level": "E2",
+        "engine": "torch",
+        "title": "Dikdörtgen köşegen maske",
+        "prompt": "shape [N,D], dtype bool ve ana köşegen True olsun.",
+        "starter": "import torch\n\ndef diagonal_mask(n, d):\n    raise NotImplementedError\n",
+        "solution": "import torch\n\ndef diagonal_mask(n, d):\n    return torch.eye(n, d, dtype=torch.bool)\n",
+        "tests": "assert diagonal_mask(2,3).tolist() == [[True,False,False],[False,True,False]]\nassert diagonal_mask(0,2).shape == (0,2)\n",
+        "hints": [
+          "eye ikinci bir boyut argümanı kabul eder."
+        ]
+      },
+      {
+        "phase": "debug",
+        "level": "E2",
+        "engine": "torch",
+        "title": "Uç noktası eksik ızgarayı düzelt",
+        "prompt": "start ve stop dahil count nokta üret. count≥2.",
+        "starter": "import torch\ndef grid(start, stop, count):\n    return torch.arange(start, stop, (stop-start)/count)\n",
+        "solution": "import torch\ndef grid(start, stop, count):\n    return torch.linspace(start, stop, count)\n",
+        "tests": "torch.testing.assert_close(grid(0,1,5),torch.tensor([0.,.25,.5,.75,1.]))\ntorch.testing.assert_close(grid(2,-2,3),torch.tensor([2.,0.,-2.]))\n",
+        "hints": [
+          "Nokta sayısı ve adım genişliği farklı parametrelerdir."
+        ]
+      },
+      {
+        "phase": "project",
+        "level": "E3",
+        "engine": "torch",
+        "title": "Sine wave ve kontrollü gürültü",
+        "prompt": "[0, 2π] üzerinde count zaman noktası t üret, y=sin(t)+scale·ε. ε standart normal ve verilen seed ile yerel CPU generator’dan gelsin.",
+        "starter": "import torch\n\ndef signal(count, seed, scale):\n    raise NotImplementedError\n",
+        "solution": "import torch\n\ndef signal(count, seed, scale):\n    t = torch.linspace(0, 2 * torch.pi, count)\n    generator = torch.Generator().manual_seed(seed)\n    noise = torch.randn(count, generator=generator)\n    return t, t.sin() + scale * noise\n",
+        "tests": "state = torch.random.get_rng_state()\nt, a = signal(7, 12, .25)\n_, b = signal(7, 12, .25)\n_, c = signal(7, 13, .25)\nassert t[0] == 0 and t.shape == a.shape == (7,)\ntorch.testing.assert_close(a,b)\nassert not torch.equal(a,c)\ntorch.testing.assert_close(signal(7,1,0)[1],t.sin())\nassert torch.equal(torch.random.get_rng_state(),state)\n",
+        "hints": [
+          "Zaman için linspace, gürültü için yerel Generator ve randn."
+        ]
       }
-    ]
+    ],
+    "project": "Aynı zaman ekseninde iki gürültü genliğiyle sinyal üret. Seed sabitken aynı gürültü örneğinin ölçeklendiğini, 0 genlikte sinüsün korunduğunu göster.",
+    "tasks": [
+      "count=1 ve count=7 biçimlerini sına.",
+      "Genlik 0 referansını ve seed değişim etkisini yaz.",
+      "Generator çağrısının global RNG durumunu değiştirmediğini doğrula."
+    ],
+    "engineering": [
+      "Bir benchmark dosyasına seed, dtype, aygıt ve PyTorch sürümünü yaz.",
+      "Ölçüm ve rasgele girdi üretimini ayrı tut."
+    ],
+    "takeaways": [
+      "arange adımı; linspace örnek sayısını alır.",
+      "eye ana köşegeni oluşturur.",
+      "Rastgele generator state taşır."
+    ],
+    "references": [
+      {
+        "title": "PyTorch · arange",
+        "url": "https://docs.pytorch.org/docs/stable/generated/torch.arange.html"
+      },
+      {
+        "title": "PyTorch · linspace",
+        "url": "https://docs.pytorch.org/docs/stable/generated/torch.linspace.html"
+      },
+      {
+        "title": "PyTorch · Yeniden üretilebilirlik",
+        "url": "https://docs.pytorch.org/docs/stable/notes/randomness.html"
+      }
+    ],
+    "review": "Bitiş noktasını içeren tam 11 nokta istediğinde hangi fonksiyonu seçersin?"
   },
   "2.4": {
     "title": "Veri tipleri, dönüşüm ve aygıt",
@@ -356,21 +2457,168 @@
       "Dtype dönüşümü ile aygıt taşımasını ayır.",
       "Bir dtype yükseltmeyi ve kayan noktadan tamsayıya dönüşümü doğrula."
     ],
-    "sections": [
+    "prior": [
+      "2.2",
+      "2.3"
+    ],
+    "refresh": "Tampon oluştururken dtype’ı açık belirt. Kopyalanan ve paylaşılan CPU dizileri için dönüşümün aygıtı ve dtype’ı değiştiğinde ne olacağını düşün.",
+    "scenario": "Model girdilerini kayan noktaya, etiketleri tamsayıya dönüştür. Aygıt uyumunu ve sayısal dönüşümlerin işaretli değerler üzerindeki etkisini test et.",
+    "intuition": [
       [
-        "Veri tipini seçme",
-        "`int64` etiket ve indisleri, `float32` model girdisi ve parametrelerini, `bool` maskeleri temsil edebilir. Bir işlem farklı dtype’ları ortak tipe yükseltebilir. Örneğin float32 ve float64 iki tensor’un toplamı float64 olur."
+        "−2.9 → int64",
+        "Sonuç −2. Kesirli bölüm sıfıra doğru atılır."
       ],
       [
-        "Dönüştürme ve taşıma",
-        "`x.to(dtype=..., device=...)` hedef özelliklerle bir tensor döndürür. Kayan noktadan tamsayıya dönüşüm kesirli kısmı sıfıra doğru atar. Farklı aygıtlardaki tensor’ların birlikte kullanılacağı işlemler için girdileri önce aynı aygıta taşı."
+        "float32 + float64 tensor",
+        "İki çok elemanlı tensor işlemi float64’e yükselir."
+      ],
+      [
+        "CPU ve CUDA girdi",
+        "Model ve girdileri aynı aygıta taşı. CPU ile CUDA ortalama bir işlemde doğrudan karıştırılmaz."
       ]
     ],
-    "question": "`torch.tensor([-2.9]).to(torch.int64).item()` hangi tamsayıyı verir?",
-    "answer": "-2",
-    "reasoning": "Dönüşüm kesirli bileşeni atar. Sonuç sıfıra doğru kırpılır.",
-    "project": "Bir sınıflandırma batch’inin float32 girdilerini ve int64 etiketlerini CPU üzerinde hazırla. CUDA varsa iki tensor’u ve modeli aynı aygıta taşı ve tiplerin korunduğunu doğrula.",
-    "review": "Bir boolean maske ile seçilen değerlerin dtype’ı hangisi tarafından belirlenir?",
+    "sections": [
+      [
+        "dtype, device ve layout",
+        "dtype değerin temsili, device arabelleğin aygıtı, layout tensor’un fiziksel düzen ailesidir. Varsayılan dense PyTorch tensor’u torch.strided layout taşır. Stride uygulaması Ünite 3’te."
+      ],
+      [
+        "Type promotion",
+        "İşlem uyumlu ortak dtype seçebilir. İki 1B tensor’da float32 ve float64 sonucu float64. Python skalerler ve 0B tensor’lar için kurallar aynı rank’lı tensor çiftinden farklı olabilir. Sonucu deneyle doğrula."
+      ],
+      [
+        "Cast politikası",
+        "Kayan noktadan tamsayıya dönüşüm kesir kısmını atar. Çok büyük veya non-finite değerler için hedef tamsayıyı garanti kabul etme. Girdi aralığını baştan sınamak gerekir."
+      ],
+      [
+        "Aygıt ve graf",
+        "x.to(device,dtype) hedef özellikte değer döndürür. Değişim yoksa aynı nesne geri gelebilir. Öğrenilecek tensor’u tamsayıya çevirmek gradyan taşıma yeteneğini kapatır. Sonucu yeni değişkene ya da aynı ada açıkça bağla."
+      ]
+    ],
+    "api": [
+      {
+        "name": "Tensor.to",
+        "signature": "x.to(device=None, dtype=None, non_blocking=False, copy=False) → Tensor",
+        "contract": "Tensor değerlerini belirtilen aygıt ve dtype’a dönüştürür. Shape aynı kalır.",
+        "example": "import torch\nx = torch.tensor([2.9, -2.9])\nassert x.to(dtype=torch.int64).tolist() == [2, -2]",
+        "edge": "Dönüş dönüşümün sonucudur. x kendi dtype’ında kalır. copy=True gerektiğinde yeni tensor üretir.",
+        "alternatives": "Bir tensor’un float tipine geçmek için .float() kısayolu; dtype ve aygıtı birlikte yönetmek için .to.",
+        "url": "https://docs.pytorch.org/docs/stable/generated/torch.Tensor.to.html",
+        "depth": "D1–D2"
+      },
+      {
+        "name": "torch.promote_types",
+        "signature": "torch.promote_types(type1, type2) → torch.dtype",
+        "contract": "İki dtype için ortak temsil önerir. İşlemlerin Python skaler davranışının tamamını tek başına tarif etmez.",
+        "example": "import torch\nassert torch.promote_types(torch.float32, torch.float64) == torch.float64",
+        "edge": "Bool, tamsayı, kayan nokta ve complex farklı kategori. İşlem sonucu ayrıca test edilmeli.",
+        "alternatives": "İki gerçek operand için torch.result_type ya da işlem çıktısını kontrol et.",
+        "url": "https://docs.pytorch.org/docs/stable/generated/torch.promote_types.html",
+        "depth": "D1–D2"
+      }
+    ],
+    "questions": [
+      {
+        "phase": "intuition",
+        "level": "E0",
+        "type": "Çıktı tahmini",
+        "prompt": "−2.9 int64’e dönüşünce?",
+        "answer": "-2",
+        "explain": "Kesir sıfıra doğru atılır."
+      },
+      {
+        "phase": "intuition",
+        "level": "E1",
+        "type": "Çoktan seçmeli",
+        "prompt": "İki 1B tensor float32 ve float64; toplamın dtype’ı?",
+        "answer": "1",
+        "explain": "Ortak kayan nokta tipi float64.",
+        "options": [
+          "float32",
+          "float64",
+          "int64"
+        ]
+      },
+      {
+        "phase": "micro",
+        "level": "E0",
+        "type": "Boşluk doldurma",
+        "prompt": "Tensor’un tutulduğu aygıt alanı?",
+        "answer": "device",
+        "explain": "dtype temsil biçimidir."
+      },
+      {
+        "phase": "micro",
+        "level": "E1",
+        "type": "Doğru/Yanlış",
+        "prompt": "x.to(dtype=...) çağrısı x adını otomatik günceller.",
+        "answer": "1",
+        "explain": "Çağrının sonucu kullanılmalı.",
+        "options": [
+          "Doğru",
+          "Yanlış"
+        ]
+      },
+      {
+        "phase": "micro",
+        "level": "E1",
+        "type": "Kavramsal soru",
+        "prompt": "Sınıf indisi etiketi için yaygın dtype?",
+        "answer": "1",
+        "explain": "Sınıf indisleri tamsayı.",
+        "options": [
+          "bool",
+          "int64",
+          "float16"
+        ]
+      },
+      {
+        "phase": "debug",
+        "level": "E2",
+        "type": "Hata ayıklama",
+        "prompt": "Girdi CPU, model CUDA. İlk düzeltme nedir?",
+        "answer": "1",
+        "explain": "Aygıt uyuşmazlığını çöz.",
+        "options": [
+          "dtype’ı bool yap",
+          "Girdiyi modelle aynı aygıta taşı",
+          "shape’i ayır"
+        ]
+      },
+      {
+        "phase": "mastery",
+        "level": "E2",
+        "type": "Çıktı tahmini",
+        "prompt": "3.9 int64’e dönüşünce?",
+        "answer": "3",
+        "explain": "Kesir atılır."
+      },
+      {
+        "phase": "mastery",
+        "level": "E2",
+        "type": "Doğru/Yanlış",
+        "prompt": "Tamsayı tensor requires_grad=True ile olağan biçimde türev taşır.",
+        "answer": "1",
+        "explain": "Yalnız kayan nokta veya complex tensor’lar gradient taşıyabilir.",
+        "options": [
+          "Doğru",
+          "Yanlış"
+        ]
+      },
+      {
+        "phase": "mastery",
+        "level": "E3",
+        "type": "Deney tasarımı",
+        "prompt": "Aygıtlar arasında taşıma maliyetini ölçmek için neyi ayrıca zamanlarsın?",
+        "answer": "1",
+        "explain": "Veri taşınması aritmetik maliyetten bağımsızdır.",
+        "options": [
+          "Yalnız shape hesabı",
+          "Kopyalama ve çekirdek süresini ayrı",
+          "Yalnız dtype tahmini"
+        ]
+      }
+    ],
     "exercises": [
       {
         "title": "Kesirleri sıfıra doğru kırp",
@@ -379,7 +2627,9 @@
         "engine": "numpy",
         "starter": "import numpy as np\n\ndef as_integer(values):\n    raise NotImplementedError\n",
         "solution": "import numpy as np\n\ndef as_integer(values):\n    return np.asarray(values, dtype=np.int64)\n",
-        "tests": "values = as_integer([-2.9, -.5, 1.9, 3.0])\nassert values.dtype == np.int64\nassert values.tolist() == [-2, 0, 1, 3]\n"
+        "tests": "values = as_integer([-2.9, -.5, 1.9, 3.0])\nassert values.dtype == np.int64\nassert values.tolist() == [-2, 0, 1, 3]\n",
+        "phase": "guided",
+        "level": "E2"
       },
       {
         "title": "Girdi ve etiketleri hazırla",
@@ -388,9 +2638,93 @@
         "engine": "torch",
         "starter": "import torch\n\ndef prepare(X, y, device):\n    raise NotImplementedError\n",
         "solution": "import torch\n\ndef prepare(X, y, device):\n    return X.to(device=device, dtype=torch.float32), y.to(device=device, dtype=torch.int64)\n",
-        "tests": "X = torch.tensor([[1, 2]], dtype=torch.int16)\ny = torch.tensor([3], dtype=torch.int32)\ninputs, labels = prepare(X, y, \"cpu\")\nassert inputs.dtype == torch.float32\nassert labels.dtype == torch.int64\nassert inputs.device == labels.device == torch.device(\"cpu\")\nassert inputs.tolist() == [[1., 2.]]\nassert labels.tolist() == [3]\nassert X.dtype == torch.int16 and y.dtype == torch.int32\n"
+        "tests": "X = torch.tensor([[1, 2]], dtype=torch.int16)\ny = torch.tensor([3], dtype=torch.int32)\ninputs, labels = prepare(X, y, \"cpu\")\nassert inputs.dtype == torch.float32\nassert labels.dtype == torch.int64\nassert inputs.device == labels.device == torch.device(\"cpu\")\nassert inputs.tolist() == [[1., 2.]]\nassert labels.tolist() == [3]\nassert X.dtype == torch.int16 and y.dtype == torch.int32\n",
+        "phase": "guided",
+        "level": "E2"
+      },
+      {
+        "phase": "micro",
+        "level": "E1",
+        "engine": "torch",
+        "title": "Ortak tip sözleşmesi",
+        "prompt": "İki torch.dtype için ortak tipi dön.",
+        "starter": "import torch\n\ndef common_dtype(a, b):\n    raise NotImplementedError\n",
+        "solution": "import torch\n\ndef common_dtype(a, b):\n    return torch.promote_types(a, b)\n",
+        "tests": "assert common_dtype(torch.float32, torch.float64) == torch.float64\nassert common_dtype(torch.int32, torch.int64) == torch.int64\nassert common_dtype(torch.bool, torch.float32) == torch.float32\n",
+        "hints": [
+          "Sonuç tensor değil dtype nesnesi."
+        ]
+      },
+      {
+        "phase": "independent",
+        "level": "E2",
+        "engine": "torch",
+        "title": "Model girişini eşle",
+        "prompt": "inputs ve labels’ı referans float tensor’un aygıtına aktar. Input dtype referansla aynı, etiket dtype int64.",
+        "starter": "import torch\n\ndef on_model(inputs, labels, reference):\n    raise NotImplementedError\n",
+        "solution": "import torch\n\ndef on_model(inputs, labels, reference):\n    return inputs.to(reference), labels.to(device=reference.device,dtype=torch.int64)\n",
+        "tests": "ref = torch.zeros(1,dtype=torch.float64)\nX = torch.tensor([[1,2]],dtype=torch.int32)\ny = torch.tensor([1],dtype=torch.int32)\na,b = on_model(X,y,ref)\nassert a.shape == (1,2) and a.dtype == ref.dtype and a.device == b.device == ref.device\nassert b.dtype == torch.int64 and b.tolist() == [1]\n",
+        "hints": [
+          "to(other_tensor) referansın dtype ve device özelliklerini alır."
+        ]
+      },
+      {
+        "phase": "debug",
+        "level": "E2",
+        "engine": "torch",
+        "title": "Dönüş değerini kaydet",
+        "prompt": "x’in float32 CPU sonucunu döndür. Kaynak tipi koru.",
+        "starter": "import torch\ndef to_model_inputs(x):\n    x.to(device=\"cpu\",dtype=torch.float32)\n    return x\n",
+        "solution": "import torch\ndef to_model_inputs(x):\n    return x.to(device=\"cpu\",dtype=torch.float32)\n",
+        "tests": "x = torch.tensor([1,2],dtype=torch.int64)\ny = to_model_inputs(x)\nassert y.dtype == torch.float32 and y.device.type == \"cpu\"\nassert x.dtype == torch.int64\n",
+        "hints": [
+          "to sonucu geri döner."
+        ]
+      },
+      {
+        "phase": "project",
+        "level": "E3",
+        "engine": "torch",
+        "title": "Batch tip denetimi",
+        "prompt": "X 2B, y 1B ve batch sayısı eşit olmalı. Uymuyorsa ValueError. Uygunsa float32 X ve int64 y, hedef aygıta döndür.",
+        "starter": "import torch\n\ndef prepare_checked(X, y, device):\n    raise NotImplementedError\n",
+        "solution": "import torch\n\ndef prepare_checked(X, y, device):\n    if X.ndim != 2 or y.ndim != 1 or X.shape[0] != y.shape[0]:\n        raise ValueError(\"Batch şekli uyuşmuyor.\")\n    return X.to(device=device,dtype=torch.float32), y.to(device=device,dtype=torch.int64)\n",
+        "tests": "a,b = prepare_checked(torch.ones(2,3,dtype=torch.int16),torch.tensor([1.,2.]),\"cpu\")\nassert a.dtype == torch.float32 and b.dtype == torch.int64\nassert a.shape == (2,3) and b.tolist() == [1,2]\ntry:\n    prepare_checked(torch.ones(2,3),torch.zeros(1),\"cpu\")\nexcept ValueError:\n    pass\nelse:\n    raise AssertionError(\"Uyuşmayan batch reddedilmeli.\")\n",
+        "hints": [
+          "Dönüştürmeden önce rank ve örnek eksenini doğrula."
+        ]
       }
-    ]
+    ],
+    "project": "Bir sınıflandırıcı için [N,D] girdi ve [N] etiket hazırlayıcı yaz. CPU’da denerken dtype ve değerleri ayrı doğrula. CUDA ortamın varsa aynı sözleşmeyi orada test et.",
+    "tasks": [
+      "Rank, boyut ve dtype testlerini ayrı tut.",
+      "Singleton ve boş batch’i geçir.",
+      "CUDA varsa cihaz paritesi kontrol et."
+    ],
+    "engineering": [
+      "Aygıt kontrolünü her step yerine veri sınırında ele al.",
+      "Cast öncesinde veri aralığını ve non-finite değerleri düşün."
+    ],
+    "takeaways": [
+      "device aygıtı, dtype sayısal temsili belirtir.",
+      ".to() dönüş değeri ile kullanılır.",
+      "Etiket ve feature için ayrı dtype sözleşmesi yaz."
+    ],
+    "references": [
+      {
+        "title": "PyTorch · Tensor özellikleri",
+        "url": "https://docs.pytorch.org/docs/stable/tensor_attributes.html"
+      },
+      {
+        "title": "PyTorch · Tensor.to",
+        "url": "https://docs.pytorch.org/docs/stable/generated/torch.Tensor.to.html"
+      },
+      {
+        "title": "PyTorch · Type promotion",
+        "url": "https://docs.pytorch.org/docs/stable/tensor_attributes.html#type-promotion-doc"
+      }
+    ],
+    "review": "Bir boolean maske ile seçilen değerlerin dtype’ı hangisi tarafından belirlenir?"
   },
   "2.5": {
     "title": "Eleman bazında aritmetik ve karşılaştırma",
@@ -399,21 +2733,159 @@
       "Eleman bazında işlem ve matris çarpımı arasındaki farkı hesapla.",
       "Karşılaştırma çıktısını boolean maske olarak kullan."
     ],
-    "sections": [
+    "prior": [
+      "2.1",
+      "2.4"
+    ],
+    "refresh": "İki 2×2 tensor’un aynı hücresindeki değerleri çarp. Sonra ilk satır ile ilk sütunun iç çarpımını hesapla. İki işlemin çıktısını ayrı yaz.",
+    "scenario": "Sensör batch’inde aralık dışı değerleri bul ve maskeyle sıfırla. Önce elle birkaç hücre hesapla, sonra NumPy ve PyTorch’ta eşdeğer ifadeyi kur.",
+    "intuition": [
       [
-        "Eleman bazında hesap",
-        "`a + b` ve `a * b` uyuşan konumlardaki değerleri işler. `a @ b` matris çarpımında ortak eksen üzerinde çarpımları toplar. Aynı 2×2 girdilerle bu iki çarpım farklı sonuçlar verir."
+        "Eleman çarpımı",
+        "[2,3] * [4,5] → [8,15]."
       ],
       [
-        "Maskeyle seçim",
-        "`x >= threshold` her konuma bir boolean değer koyar. `torch.where(mask, x, 0)` doğru hücrelerde x, diğerlerinde 0 seçer. Maskede birden çok koşulu birleştirmek için parantezlerle `&` veya `|` kullan."
+        "İç çarpım",
+        "[2,3] @ [4,5] → 23."
+      ],
+      [
+        "Eşik",
+        "x=[−2,1,3], eşik 1 → maske [False,True,True], çıktı [0,1,3]."
       ]
     ],
-    "question": "[2, 3] ve [4, 5] vektörlerinin eleman bazında çarpımının son elemanı nedir?",
-    "answer": "15",
-    "reasoning": "İkinci konumdaki iki değer çarpılır. 3 × 5 = 15.",
-    "project": "Bir sensör vektöründeki belirli aralığın dışına çıkan değerleri ayrı bir maskede say. Aynı maske ile bu hücreleri sıfıra çevir.",
-    "review": "[[1, 2], [3, 4]] matrisinin kendisiyle eleman bazında ve matris çarpımındaki ilk elemanları elle hesapla.",
+    "sections": [
+      [
+        "Eleman bazında aritmetik",
+        "+ ve * uyumlu konumlardaki değerleri toplar veya çarpar. [2,3] ve [4,5] çarpımında her konum ayrı hesaplanır. @ ortak eksen üzerinde çarpımları toplar. Matris sözleşmeleri Ünite 5’te."
+      ],
+      [
+        "Karşılaştırma ve maskeler",
+        "x >= lo bir boolean tensor’dur. Birleşik aralık için (x >= lo) & (x <= hi) kullan. Python and bütün tensor’u tek bool’a çevirmeye çalışabilir. Birden çok elemanda bu genellikle tanımsızdır."
+      ],
+      [
+        "Seçim sözleşmesi",
+        "where(mask, x, 0) seçim sonucunda beklenen şekli korur. x[mask] yalnız seçilen öğeleri döndürür; uzunluğu veriye bağlıdır. where seçilmeyen dalın değerlerinin önceden hesaplanmasını engellemez, örneğin payda sıfır sorununu önce paydada düzelt."
+      ],
+      [
+        "Tamsayı ve kayan nokta",
+        "Tamsayı bölmesi ve gerçek bölme farklı sonuç türleri doğurabilir. Kayan nokta eşitliklerinde uygun toleransı seç. Maskelerde eşitlik sınırlarını iki yana ayrı test et."
+      ]
+    ],
+    "api": [
+      {
+        "name": "torch.mul ve torch.ge",
+        "signature": "torch.mul(input, other, *, out=None)\ntorch.ge(input, other, *, out=None)",
+        "contract": "Shape yayınlama ile belirlenir. mul sayısal değer, ge bool maske üretir. x*y ve x>=y eşdeğer operatörlerdir.",
+        "example": "import torch\nx = torch.tensor([2, 3])\ny = torch.tensor([4, 1])\nassert torch.mul(x,y).tolist() == [8,3]\nassert torch.ge(x,y).tolist() == [False,True]",
+        "edge": "Şekiller uyumsuzsa yayınlama hatası gelir. Bool maskeyi Python and ile birleştirme.",
+        "alternatives": "İndirgeme gerekiyorsa ayrıca sum veya matmul kullan.",
+        "url": "https://docs.pytorch.org/docs/stable/generated/torch.mul.html",
+        "depth": "D1–D2"
+      },
+      {
+        "name": "torch.where",
+        "signature": "torch.where(condition, input, other) → Tensor",
+        "contract": "condition True olan konumdan input, diğerlerinden other seçilir. Üç girdi yayınlanabilir olmalı. Çıktı yayınlanmış shape’i taşır.",
+        "example": "import torch\nx = torch.tensor([-2., 1., 3.])\nassert torch.where(x>=1, x, 0).tolist() == [0.,1.,3.]",
+        "edge": "Koşul bool olmalı. İki seçim dalı ifadedeki çağrı öncesinde hesaplanmış olabilir.",
+        "alternatives": "Sabit doldurma için masked_fill, seçili öğeleri sıkıştırmak için boolean indexing.",
+        "url": "https://docs.pytorch.org/docs/stable/generated/torch.where.html",
+        "depth": "D1–D2"
+      }
+    ],
+    "questions": [
+      {
+        "phase": "intuition",
+        "level": "E0",
+        "type": "Çıktı tahmini",
+        "prompt": "[2,3] ve [4,5] eleman bazında çarpımının son değeri?",
+        "answer": "15",
+        "explain": "3×5."
+      },
+      {
+        "phase": "intuition",
+        "level": "E1",
+        "type": "Çıktı tahmini",
+        "prompt": "[2,3] ve [4,5] iç çarpımı?",
+        "answer": "23",
+        "explain": "8+15."
+      },
+      {
+        "phase": "intuition",
+        "level": "E1",
+        "type": "Çıktı tahmini",
+        "prompt": "[-1,0,1,2] içinde [0,1] kapalı aralığında kaç değer?",
+        "answer": "2",
+        "explain": "0 ve 1 dahil."
+      },
+      {
+        "phase": "micro",
+        "level": "E0",
+        "type": "Boşluk doldurma",
+        "prompt": "İki boolean tensor’un eleman bazında VE operatörü?",
+        "answer": "&",
+        "explain": "Python and tek doğruluk değerine ihtiyaç duyar."
+      },
+      {
+        "phase": "micro",
+        "level": "E1",
+        "type": "Şekil tahmini",
+        "prompt": "x[2,3] aynı shape maske ile torch.where(mask,x,0) sonucu?",
+        "answer": "(2,3)",
+        "explain": "where şekli korur."
+      },
+      {
+        "phase": "micro",
+        "level": "E2",
+        "type": "Doğru/Yanlış",
+        "prompt": "torch.where çağrısından önce yazılan iki dal kendiliğinden tembel çalışır.",
+        "answer": "1",
+        "explain": "Fonksiyon çağrısından önce argümanlar değerlendirilir.",
+        "options": [
+          "Doğru",
+          "Yanlış"
+        ]
+      },
+      {
+        "phase": "debug",
+        "level": "E2",
+        "type": "Hata ayıklama",
+        "prompt": "Tensor bool value ambiguous. Hangi kullanımı ara? ",
+        "answer": "0",
+        "explain": "Tek bir bool belirlenemiyor.",
+        "options": [
+          "Çok öğeli tensor’u if veya and içinde kullanmak",
+          "dtype yazmak",
+          "shape okumak"
+        ]
+      },
+      {
+        "phase": "mastery",
+        "level": "E2",
+        "type": "Çoktan seçmeli",
+        "prompt": "Maskeye göre değerleri sıkıştırmadan sıfırlamak için? ",
+        "answer": "1",
+        "explain": "Sonuç şekli korunur.",
+        "options": [
+          "x[mask]",
+          "torch.where(mask,x,0)",
+          "x.item()"
+        ]
+      },
+      {
+        "phase": "mastery",
+        "level": "E3",
+        "type": "Deney tasarımı",
+        "prompt": "Kapalı eşik maskesini hangi sınırlarla doğrularsın?",
+        "answer": "1",
+        "explain": "Dahil etme politikasını sınar.",
+        "options": [
+          "Yalnız aralık ortası",
+          "İki uçta eşitlik ve hemen dışındaki değerler",
+          "Yalnız NaN"
+        ]
+      }
+    ],
     "exercises": [
       {
         "title": "Piksel çifti çarpımı",
@@ -422,7 +2894,9 @@
         "engine": "python",
         "starter": "def multiply(a, b):\n    raise NotImplementedError\n",
         "solution": "def multiply(a, b):\n    return [left * right for left, right in zip(a, b)]\n",
-        "tests": "assert multiply([2, 3], [4, 5]) == [8, 15]\nassert multiply([], []) == []\nassert multiply([0, -3], [2, -5]) == [0, 15]\n"
+        "tests": "assert multiply([2, 3], [4, 5]) == [8, 15]\nassert multiply([], []) == []\nassert multiply([0, -3], [2, -5]) == [0, 15]\n",
+        "phase": "guided",
+        "level": "E2"
       },
       {
         "title": "Eşiğin üzerindeki değerleri koru",
@@ -431,9 +2905,81 @@
         "engine": "torch",
         "starter": "import torch\n\ndef threshold_values(x, threshold):\n    raise NotImplementedError\n",
         "solution": "import torch\n\ndef threshold_values(x, threshold):\n    return torch.where(x >= threshold, x, 0)\n",
-        "tests": "x = torch.tensor([[-2.0, 1.0], [3.0, 0.5]], dtype=torch.float64)\nactual = threshold_values(x, 1.0)\ntorch.testing.assert_close(actual, torch.tensor([[0., 1.], [3., 0.]], dtype=torch.float64))\nassert threshold_values(torch.zeros(0), 1.0).shape == (0,)\n"
+        "tests": "x = torch.tensor([[-2.0, 1.0], [3.0, 0.5]], dtype=torch.float64)\nactual = threshold_values(x, 1.0)\ntorch.testing.assert_close(actual, torch.tensor([[0., 1.], [3., 0.]], dtype=torch.float64))\nassert threshold_values(torch.zeros(0), 1.0).shape == (0,)\n",
+        "phase": "independent",
+        "level": "E3"
+      },
+      {
+        "phase": "micro",
+        "level": "E1",
+        "engine": "torch",
+        "title": "Bool aralık maskesi",
+        "prompt": "[lo,hi] kapalı aralığında kalan hücreler için True üret.",
+        "starter": "import torch\n\ndef in_range(x, lo, hi):\n    raise NotImplementedError\n",
+        "solution": "import torch\n\ndef in_range(x, lo, hi):\n    return (x >= lo) & (x <= hi)\n",
+        "tests": "x = torch.tensor([-2., -1., 0., 1., 2.])\nassert in_range(x,-1,1).tolist() == [False,True,True,True,False]\nassert in_range(torch.zeros(0),0,0).dtype == torch.bool\n",
+        "hints": [
+          "İki koşulu parantezle ve & ile bağla."
+        ]
+      },
+      {
+        "phase": "debug",
+        "level": "E2",
+        "engine": "torch",
+        "title": "Tensor koşul bağlacını düzelt",
+        "prompt": "En az iki elemanlı x üzerinde her hücre için kapalı [0,1] maskesi dön.",
+        "starter": "import torch\ndef valid(x):\n    return (x >= 0) and (x <= 1)\n",
+        "solution": "import torch\ndef valid(x):\n    return (x >= 0) & (x <= 1)\n",
+        "tests": "assert valid(torch.tensor([-1.,0.,1.,2.])).tolist() == [False,True,True,False]\nassert valid(torch.empty(0)).shape == (0,)\n",
+        "hints": [
+          "Python and tek bool bekler. Eleman bazında & kullan."
+        ]
+      },
+      {
+        "phase": "project",
+        "level": "E3",
+        "engine": "torch",
+        "title": "Sensör verisini temizle",
+        "prompt": "Kapalı [lo,hi] dışında veya NaN olan değerleri 0 yap. Şekli koru ve her satırda kaç hücrenin elendiğini döndür.",
+        "starter": "import torch\n\ndef clean(x, lo, hi):\n    raise NotImplementedError\n",
+        "solution": "import torch\n\ndef clean(x, lo, hi):\n    good = (x >= lo) & (x <= hi)\n    fixed = torch.where(good, x, 0)\n    return fixed, (~good).sum(dim=1)\n",
+        "tests": "x = torch.tensor([[-1.,0.,2.,3.],[1.,1.,float(\"nan\"),2.]])\ngood, removed = clean(x,0,2)\ntorch.testing.assert_close(good,torch.tensor([[0.,0.,2.,0.],[1.,1.,0.,2.]]))\nassert removed.tolist() == [2,1]\nassert torch.isnan(x[1,2])\n",
+        "hints": [
+          "NaN iki sınır karşılaştırmasından da geçmez.",
+          "~good, elenen konumların boolean maskesi."
+        ]
       }
-    ]
+    ],
+    "project": "Gürültülü sensör batch’inde [lo,hi] dışındaki değerleri sıfırla. Örnek başına elenen hücre sayısını ve şeklin korunduğunu raporla.",
+    "tasks": [
+      "İki uçta eşitlik, bir NaN ve boş batch dene.",
+      "Python referans döngüsü ile aynı maskeyi doğrula.",
+      "Vektörize sürümde girdi mutasyona uğramasın."
+    ],
+    "engineering": [
+      "Maskelerin ve sonuçların shape’ini yaz.",
+      "Boolean indeksleme ile where farklı çıktı sözleşmeleri taşır."
+    ],
+    "takeaways": [
+      "Eleman bazında işlem ile indirgemeyi ayır.",
+      "Karşılaştırma boolean maskedir.",
+      "Where şekli koruyan koşullu seçimdir."
+    ],
+    "references": [
+      {
+        "title": "PyTorch · torch.where",
+        "url": "https://docs.pytorch.org/docs/stable/generated/torch.where.html"
+      },
+      {
+        "title": "PyTorch · torch.mul",
+        "url": "https://docs.pytorch.org/docs/stable/generated/torch.mul.html"
+      },
+      {
+        "title": "PyTorch · torch.ge",
+        "url": "https://docs.pytorch.org/docs/stable/generated/torch.ge.html"
+      }
+    ],
+    "review": "[[1, 2], [3, 4]] matrisinin kendisiyle eleman bazında ve matris çarpımındaki ilk elemanları elle hesapla."
   },
   "4.3": {
     "title": "Gather, scatter ve scatter_add",

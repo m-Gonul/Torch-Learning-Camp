@@ -1,0 +1,61 @@
+{
+  "1": {
+    "data": "MiniNumPy ML Pipeline’ı yerel Python 3 ve NumPy ile geliştir. Sentetik regression ve classification girdilerini kendi generator’ınla üret. Iris ve Diabetes’ı scikit-learn yükleyicilerinden al. NumPy modülünü yazarken yükleyicileri ve referans metrikleri eğitim kodundan ayır.",
+    "steps": [
+      "Üreticiye seed, örnek ve özellik sayısı geçir. Etiket tanımını açıkla.",
+      "Train, validation ve test indislerini üret. Kümelerin kesişmediğini doğrula.",
+      "Batching, fit/transform, MAE ve accuracy işlevlerini ayrı yaz.",
+      "Iris için en sık train sınıfı ve Diabetes için train hedef ortalaması baseline’ları kullan."
+    ],
+    "criteria": [
+      "Aynı seed ve parametreler aynı sentetik veri ve aynı bölmeleri üretir.",
+      "Batch’lerin birleştirilmesi özgün sıra veya verilen permütasyonu geri verir. Drop-last davranışı N=0 ve N<B için testlidir.",
+      "Validation yalnız train istatistikleriyle dönüşür. Sabit sütunda sonlu değer elde edilir.",
+      "Metrikler elle hesaplanan en az iki örnek ve kütüphane referansıyla uyuşur."
+    ],
+    "report": [
+      "Python ve NumPy sürümü, veri seti adı ve split seed’ini kaydet.",
+      "Train, validation ve test şekillerini ve Iris sınıf dağılımını raporla.",
+      "Normalizasyon süresini aynı shape ve dtype ile ölç. Isınma, tekrar sayısı ve medyanı yaz."
+    ],
+    "links": [
+      {
+        "title": "Iris yükleyicisi",
+        "url": "https://scikit-learn.org/stable/modules/generated/sklearn.datasets.load_iris.html"
+      },
+      {
+        "title": "Diabetes yükleyicisi",
+        "url": "https://scikit-learn.org/stable/modules/generated/sklearn.datasets.load_diabetes.html"
+      }
+    ]
+  },
+  "2": {
+    "data": "Tensor Utility Library’yi yerel PyTorch ile geliştir. 2B sentetik tablo ve küçük RGB görüntüler üret. CPU testleri zorunlu kabul örneklerini sağlar, destekleyen aygıtlarda aynı testleri ayrıca çalıştırabilirsin.",
+    "steps": [
+      "Kurucular, öznitelik denetimleri, maskeler, standardizasyon fit/transform ve özet istatistikleri modüllere ayır.",
+      "Dtype, shape, device ve mutasyon politikasını her işlevin docstring’inde belirt.",
+      "Bir sentetik giriş kümesinde saf Python veya NumPy referansıyla karşılaştır."
+    ],
+    "criteria": [
+      "Tek örnek, boş batch, sabit sütun ve karışık sayısal dtype örnekleri için beklenen davranış test edilir.",
+      "Hatalı shape veya device isteği anlaşılır hata üretir.",
+      "RGB dönüşümünde kanal sırası ve örnek ekseni değer kontrolleriyle doğrulanır.",
+      "Rasgele üretim yerel generator ile tekrarlanabilir."
+    ],
+    "report": [
+      "CPU, PyTorch sürümü, dtype, input shape ve varsa CUDA ortamını raporla.",
+      "Kopyalama ve device transferi sürelerini aritmetikten ayır.",
+      "Hangi testlerin sayısal tolerans, hangilerinin tam karşılaştırma kullandığını belirt."
+    ],
+    "links": [
+      {
+        "title": "PyTorch · Tensor API",
+        "url": "https://docs.pytorch.org/docs/stable/generated/torch.Tensor.html"
+      },
+      {
+        "title": "PyTorch · Tensor creation",
+        "url": "https://docs.pytorch.org/docs/stable/torch.html#creation-ops"
+      }
+    ]
+  }
+}

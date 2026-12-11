@@ -1,3 +1,5 @@
+import { restore, save, state } from "./storage.js";
+
 const main = document.querySelector("#main");
 const side = document.querySelector("#sidebar");
 const menu = document.querySelector("#menu");
@@ -8,22 +10,13 @@ const start = "#/ders/1.1";
 const repo = "https://github.com/m-Gonul/Torch-Learning-Camp";
 const mode = { python: "Python · tarayıcı", numpy: "NumPy · tarayıcı", torch: "PyTorch · yerel veya Colab" };
 const steps = ["Elle tahmin", "Python döngüsü", "NumPy", "PyTorch", "Vektörizasyon"];
-let curriculum, sources, research, lessons, worker, timer, activeCancel;
-let state = { done: {}, code: {}, last: "" };
-try {
-  const saved = JSON.parse(localStorage.getItem("torch-camp-v1"));
-  if (saved) state = { ...state, ...saved };
-} catch {
-  // The site remains usable in memory when storage is disabled.
-}
-
-function save() {
-  try { localStorage.setItem("torch-camp-v1", JSON.stringify(state)); } catch { /* ephemeral session */ }
-}
+let curriculum, sources, research, lessons, projects, worker, timer, activeCancel;
 
 const escapeHTML = (value) => String(value).replace(/[&<>"']/g, (character) =>
   ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[character]));
 const inline = (value) => escapeHTML(value).replace(/`([^`]+)`/g, "<code>$1</code>");
+const prose = (text) => text.split("\n\n").map(paragraph => `<p>${inline(paragraph)}</p>`).join("");
+const bullets = (items) => `<ul>${items.map(item => `<li>${inline(item)}</li>`).join("")}</ul>`;
 const normalize = (value) => value.toLocaleLowerCase("tr-TR").replaceAll("ı", "i")
   .normalize("NFD").replace(/\p{Diacritic}/gu, "");
 const pad = (number) => String(number).padStart(2, "0");
@@ -126,8 +119,10 @@ function catalog(initial) {
 
 function editor(exercise, key) {
   const isNative = exercise.engine === "torch";
-  return `<section class="card editor" data-editor="${key}"><p class="eyebrow">${mode[exercise.engine]}</p>
-    <h3>${exercise.title}</h3><p>${inline(exercise.prompt)}</p>
+  const hints = exercise.hints ?? (exercise.hint ? [exercise.hint] : []);
+  return `<section class="card editor" id="egzersiz-${key}" data-editor="${key}" tabindex="-1">
+    <p class="eyebrow">${mode[exercise.engine]}${exercise.level ? ` · ${exercise.level}` : ""}</p>
+    <h3>${inline(exercise.title)}</h3>${prose(exercise.prompt)}
     <label for="code-${key}">Kod</label><textarea id="code-${key}" spellcheck="false" autocapitalize="off" autocomplete="off" rows="8">${escapeHTML(state.code[key] ?? exercise.starter)}</textarea>
     <div class="actions">
       ${isNative ? '<button class="button primary" data-act="download">Kontrollerle .py indir</button><button class="button" data-act="notebook">.ipynb indir</button><a href="https://colab.research.google.com/">Colab ↗</a>' :
@@ -135,8 +130,8 @@ function editor(exercise, key) {
       <button class="button" data-act="reset">Başlangıç kodu</button>
     </div>
     ${isNative ? '<p>Dosyayı PyTorch kurulu ortamda <code>python dosya.py</code> ile çalıştır veya notebook’u Colab’a yükle.</p>' : '<pre class="result" role="status" aria-live="polite">Çıktı burada görünecek.</pre>'}
-    ${exercise.hint ? `<details><summary>İpucu</summary><p>${inline(exercise.hint)}</p></details>
-      <details><summary>Çözümü göster</summary><pre>${escapeHTML(exercise.solution)}</pre></details>` : ""}
+    ${hints.map((hint, index) => `<details><summary>${hints.length > 1 ? `İpucu ${index+1}` : "İpucu"}</summary>${prose(hint)}</details>`).join("")}
+    ${exercise.solution ? `<details><summary>Çözümü göster</summary><pre>${escapeHTML(exercise.solution)}</pre></details>` : ""}
   </section>`;
 }
 
@@ -160,7 +155,7 @@ function setupEditor(exercise, key) {
   const output = panel.querySelector(".result");
   const run = panel.querySelector('[data-act="run"]');
   const stop = panel.querySelector('[data-act="stop"]');
-  const update = () => { state.code[key] = area.value; save(); };
+  const update = () => save("code", key, area.value);
   area.addEventListener("input",update);
   panel.addEventListener("click",({target}) => {
     const file = `torch-camp-${key}`;
@@ -209,6 +204,7 @@ function setupEditor(exercise, key) {
           worker ??= new Worker(new URL("./worker.js", import.meta.url));
           worker.onmessage = ({data}) => {
             const status = data.ok ? exercise.tests ? "Tüm kontroller geçti." : "Kod tamamlandı." : "Hata oluştu.";
+            if (data.ok && exercise.tests) save("checks", key, true);
             finish(data.ok, [status, data.output].filter(Boolean).join("\n\n"));
           };
           worker.onerror = () => cancel("Python motoru başlatılamadı. Bağlantıyı kontrol edip yeniden dene.");
@@ -223,6 +219,101 @@ function setupEditor(exercise, key) {
   });
 }
 
+const phases = [
+  ["micro", "API mikro laboratuvarları"],
+  ["guided", "Yönlendirmeli uygulama"],
+  ["independent", "Bağımsız uygulama"],
+  ["debug", "Hata ayıklama laboratuvarı"],
+  ["project", "Mini proje"],
+];
+const activities = (lesson, id) => (lesson.exercises || []).map((item, index) => ({
+  ...item, key: `${id}-${index}`, phase: item.phase || "guided",
+}));
+const questions = (lesson, id) => (lesson.questions || []).map((item, index) => ({
+  ...item, key: `${id}-q${index + 1}`,
+}));
+
+function questionCard(item) {
+  const prefix = `question-${item.key}`;
+  const choices = item.options
+    ? item.options.map((text, index) => `<label class="choice"><input type="radio" name="answer" value="${index}" required> ${inline(text)}</label>`).join("")
+    : `<label for="${prefix}-answer">Yanıtın</label><input id="${prefix}-answer" name="answer" autocomplete="off" required>`;
+  return `<form id="egzersiz-${item.key}" class="card question" data-question="${item.key}" tabindex="-1">
+    <p class="eyebrow">${escapeHTML(item.type)} · ${escapeHTML(item.level)}</p>
+    <fieldset><legend>${inline(item.prompt)}</legend><div class="answer-fields">${choices}</div></fieldset>
+    <div class="actions"><button class="button">Kontrol et</button><span class="badge" ${state.checks[item.key] ? "" : "hidden"}>Doğrulandı</span></div>
+    <p class="question-result" role="status"></p>
+    <details><summary>Yanıtı aç</summary><p>${inline(item.options ? item.options[item.answer] : item.answer)}. ${inline(item.explain)}</p></details>
+  </form>`;
+}
+
+function bindQuestions(items) {
+  for (const item of items) {
+    const form = main.querySelector(`[data-question="${item.key}"]`);
+    form.addEventListener("submit", event => {
+      event.preventDefault();
+      const answer = new FormData(form).get("answer");
+      const canonical = text => normalize(String(text).trim()).replaceAll("−", "-").replace(/\s+/g, "");
+      const correct = canonical(answer) === canonical(item.answer);
+      if (correct) {
+        save("checks", item.key, true);
+        form.querySelector(".badge").hidden = false;
+      }
+      const output = form.querySelector(".question-result");
+      output.className = `question-result ${correct ? "pass" : "error"}`;
+      output.textContent = correct ? "Doğru." : "Henüz doğru değil. Girdi ve ara değerleri tekrar kontrol et.";
+    });
+  }
+}
+
+function apiCard(item) {
+  return `<article class="card api-card"><p class="eyebrow">${escapeHTML(item.depth || "D1–D2")}</p>
+    <h3>${inline(item.name)}</h3><pre><code>${escapeHTML(item.signature)}</code></pre>
+    ${prose(item.contract)}
+    <pre><code>${escapeHTML(item.example)}</code></pre>
+    <div class="api-notes"><p><strong>Sınır durumları ve hatalar</strong> ${inline(item.edge)}</p>
+    <p><strong>Benzer seçenekler</strong> ${inline(item.alternatives)}</p></div>
+    <a href="${escapeHTML(item.url)}">API dokümantasyonu ↗</a></article>`;
+}
+
+function detailedLesson(lesson, id) {
+  const exercises = activities(lesson, id);
+  const checks = questions(lesson, id);
+  const renderChecks = phase => checks.filter(item => item.phase === phase).map(questionCard).join("");
+  const renderEditors = phase => exercises.filter(item => item.phase === phase).map(item => editor(item, item.key)).join("");
+  const demo = lesson.intuition?.length ? `<div class="card lesson-demo">
+    <label for="lesson-example">Örneği değiştir</label>
+    <select id="lesson-example">${lesson.intuition.map(([name], index) => `<option value="${index}">${escapeHTML(name)}</option>`).join("")}</select>
+    <p id="lesson-example-result" role="status"></p></div>` : "";
+  return `
+    <nav class="lesson-nav" aria-label="Ders bölümleri">
+      ${[["temel","Temel kavramlar"],["mikro","API ve uygulama"],["proje","Mini proje"],["sinama","Kendini sına"]].map(([slug, label]) =>
+        `<a class="button" href="#/ders/${id}/${slug}">${label}</a>`).join("")}
+    </nav>
+    <h2>Ön koşul tekrarı</h2>
+    ${lesson.prior.length ? `<div class="links">${lesson.prior.map(previous =>
+      `<a href="#/ders/${previous}">${previous} · ${inline(lessons[previous]?.title || "Önceki konu")}${state.done[previous] ? " ✓" : ""}</a>`).join("")}</div>` : ""}
+    ${prose(lesson.refresh)}
+    <h2>Problem ve kazanımlar</h2>${prose(lesson.scenario)}${bullets(lesson.goals)}
+    <h2>Sezgi ve tahmin</h2>
+    ${id === "4.3" ? gather() : ""}${id === "5.1" ? broadcasting() : ""}
+    ${demo}${renderChecks("intuition")}
+    <h2 id="temel" tabindex="-1">Teknik temeller</h2>
+    ${lesson.sections.map(([title, body]) => `<h3>${inline(title)}</h3>${prose(body)}`).join("")}
+    <h2 id="mikro" tabindex="-1">API mikro laboratuvarları</h2>
+    ${lesson.api?.map(apiCard).join("") || ""}
+    ${renderChecks("micro")}${renderEditors("micro")}
+    ${phases.slice(1, -1).map(([phase, title]) =>
+      `<h2>${title}</h2>${renderChecks(phase)}${renderEditors(phase)}`).join("")}
+    <h2 id="proje" tabindex="-1">Mini proje</h2>
+    <div class="card">${prose(lesson.project)}${bullets(lesson.tasks)}</div>${renderEditors("project")}
+    <h2>Mühendislik notları</h2>${bullets(lesson.engineering)}
+    <h2 id="sinama" tabindex="-1">Ustalık sınaması</h2>${renderChecks("mastery")}
+    <h2>Başvuru kartı</h2>
+    <div class="card">${bullets(lesson.takeaways)}${links(lesson.references)}
+      <p><strong>Sonraki tekrar için</strong> ${inline(lesson.review)}</p></div>`;
+}
+
 function lessonPage(id) {
   const unit = curriculum.units.find((item) => item.lessons.some((entry)=>entry.id === id));
   if (!unit) return missing();
@@ -230,7 +321,9 @@ function lessonPage(id) {
   const lesson = lessons[id];
   main.innerHTML = `<div class="article"><a href="#/mufredat/${unit.stage+1}">← Müfredat</a>
     ${head(`Ünite ${unit.id} · Ders ${id}`, inline(lesson?.title || entry.title), lesson?.lead || "Müfredattaki bu dersin uygulamalı içeriği hazırlanmayı bekliyor. Ünite başlıkları, proje tanımı ve ilgili okumalar aşağıda.")}`
-    + (lesson ? `
+    + (lesson?.scenario ? detailedLesson(lesson, id) +
+      `<button class="button primary" id="mark">${state.done[id] ? "Tamamlandı · geri al" : "Dersi tamamlandı olarak işaretle"}</button>`
+    : lesson ? `
     <h2>Kazanımlar</h2><ul>${lesson.goals.map(goal=>`<li>${goal}</li>`).join("")}</ul>
     <h2>Temel kavramlar</h2>${lesson.sections.map(([title,body])=>`<h3>${title}</h3><p>${inline(body)}</p>`).join("")}
     ${id === "4.3" ? gather() : ""}
@@ -244,15 +337,25 @@ function lessonPage(id) {
     <h2>Mini proje</h2><div class="card"><p>${lesson.project}</p></div>
     <h2>Tekrar sorusu</h2><p>${lesson.review}</p>
     <button class="button primary" id="mark">${state.done[id] ? "Tamamlandı · geri al" : "Dersi tamamlandı olarak işaretle"}</button>` : `<h2>Ünite dersleri</h2>${lessonsList(unit.lessons)}`)
+    + (lesson ? `<details class="mistake-note"><summary>Hata defterim</summary>
+      <label for="mistake">Hata, nedeni ve bir sonraki kontrolün</label>
+      <textarea id="mistake" rows="4">${escapeHTML(state.notes[id] || "")}</textarea></details>` : "")
     + `<div class="section-title"><h2>İlgili içerik</h2></div><a href="#/projeler/${unit.id}">Ünite projesi →</a>${referenceLinks(unit.links)}
     <div class="links">${sources.filter(source=>source.units.split(", ").includes(String(unit.id))).map(source=>`<a href="#/kaynaklar/${sources.indexOf(source)+1}">${escapeHTML(source.name)} →</a>`).join("")}</div>
     <div class="actions">${nextLesson(id)}</div></div>`;
   if (!lesson) return;
-  state.last = id;
-  save();
+  save("last", null, id);
+  const note = main.querySelector("#mistake");
+  note.addEventListener("input", () => save("notes", id, note.value));
   if (id === "4.3") setupGather();
   if (id === "5.1") setupBroadcasting();
-  main.querySelector("#prediction").addEventListener("submit",event => {
+  const demo = main.querySelector("#lesson-example");
+  if (demo) {
+    const show = () => main.querySelector("#lesson-example-result").innerHTML = inline(lesson.intuition[Number(demo.value)][1]);
+    demo.addEventListener("change", show);
+    show();
+  }
+  main.querySelector("#prediction")?.addEventListener("submit",event => {
     event.preventDefault();
     const answer = main.querySelector("#prediction-answer").value.trim();
     const result = main.querySelector("#prediction-output");
@@ -260,12 +363,13 @@ function lessonPage(id) {
     result.className = correct ? "pass" : "error";
     result.textContent = correct ? `Doğru. ${lesson.reasoning}` : "Sonucu tekrar hesapla.";
   });
-  lesson.exercises.forEach((exercise,i)=>setupEditor(exercise,`${id}-${i}`));
+  activities(lesson, id).forEach(exercise => setupEditor(exercise, exercise.key));
+  bindQuestions(questions(lesson, id));
   const mark = main.querySelector("#mark");
   mark.addEventListener("click",()=> {
-    state.done[id] = !state.done[id];
+    save("done", id, !state.done[id]);
+    save("reviews", id, state.done[id] ? { from: Date.now(), step: 0 } : null);
     mark.textContent = state.done[id] ? "Tamamlandı · geri al" : "Dersi tamamlandı olarak işaretle";
-    save();
     progress();
   });
 }
@@ -281,11 +385,17 @@ function projectPage(id) {
   const unit = curriculum.units.find((item) => String(item.id) === id);
   if (id && !unit) return missing();
   if (unit) {
+    const details = projects[unit.id];
     main.innerHTML = `<div class="article"><a href="#/projeler">← Projeler</a>
       ${head(`Yerel proje · Ünite ${unit.id}`, inline(unit.project), escapeHTML(unit.title))}
       <h2>Görev</h2><p class="project-text">${inline(unit.brief)}</p>
       ${unit.toy ? `<h2>Ders içi fikirler</h2><p>${inline(unit.toy)}</p>` : ""}
-      ${unit.id === 1 ? "<h2>Kabul ölçütleri</h2><ul><li>Deterministik regression ve classification verisi üret. Seed’i çağrıda seçilebilir yap.</li><li>Train istatistikleri ile validation’ı normalize et. Sıfır varyanslı feature’ı ve eksik batch’i test et.</li><li>Iris’te accuracy ve Diabetes’ta MAE raporla. Sabit seed ile veri bölmelerini ve baseline’ı yeniden oluşturabil.</li></ul>" : ""}
+      ${details ? `
+      <h2>Veri ve ortam</h2>${prose(details.data)}
+      <h2>Geliştirme adımları</h2>${bullets(details.steps)}
+      <h2>Kabul ölçütleri</h2>${bullets(details.criteria)}
+      <h2>Test ve rapor</h2>${bullets(details.report)}${links(details.links)}
+      ` : ""}
       <h2>Modül bağlantıları</h2>${lessonsList(unit.lessons)}${referenceLinks(unit.links)}
       <p><a href="#/yontem">Proje değerlendirme ölçütleri →</a></p></div>`;
     return;
@@ -456,6 +566,127 @@ function labs() {
   setupEditor(playground,"playground");
 }
 
+function practiceBank() {
+  const entries = Object.entries(lessons).flatMap(([id, lesson]) => [
+    ...questions(lesson, id).map(item => ({ ...item, label: item.prompt, id })),
+    ...activities(lesson, id).map(item => ({
+      ...item, label: item.title, id, type: phases.find(([phase]) => phase === item.phase)[1], level: item.level || "E2",
+    })),
+  ]);
+  main.innerHTML = head("Alıştırmalar", "Egzersiz bankası", "Konu, soru tipi ve zorluk seçerek doğrudan bir alıştırmaya geç.") + `
+    <div class="controls">
+      <input id="practice-query" type="search" aria-label="Egzersiz ara" placeholder="Konu veya ders numarası">
+      <select id="practice-level" aria-label="Zorluk"><option value="">Tüm düzeyler</option>${["E0","E1","E2","E3","E4","E5"].map(level => `<option>${level}</option>`).join("")}</select>
+      <select id="practice-type" aria-label="Egzersiz tipi"><option value="">Tüm türler</option>${[...new Set(entries.map(item => item.type))].sort((a,b) => a.localeCompare(b, "tr")).map(type => `<option>${escapeHTML(type)}</option>`).join("")}</select>
+    </div><p id="practice-count" role="status"></p><div class="practice-list" id="practice-items"></div>`;
+  const query = main.querySelector("#practice-query");
+  const level = main.querySelector("#practice-level");
+  const kind = main.querySelector("#practice-type");
+  const items = main.querySelector("#practice-items");
+  const count = main.querySelector("#practice-count");
+  function update() {
+    const term = normalize(query.value.trim());
+    const visible = entries.filter(item => (!level.value || item.level === level.value)
+      && (!kind.value || item.type === kind.value)
+      && normalize(`${item.id} ${lessons[item.id].title} ${item.label}`).includes(term));
+    count.textContent = `${visible.length} egzersiz`;
+    items.innerHTML = visible.map(item => `<a href="#/ders/${item.id}/egzersiz-${item.key}" class="card practice-item">
+      <span>${inline(item.label)}</span><small>${item.id} · ${escapeHTML(item.type)} · ${item.level}
+      ${state.checks[item.key] ? " · Doğrulandı" : ""}</small></a>`).join("");
+  }
+  query.addEventListener("input", update);
+  level.addEventListener("change", update);
+  kind.addEventListener("change", update);
+  update();
+}
+
+const apiEntries = () => Object.entries(lessons).flatMap(([id, lesson]) =>
+  (lesson.api || []).map((item, index) => ({ ...item, id, index: index + 1 })));
+
+function apiLibrary(id, index) {
+  const entries = apiEntries();
+  if (id) {
+    const item = entries.find(entry => entry.id === id && String(entry.index) === index);
+    if (!item) return missing();
+    main.innerHTML = `<article class="article"><a href="#/api">← API rehberi</a>
+      ${head("API rehberi", inline(item.name), "İmza, girdi ve çıktı sözleşmesi, örnek ve sınır durumları.")}
+      ${apiCard(item)}<div class="links"><a href="#/ders/${id}/mikro">İlk anlatıldığı ders ve mikro laboratuvar →</a></div></article>`;
+    return;
+  }
+  main.innerHTML = head("Başvuru", "API rehberi", "Bir fonksiyonun sözleşmesini ve ilk uygulamasını bul.") +
+    '<div class="controls"><input id="api-query" type="search" aria-label="API ara" placeholder="Örnek: torch.tensor veya stride"></div><div class="grid" id="api-list"></div>';
+  const input = main.querySelector("#api-query");
+  const list = main.querySelector("#api-list");
+  function update() {
+    const term = normalize(input.value.trim());
+    list.innerHTML = entries.filter(item => normalize(`${item.name} ${item.contract}`).includes(term))
+      .map(item => `<a class="card" href="#/api/${item.id}/${item.index}"><h3>${inline(item.name)}</h3>
+      <p>Ders ${item.id} · ${inline(lessons[item.id].title)}</p></a>`).join("") || "<p>Eşleşen fonksiyon bulunamadı.</p>";
+  }
+  input.addEventListener("input", update);
+  update();
+}
+
+const reviewDays = [1, 3, 7, 14, 30];
+const day = 86400000;
+
+function masteryLevel(lesson, id) {
+  const practice = activities(lesson, id);
+  const checks = questions(lesson, id);
+  const passed = item => state.checks[item.key];
+  const recall = checks.filter(item => item.phase === "mastery");
+  const independent = practice.filter(item => item.phase === "independent");
+  const debugAndTransfer = practice.filter(item => ["debug", "project"].includes(item.phase));
+  if (!state.done[id] && !practice.some(passed) && !checks.some(passed)) return 0;
+  if (!independent.some(passed) && (!recall.length || !recall.every(passed))) return 1;
+  const reviewed = state.reviews[id]?.step || 0;
+  if (reviewed < 1 || !recall.length || !recall.every(passed)) return 2;
+  return reviewed >= 2 && debugAndTransfer.length && debugAndTransfer.every(passed) ? 4 : 3;
+}
+
+function dashboard() {
+  const lessonsById = Object.entries(lessons);
+  const pendingReviews = lessonsById.flatMap(([id, lesson]) => {
+    const review = state.reviews[id];
+    if (!review || review.step >= reviewDays.length) return [];
+    return [{ id, lesson, ...review, due: review.from + reviewDays[review.step] * day }];
+  }).sort((left, right) => left.due - right.due);
+  const notes = lessonsById.filter(([id]) => state.notes[id]?.trim());
+  const savedCode = lessonsById.flatMap(([id, lesson]) => activities(lesson, id)
+    .filter(item => Object.hasOwn(state.code, item.key)).map(item => ({ ...item, id })));
+  const date = new Intl.DateTimeFormat("tr-TR", { dateStyle: "medium" });
+  main.innerHTML = head("Çalışma alanı", "İlerlemem", "Kaydedilen yanıtları, tekrar tarihlerini, notlarını ve kodunu bu tarayıcıda gör.") + `
+    <div class="section-title"><h2>Ustalık haritası</h2></div>
+    <p>M0 başlanmadı · M1 tanıştım · M2 uyguladım · M3 tekrar ettim · M4 farklı bağlamda uyguladım</p>
+    <div class="grid">${lessonsById.filter(([, lesson]) => lesson.scenario).map(([id, lesson]) =>
+      `<a class="card" href="#/ders/${id}"><span class="badge">M${masteryLevel(lesson, id)}</span>
+      <h3>${id} · ${inline(lesson.title)}</h3></a>`).join("")}</div>
+    <div class="section-title"><h2>Aralıklı tekrar</h2></div>
+    <div class="practice-list">${pendingReviews.map(({ id, lesson, step, due }) => `<article class="card">
+      <h3><a href="#/ders/${id}/sinama">${id} · ${inline(lesson.title)}</a></h3>
+      <p>${inline(lesson.review)}</p>
+      <p>${reviewDays[step]}. gün · ${date.format(due)}${due <= Date.now() ? " · Tekrar zamanı" : ""}</p>
+      <button class="button" type="button" data-reviewed="${id}">Tekrar ettim</button></article>`).join("") || "<p>Bir dersi tamamladığında tekrar planı burada görünür.</p>"}</div>
+    <div class="section-title"><h2>Hata defterim</h2></div>
+    ${notes.map(([id, lesson]) => `<article class="card"><h3><a href="#/ders/${id}">${id} · ${inline(lesson.title)}</a></h3>
+      <p class="project-text">${escapeHTML(state.notes[id])}</p></article>`).join("") || "<p>Ders sayfasındaki Hata defterim alanından ilk notunu ekle.</p>"}
+    <div class="section-title"><h2>Kodlarım</h2></div>
+    <div class="practice-list">${savedCode.map(item => `<div class="card practice-item">
+      <a href="#/ders/${item.id}/egzersiz-${item.key}">${item.id} · ${inline(item.title)}</a>
+      <button class="button" type="button" data-export="${item.key}">.py indir</button></div>`).join("") || "<p>Editörde değiştirdiğin kodlar burada görünür.</p>"}</div>`;
+  main.querySelectorAll("[data-reviewed]").forEach(button => button.addEventListener("click", () => {
+    const id = button.dataset.reviewed;
+    const review = state.reviews[id];
+    save("reviews", id, { ...review, step: review.step + 1 });
+    dashboard();
+    main.querySelector(`[data-reviewed="${id}"]`)?.focus();
+  }));
+  main.querySelectorAll("[data-export]").forEach(button => button.addEventListener("click", () => {
+    const item = savedCode.find(activity => activity.key === button.dataset.export);
+    download(`torch-camp-${item.key}.py`, checkedScript(state.code[item.key], item.tests));
+  }));
+}
+
 function method() {
   main.innerHTML = `<div class="article">${head("Eğitim yöntemi","Nasıl çalışılır?","Bir çıktıyı önce tahmin et, sonra kodla ve test et. Uygulama türü, dersin konusuna göre değişir.")}
     ${stepList()}
@@ -478,7 +709,7 @@ function render() {
   if (location.hash === "#main") { main.focus(); return; }
   activeCancel?.();
   const [,path,id,detail] = location.hash.split("/");
-  const nav = {mufredat:"curriculum", ders:"curriculum", lab:"labs", projeler:"projects", kaynaklar:"sources", yontem:"method"}[path] || "home";
+  const nav = {mufredat:"curriculum", ders:"curriculum", lab:"labs", projeler:"projects", kaynaklar:"sources", yontem:"method", egzersizler:"practice", api:"api", ilerleme:"dashboard"}[path] || "home";
   side.querySelectorAll("[data-nav]").forEach((link)=> {
     if (link.dataset.nav === nav) link.setAttribute("aria-current","page");
     else link.removeAttribute("aria-current");
@@ -490,6 +721,9 @@ function render() {
     case "mufredat": catalog(id); break;
     case "ders": lessonPage(id); break;
     case "lab": labs(); break;
+    case "egzersizler": practiceBank(); break;
+    case "api": apiLibrary(id, detail); break;
+    case "ilerleme": dashboard(); break;
     case "projeler": projectPage(id); break;
     case "kaynaklar":
       if (id === "arastirma" && detail) researchPage(detail);
@@ -507,6 +741,7 @@ function search() {
   const term = normalize(query.value.trim());
   if (!curriculum || !term) { results.innerHTML = ""; return; }
   const items = sources.map((source,i)=>[source.name,`#/kaynaklar/${i+1}`,source.topic])
+    .concat(apiEntries().map(item => [item.name, `#/api/${item.id}/${item.index}`, item.contract]))
     .concat(translatedSections.map(([title, url]) => [`${title} · Türkçe`, url, "PyTorch Tutorials"]))
     .concat(research.map(entry => [entry.heading, researchRoute(entry), entry.title]))
     .concat(curriculum.units.flatMap(unit=>[
@@ -532,13 +767,27 @@ document.addEventListener("keydown",(event)=>{
     openSearch();
   }
 });
-addEventListener("hashchange",()=>{ render(); if (location.hash !== "#main") { window.scrollTo(0,0); main.focus(); } });
+function focusRoute() {
+  if (location.hash === "#main") return;
+  const [, path, , target] = location.hash.split("/");
+  const section = path === "ders" && target ? document.getElementById(target) : null;
+  if (section && main.contains(section)) {
+    section.focus({ preventScroll: true });
+    section.scrollIntoView();
+  } else {
+    window.scrollTo(0,0);
+    main.focus();
+  }
+}
+addEventListener("hashchange", () => { render(); focusRoute(); });
 
 try {
-  [curriculum,lessons,sources,research] = await Promise.all([
-    json("../data/curriculum.json"),json("../data/lessons.json"),json("../data/sources.json"),json("../data/research.json")
+  [curriculum,lessons,sources,research,projects] = await Promise.all([
+    json("../data/curriculum.json"),json("../data/lessons.json"),json("../data/sources.json"),json("../data/research.json"),
+    json("../data/projects.json"),restore(),
   ]);
   render();
+  focusRoute();
 } catch (error) {
   console.error(error);
   main.innerHTML = "<h1>İçerik yüklenemedi</h1><p>Sayfayı bir HTTP sunucusu veya GitHub Pages üzerinden açıp yeniden yükle.</p>";
