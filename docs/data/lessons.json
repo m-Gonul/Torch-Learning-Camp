@@ -14501,5 +14501,942 @@
       }
     ],
     "review": "Normalizasyondan önce ve sonra iki feature dağılımını sayısal olarak karşılaştır."
+  },
+  "14.1": {
+    "title": "Batching, sampler ve batch_sampler",
+    "lead": "Bir dengesiz veri setinde örnek sırasını ve grup boyutunu ayrı tanımla. Sampler, batch sampler ve DataLoader hangi shape’leri kimin ürettiğini gözlemle.",
+    "goals": [
+      "Sampler ve batch sampler çıktı türlerini ayır.",
+      "Drop-last ve kapsama testi yap.",
+      "Replacement ile ağırlıklı örneklemenin etkisini ölç."
+    ],
+    "prior": [
+      "1.4",
+      "13.1",
+      "13.2"
+    ],
+    "refresh": "Tek geçişli mini-batch gruplamasını tekrar yaz. Dataset indeksini seçen politika ile seçilen örnekleri gruplamanın aynı iş olmadığını düşün.",
+    "scenario": "Bir dengesiz veri setinde örnek sırasını ve grup boyutunu ayrı tanımla. Sampler, batch sampler ve DataLoader hangi shape’leri kimin ürettiğini gözlemle.",
+    "intuition": [
+      [
+        "Sampler",
+        "[3,0,2,1,4] tekil indis sırası."
+      ],
+      [
+        "Batch sampler · B=2",
+        "[[3,0],[2,1],[4]]."
+      ],
+      [
+        "Ağırlıklı sampler",
+        "Örnek başına ağırlıkla seçer. Replacement açık ise aynı indis birden çok kez çıkabilir."
+      ]
+    ],
+    "sections": [
+      [
+        "İndis pipeline’ı",
+        "Sampler dataset’e gidecek tekil indisleri üretir. BatchSampler bunları liste halinde toplar. DataLoader örnekleri okuyup collate uygular. map-style loader’da sampler ve shuffle birlikte ayrı sıra politikası olarak verilmez."
+      ],
+      [
+        "Batching",
+        "BatchSampler(sampler,batch_size,drop_last) indeks grupları döndürür. Loader’a batch_sampler verirsen batch_size, shuffle, sampler ve drop_last aynı anda seçilmez. Son batch politikasını metrik ağırlıklandırma ile birlikte düşün."
+      ],
+      [
+        "WeightedRandomSampler",
+        "Her class için değil her örnek için pozitif ağırlık bekler. replacement=True tekrar seçime izin verir. Ağırlığa dayanan örnekleme loss’ta class weight uygulamakla aynı eğitim dağılımı değildir."
+      ]
+    ],
+    "api": [
+      {
+        "name": "BatchSampler ve WeightedRandomSampler",
+        "signature": "BatchSampler(sampler,batch_size,drop_last)\nWeightedRandomSampler(weights,num_samples,replacement=True,generator=None)",
+        "contract": "İlk araç indisleri gruplar. İkincisi örnek başına ağırlıklı indis üretir.",
+        "example": "from torch.utils.data import BatchSampler, SequentialSampler\nassert list(BatchSampler(SequentialSampler(range(5)),2,False))==[[0,1],[2,3],[4]]",
+        "edge": "Ağırlığı sınıf sayısı uzunluğunda değil, dataset örnek sayısında ver.",
+        "alternatives": "Dengeli her batch için özel BatchSampler yaz.",
+        "url": "https://docs.pytorch.org/docs/stable/data.html#torch.utils.data.BatchSampler",
+        "depth": "D1–D3"
+      }
+    ],
+    "questions": [
+      {
+        "phase": "intuition",
+        "level": "E1",
+        "type": "Çıktı tahmini",
+        "prompt": "N=5, B=2, drop_last=False, kaç grup?",
+        "answer": "3",
+        "explain": "2+2+1."
+      },
+      {
+        "phase": "micro",
+        "level": "E1",
+        "type": "Boşluk doldurma",
+        "prompt": "Tekil indisleri gruplara dönüştüren PyTorch sınıfı?",
+        "answer": "BatchSampler",
+        "explain": "Listeler döndürür."
+      },
+      {
+        "phase": "micro",
+        "level": "E2",
+        "type": "Doğru/Yanlış",
+        "prompt": "replacement=True aynı ID’nin tekrar seçilmesine izin verir.",
+        "answer": "0",
+        "explain": "Çekişten sonra tekrar seçilebilir.",
+        "options": [
+          "Doğru",
+          "Yanlış"
+        ]
+      },
+      {
+        "phase": "debug",
+        "level": "E2",
+        "type": "Hata ayıklama",
+        "prompt": "Dataset 1000 örnek, 3 sınıf; sampler için 3 ağırlık verilmiş. Hangi uzunluk gerekir?",
+        "answer": "1000",
+        "explain": "Örnek başına ağırlık."
+      },
+      {
+        "phase": "mastery",
+        "level": "E2",
+        "type": "Kavramsal soru",
+        "prompt": "Drop-last hangi sözleşmeyi etkiler?",
+        "answer": "0",
+        "explain": "Eksik grup çıkar.",
+        "options": [
+          "Kapsanan örnek sayısı",
+          "Dtype dönüşümü",
+          "Cihaz"
+        ]
+      },
+      {
+        "phase": "mastery",
+        "level": "E3",
+        "type": "Deney tasarımı",
+        "prompt": "Sampler’ın balanced olduğunu nasıl ölçersin?",
+        "answer": "0",
+        "explain": "Dağılımı doğrudan kontrol et.",
+        "options": [
+          "Çekilen etiketlerin histogramını seed’ler boyunca say",
+          "Yalnız sampler ismi",
+          "Bir batch shape’i"
+        ]
+      }
+    ],
+    "exercises": [
+      {
+        "phase": "micro",
+        "level": "E1",
+        "engine": "python",
+        "title": "Sampler sırasından indis grupları",
+        "prompt": "Liste indekslerini size ile sırayı koruyarak grupla. Drop-last doğruysa eksik son grup yok.",
+        "starter": "def groups(order,size,drop_last=False):\n    raise NotImplementedError\n",
+        "solution": "def groups(order,size,drop_last=False):\n    return [order[i:i+size] for i in range(0,len(order),size) if not drop_last or i+size<=len(order)]\n",
+        "tests": "assert groups([3,0,2,1,4],2)==[[3,0],[2,1],[4]]\nassert groups([3,0,2,1,4],2,True)==[[3,0],[2,1]]\n",
+        "hints": [
+          "Sıra sampler’dan gelir, gruplama sıra değiştirmez."
+        ]
+      },
+      {
+        "phase": "debug",
+        "level": "E2",
+        "engine": "torch",
+        "title": "Ağırlıkları örneklere eşleştir",
+        "prompt": "labels ID ile sınıf ağırlığını örnek başına topla.",
+        "starter": "import torch\ndef sample_weights(labels,class_weights):\n    return class_weights\n",
+        "solution": "import torch\ndef sample_weights(labels,class_weights):\n    return class_weights[labels]\n",
+        "tests": "labels=torch.tensor([0,0,1,0,2])\nweights=torch.tensor([1.,4.,8.])\nassert sample_weights(labels,weights).tolist()==[1.,1.,4.,1.,8.]\n",
+        "hints": [
+          "İndeks listesi örnek başına class label."
+        ]
+      },
+      {
+        "phase": "independent",
+        "level": "E3",
+        "engine": "torch",
+        "title": "BatchSampler ile kontrollü loader",
+        "prompt": "d için sıralı indices, size ve drop_last’den DataLoader kur.",
+        "starter": "import torch\n\ndef make_loader(d,size,drop_last):\n    raise NotImplementedError\n",
+        "solution": "import torch\n\ndef make_loader(d,size,drop_last):\n    sampler=torch.utils.data.SequentialSampler(d)\n    batches=torch.utils.data.BatchSampler(sampler,size,drop_last)\n    return torch.utils.data.DataLoader(d,batch_sampler=batches)\n",
+        "tests": "d=torch.utils.data.TensorDataset(torch.arange(5))\nassert [b[0].tolist() for b in make_loader(d,2,False)]==[[0,1],[2,3],[4]]\nassert [b[0].tolist() for b in make_loader(d,2,True)]==[[0,1],[2,3]]\n",
+        "hints": [
+          "BatchSampler zaten batch size ve son batch politikasını tutar."
+        ]
+      }
+    ],
+    "project": "Dengesiz oyuncak veride sıralı, uniform ve ağırlıklı örnekleme simülasyonu kur. Aynı sample bütçesinde sınıf dağılımını karşılaştır.",
+    "tasks": [
+      "Replacement açık ve kapalı koşulları ayır.",
+      "Drop-last kapsamını doğrula.",
+      "Batch örneklerini listeleyerek etiket histogramını çıkar."
+    ],
+    "engineering": [
+      "Sample ağırlığı loss ağırlığı değildir.",
+      "Önce nadir sınıf tekrarını ve evaluation dağılımını raporla."
+    ],
+    "takeaways": [
+      "Sampler indis, BatchSampler grup.",
+      "Loader collate eder.",
+      "Replacement tekrar üretebilir."
+    ],
+    "references": [
+      {
+        "title": "PyTorch · DataLoader",
+        "url": "https://docs.pytorch.org/docs/stable/data.html#torch.utils.data.DataLoader"
+      },
+      {
+        "title": "PyTorch · WeightedRandomSampler",
+        "url": "https://docs.pytorch.org/docs/stable/data.html#torch.utils.data.WeightedRandomSampler"
+      }
+    ],
+    "review": "Bir örnek için sampler seçimi, dataset okuması ve batch oluşumu sırasını yaz."
+  },
+  "14.2": {
+    "title": "Custom collate_fn ve değişken uzunluklu batch",
+    "lead": "Token dizilerini batch’e özgü maksimum uzunluğa pad et. Lengths ve validity mask’ı model girdisiyle birlikte üret. Gerçek token 0 olabilen örneği sınamaya ekle.",
+    "goals": [
+      "Custom collate input/output sözleşmesini yaz.",
+      "pad_sequence ile dinamik padding yap.",
+      "Boş diziler ve gerçek pad_id değeri için maske üret."
+    ],
+    "prior": [
+      "4.5",
+      "11.5",
+      "14.1"
+    ],
+    "refresh": "Batch’te sekanslar farklı uzunluktaysa torch.stack çağrısında hangi hata oluşur? Maskeyi token değerinden değil uzunluktan üretmeyi hatırla.",
+    "scenario": "Token dizilerini batch’e özgü maksimum uzunluğa pad et. Lengths ve validity mask’ı model girdisiyle birlikte üret. Gerçek token 0 olabilen örneği sınamaya ekle.",
+    "intuition": [
+      [
+        "Uzunluklar 3,1,0",
+        "Batch [3,3], lengths [3,1,0]."
+      ],
+      [
+        "Gerçek token id 0",
+        "Maske count’a göre kurulur, id değerine göre değil."
+      ],
+      [
+        "Dinamik padding",
+        "Her batch kendi max(T) değerini kullanır."
+      ]
+    ],
+    "sections": [
+      [
+        "Collate sınırı",
+        "DataLoader seçilen örnekleri liste olarak collate_fn’e verir. Default collate aynı shape’li tensor’ları birleştirir. Ragged seq için custom collate gerekir. Dönüş dict/tuple içindeki tensordan model ve loss sözleşmesini imzala."
+      ],
+      [
+        "Pad ve mask",
+        "pad_sequence(seqs,batch_first=True) [N,T,...]. lengths [N]. arange(T)[None,:]<lengths[:,None] maskesi gerçek uzunluklarını korur. BCE veya CE’de maskenin reduction paydasına etkisi ayrı."
+      ],
+      [
+        "Bucketing",
+        "Benzer dizi uzunluklarını gruplayarak padding maliyeti düşürülebilir. Rastgeleliği ve sıra genellemesini korumak için deterministik parametreler ve epoch ile ilişkiyi belgeye yaz."
+      ]
+    ],
+    "api": [
+      {
+        "name": "pad_sequence ve collate_fn",
+        "signature": "pad_sequence(sequences,batch_first=False,padding_value=0.0,padding_side='right')\nDataLoader(...,collate_fn=...)",
+        "contract": "Tensor dizilerini pad edip eş shape’li yeni batch oluşturur.",
+        "example": "import torch\nfrom torch.nn.utils.rnn import pad_sequence\ny=pad_sequence([torch.tensor([1,2]),torch.tensor([3])],batch_first=True)\nassert y.tolist()==[[1,2],[3,0]]",
+        "edge": "Önde batch mi zaman mı olduğu batch_first ile belirlenir. Empty örneği ve pad ID’yi test et.",
+        "alternatives": "Model packed sequence veya uzunluk gruplaması destekliyorsa ilgili sözleşmeyi kullan.",
+        "url": "https://docs.pytorch.org/docs/stable/generated/torch.nn.utils.rnn.pad_sequence.html",
+        "depth": "D1–D3"
+      }
+    ],
+    "questions": [
+      {
+        "phase": "intuition",
+        "level": "E1",
+        "type": "Şekil tahmini",
+        "prompt": "Lengths 4,1,0 ve batch_first=True. tokens shape?",
+        "answer": "(3,4)",
+        "explain": "T=max lengths."
+      },
+      {
+        "phase": "micro",
+        "level": "E1",
+        "type": "Boşluk doldurma",
+        "prompt": "DataLoader özel parça birleştirme argümanı?",
+        "answer": "collate_fn",
+        "explain": "Örnek listesi alır."
+      },
+      {
+        "phase": "micro",
+        "level": "E2",
+        "type": "Çıktı tahmini",
+        "prompt": "Lengths 3,1,0. Maskede toplam True?",
+        "answer": "4",
+        "explain": "3+1+0."
+      },
+      {
+        "phase": "debug",
+        "level": "E2",
+        "type": "Hata ayıklama",
+        "prompt": "Gerçek 0 token maskede yanlışlıkla False. Maske nasıl kurulmalı?",
+        "answer": "0",
+        "explain": "Değer kimliği gerçek/pad ayrımı garantilemez.",
+        "options": [
+          "Uzunluk üzerinden",
+          "Token!=0 ile",
+          "Rastgele bool"
+        ]
+      },
+      {
+        "phase": "mastery",
+        "level": "E2",
+        "type": "Kavramsal soru",
+        "prompt": "Yakın uzunlukları gruplayınca hangi maliyet azalabilir?",
+        "answer": "0",
+        "explain": "Batch max uzunluğu düşebilir.",
+        "options": [
+          "Padding hesap ve bellek maliyeti",
+          "Sınıf sayısı",
+          "Gradient graf rank’i otomatik"
+        ]
+      },
+      {
+        "phase": "mastery",
+        "level": "E3",
+        "type": "Deney tasarımı",
+        "prompt": "Dynamic padding hız ölçümünde ne raporlanır?",
+        "answer": "0",
+        "explain": "İş yükü değişebilir.",
+        "options": [
+          "Geçerli token ve padding oranı",
+          "Sadece batch sayısı",
+          "Sadece cihaz adı"
+        ]
+      }
+    ],
+    "exercises": [
+      {
+        "phase": "micro",
+        "level": "E1",
+        "engine": "python",
+        "title": "Kısa dizileri pad et",
+        "prompt": "Boş olmayan list of lists için max uzunlukta padded veri ve lengths dön.",
+        "starter": "def pad(seqs,value):\n    raise NotImplementedError\n",
+        "solution": "def pad(seqs,value):\n    lengths=[len(s) for s in seqs]\n    longest=max(lengths)\n    return [s+[value]*(longest-len(s)) for s in seqs],lengths\n",
+        "tests": "assert pad([[1,0,3],[9],[]],0)==([[1,0,3],[9,0,0],[0,0,0]],[3,1,0])\n",
+        "hints": [
+          "Maksimum uzunluk tek defa hesaplanır."
+        ]
+      },
+      {
+        "phase": "debug",
+        "level": "E2",
+        "engine": "torch",
+        "title": "Maske sözleşmesini token ID’den ayır",
+        "prompt": "Tokens[N,T] ve lengths[N]. Her gerçek konum True.",
+        "starter": "import torch\ndef mask(tokens,lengths):\n    return tokens != 0\n",
+        "solution": "import torch\ndef mask(tokens,lengths):\n    return torch.arange(tokens.shape[1],device=tokens.device)[None,:]<lengths[:,None]\n",
+        "tests": "x=torch.tensor([[1,0,3],[9,0,0]])\nassert mask(x,torch.tensor([3,1])).tolist()==[[True,True,True],[True,False,False]]\n",
+        "hints": [
+          "Sütun konumunu uzunlukla karşılaştır."
+        ]
+      },
+      {
+        "phase": "independent",
+        "level": "E3",
+        "engine": "torch",
+        "title": "Token ve label collate",
+        "prompt": "batch [(seq,long_label),...] CPU. tokens, mask ve y long döndür.",
+        "starter": "import torch\n\ndef collate(batch):\n    raise NotImplementedError\n",
+        "solution": "import torch\n\ndef collate(batch):\n    seqs,labels=zip(*batch)\n    tokens=torch.nn.utils.rnn.pad_sequence(seqs,batch_first=True)\n    lengths=torch.tensor([s.numel() for s in seqs])\n    keep=torch.arange(tokens.shape[1])[None,:]<lengths[:,None]\n    return tokens,keep,torch.tensor(labels,dtype=torch.long)\n",
+        "tests": "tokens,keep,y=collate([(torch.tensor([7,0,3]),1),(torch.tensor([8]),0),(torch.empty(0,dtype=torch.long),1)])\nassert tokens.shape==(3,3) and keep.tolist()==[[True,True,True],[True,False,False],[False,False,False]]\nassert y.tolist()==[1,0,1]\n",
+        "hints": [
+          "Pad_sequence ardından maskeyi hesapla."
+        ]
+      }
+    ],
+    "project": "Farklı uzunluklu üç diziyi collate et ve masked cross-entropy’ye shape sözleşmesiyle bağla.",
+    "tasks": [
+      "Boş, tek öğeli ve gerçek 0’lı diziyi sınamaya ekle.",
+      "Loss’ta pad katkısının 0 olduğunu test et.",
+      "Sabit ve dinamik pad oranlarını kıyasla."
+    ],
+    "engineering": [
+      "Mask polarity ve padding side’ı kaydet.",
+      "Loss reduction geçerli token sayısına göre olsun."
+    ],
+    "takeaways": [
+      "Collate listeyi batch yapar.",
+      "T max uzunluk.",
+      "Maske değer değil konumdan."
+    ],
+    "references": [
+      {
+        "title": "PyTorch · pad_sequence",
+        "url": "https://docs.pytorch.org/docs/stable/generated/torch.nn.utils.rnn.pad_sequence.html"
+      },
+      {
+        "title": "PyTorch · Custom collation",
+        "url": "https://docs.pytorch.org/docs/stable/data.html#working-with-collate-fn"
+      }
+    ],
+    "review": "Sol ve sağ padding için maskenin nasıl değişeceğini bir [2,4] örneğinde çiz."
+  },
+  "14.3": {
+    "title": "Multiprocessing, workers ve worker initialization",
+    "lead": "Dataset örneklerini işçilere çakışmasız dağıt. Bir worker seed’ini rastgele kütüphanelerle uyumlu başlat ve process sınırında kodun taşınabilirliğini koru.",
+    "goals": [
+      "Worker ID tabanlı shard yaz.",
+      "Read-only state ve seed’i planla.",
+      "Spawn/fork koşulları için erişilebilir fonksiyon tanımla."
+    ],
+    "prior": [
+      "2.3",
+      "13.1",
+      "13.4",
+      "14.1"
+    ],
+    "refresh": "Her worker iterable dataset’in bir kopyasını alabilir. İki worker aynı akışı baştan okursa hangi tekrarlar oluşur?",
+    "scenario": "Dataset örneklerini işçilere çakışmasız dağıt. Bir worker seed’ini rastgele kütüphanelerle uyumlu başlat ve process sınırında kodun taşınabilirliğini koru.",
+    "intuition": [
+      [
+        "Worker 0/2",
+        "İndisler 0,2,4,…"
+      ],
+      [
+        "Worker 1/2",
+        "İndisler 1,3,5,…"
+      ],
+      [
+        "num_workers=0",
+        "Dataset ve collate ana süreçte çalışır; hata ayıklama izi daha açık olabilir."
+      ]
+    ],
+    "sections": [
+      [
+        "Worker process",
+        "num_workers>0 ayrı süreçler oluşturur. Fork ve spawn platforma göre farklı davranır. Spawn için dataset/collate/worker_init_fn module seviyesinde tanımlanmalı ve giriş kodu if __name__ == '__main__' korumasında olmalı."
+      ],
+      [
+        "Iterable sharding",
+        "get_worker_info() yoksa tüm veriyi tek local worker oku. info.id ve info.num_workers ile adımlı range veya ayrık aralık kullan. Distributed rank ile worker shard’ını ayrı planla."
+      ],
+      [
+        "Rastgelelik",
+        "Worker için PyTorch seed, base_seed+worker_id’den türetilir. NumPy ve Python random için istenirse torch.initial_seed() ile worker-local seed başlangıcı yap. Her örnekte aynı seed’i tekrar kurma. Persistent worker’da epoch bilgisi process kopyalarına kendiliğinden gitmeyebilir."
+      ]
+    ],
+    "api": [
+      {
+        "name": "get_worker_info ve worker_init_fn",
+        "signature": "torch.utils.data.get_worker_info()\nDataLoader(...,num_workers=...,worker_init_fn=fn)",
+        "contract": "İşçi kimliği, işçi sayısı ve dataset kopyasına erişir. Ana süreçte info=None.",
+        "example": "from torch.utils.data import get_worker_info\nassert get_worker_info() is None",
+        "edge": "Worker nesneleri süreç sınırında kopyalanabilir/pickle edilir. CUDA tensor’u worker’dan döndürmekten kaçın.",
+        "alternatives": "Önce num_workers=0 ile doğru davranış, sonra performans deneyleri.",
+        "url": "https://docs.pytorch.org/docs/stable/data.html#torch.utils.data.get_worker_info",
+        "depth": "D2–D4"
+      }
+    ],
+    "questions": [
+      {
+        "phase": "intuition",
+        "level": "E1",
+        "type": "Çıktı tahmini",
+        "prompt": "0..7 aralığında 2 worker, id=1. İlk indeks?",
+        "answer": "1",
+        "explain": "Adımlı shard id’den başlar."
+      },
+      {
+        "phase": "micro",
+        "level": "E1",
+        "type": "Boşluk doldurma",
+        "prompt": "Worker kimliğini veren helper?",
+        "answer": "get_worker_info",
+        "explain": "Ana süreçte None."
+      },
+      {
+        "phase": "micro",
+        "level": "E2",
+        "type": "Doğru/Yanlış",
+        "prompt": "IterableDataset her worker’da otomatik çakışmasız akış okur.",
+        "answer": "1",
+        "explain": "Shard stratejisi gerekli.",
+        "options": [
+          "Doğru",
+          "Yanlış"
+        ]
+      },
+      {
+        "phase": "debug",
+        "level": "E2",
+        "type": "Hata ayıklama",
+        "prompt": "Spawn ortamında local lambda collate pickling hatası. Düzeltme?",
+        "answer": "0",
+        "explain": "Çocuk process işlevi import edebilmeli.",
+        "options": [
+          "Module seviyesinde erişilebilir işlev",
+          "CUDA’ya taşı",
+          "Dtype değiştir"
+        ]
+      },
+      {
+        "phase": "mastery",
+        "level": "E2",
+        "type": "Deney tasarımı",
+        "prompt": "Shard fixture’ında hangi iki özellik aranır?",
+        "answer": "0",
+        "explain": "Duplicate ve kayıpları yakala.",
+        "options": [
+          "Birleşim tam, kesişim boş",
+          "Her shard aynıdır",
+          "Sadece uzunluk"
+        ]
+      },
+      {
+        "phase": "mastery",
+        "level": "E3",
+        "type": "Kavramsal soru",
+        "prompt": "Aynı worker seed’ini her item’da sıfırlarsan ne olabilir?",
+        "answer": "0",
+        "explain": "Aynı ilk RNG durumu kullanılır.",
+        "options": [
+          "Augmentation rastgeleliğinin tekrarı",
+          "Daha fazla bağımsızlık",
+          "Dtype otomatik değişir"
+        ]
+      }
+    ],
+    "exercises": [
+      {
+        "phase": "micro",
+        "level": "E1",
+        "engine": "python",
+        "title": "Adımlı worker shard",
+        "prompt": "n, id ve count ile worker indislerini dön.",
+        "starter": "def shard(n,identifier,count):\n    raise NotImplementedError\n",
+        "solution": "def shard(n,identifier,count):\n    return list(range(identifier,n,count))\n",
+        "tests": "assert shard(5,0,2)==[0,2,4]\nassert shard(5,1,2)==[1,3]\nassert shard(1,3,4)==[]\n",
+        "hints": [
+          "İndis başlangıcı ID, step worker sayısı."
+        ]
+      },
+      {
+        "phase": "debug",
+        "level": "E2",
+        "engine": "python",
+        "title": "Workers arası tekrar hatası",
+        "prompt": "Her worker kendine ait disjoint adımlı grup almalı.",
+        "starter": "def read_ids(n,worker_id,num_workers):\n    return list(range(n))\n",
+        "solution": "def read_ids(n,worker_id,num_workers):\n    return list(range(worker_id,n,num_workers))\n",
+        "tests": "parts=[read_ids(8,i,3) for i in range(3)]\nflat=[j for group in parts for j in group]\nassert sorted(flat)==list(range(8))\n",
+        "hints": [
+          "Kapsama ve çakışma testlerini birlikte uygula."
+        ]
+      },
+      {
+        "phase": "independent",
+        "level": "E3",
+        "engine": "torch",
+        "title": "Worker-aware stride akışı",
+        "prompt": "Sharded sınıfının __iter__’ı get_worker_info ile ayrık shard seçsin. Ana süreç tam veriyi üretir.",
+        "starter": "import torch\nclass Sharded(torch.utils.data.IterableDataset):\n    def __init__(self,n):\n        self.n=n\n    def __iter__(self):\n        raise NotImplementedError\n",
+        "solution": "import torch\nclass Sharded(torch.utils.data.IterableDataset):\n    def __init__(self,n):\n        self.n=n\n    def __iter__(self):\n        info=torch.utils.data.get_worker_info()\n        index=info.id if info else 0\n        count=info.num_workers if info else 1\n        return iter(range(index,self.n,count))\n",
+        "tests": "from unittest.mock import patch\nfrom types import SimpleNamespace\nassert list(Sharded(5))==[0,1,2,3,4]\nwith patch(\"torch.utils.data.get_worker_info\",return_value=SimpleNamespace(id=1,num_workers=2)):\n    assert list(Sharded(5))==[1,3]\n",
+        "hints": [
+          "Ana süreç fallback’i 0/1."
+        ]
+      }
+    ],
+    "project": "Üç worker için ayrık shard simülasyonu oluştur. n=0, n=2 ve n=10’da birleştirilmiş indisleri doğrula.",
+    "tasks": [
+      "Worker yokken davranışı sınamaya ekle.",
+      "Şema picklable mı kontrol et.",
+      "Seed ve worker ID’yi debug raporuna yaz."
+    ],
+    "engineering": [
+      "Çok worker her zaman hızlı değildir.",
+      "İlk doğruluk testi num_workers=0 ile anlaşılır traceback verir."
+    ],
+    "takeaways": [
+      "Iterable worker kopyalarında shard gerekli.",
+      "Spawn import edilebilir kod ister.",
+      "Seed’i her örnekte sıfırlama."
+    ],
+    "references": [
+      {
+        "title": "PyTorch · Multi-process data loading",
+        "url": "https://docs.pytorch.org/docs/stable/data.html#multi-process-data-loading"
+      }
+    ],
+    "review": "n=11 için 3 worker’ın tüm indekslerini yaz ve kapsama testini tarif et."
+  },
+  "14.4": {
+    "title": "Prefetch, pinned memory ve asenkron transfer",
+    "lead": "CPU decode, host→GPU transferi ve GPU compute sürelerini ayrı ölç. Prefetch ve pin_memory seçeneklerini tek tek değiştirip darboğazı belirle.",
+    "goals": [
+      "Prefetch depth ve bekleyen batch miktarını hesapla.",
+      "Pinned memory ile CUDA transfer koşullarını ayır.",
+      "Asenkron zamanlamada görünür senkronizasyon kullan."
+    ],
+    "prior": [
+      "13.4",
+      "14.3"
+    ],
+    "refresh": "Bir batch decode edilirken model önceki batch’i işleyebilir. Seri süre ile boru hattı dengeli biriktiğinde adım başına sürenin nasıl değiştiğini düşün.",
+    "scenario": "CPU decode, host→GPU transferi ve GPU compute sürelerini ayrı ölç. Prefetch ve pin_memory seçeneklerini tek tek değiştirip darboğazı belirle.",
+    "intuition": [
+      [
+        "4 worker ve prefetch_factor=2",
+        "En çok yaklaşık 8 worker batch’i önceden bekleyebilir."
+      ],
+      [
+        "CPU→CUDA transfer",
+        "Pinned host buffer ve uygun stream ile örtüşme mümkün."
+      ],
+      [
+        "GPU timing",
+        "Komut gönderimini ölçmek kernel’in bittiği anı ölçmekle aynı değildir."
+      ]
+    ],
+    "sections": [
+      [
+        "Prefetch kuyruğu",
+        "Prefetch_factor, her worker’ın önceden yükleyebileceği batch sayısını belirtir. Kuyruk boyutu host RAM ve batch büyüklüğüne çarpar. num_workers=0 iken prefetch_factor ayarının süreç tabanlı anlamı yok."
+      ],
+      [
+        "Pinned memory",
+        "Page-locked host bellek, GPU DMA transferine elverişli olabilir. DataLoader pin_memory ile uygun tensor batch’ini CPU’da pin eder. Pinned buffer sınırsız ve bedava değildir."
+      ],
+      [
+        "Asenkron kopya",
+        ".to(device,non_blocking=True) host tarafından blocking davranışını azaltabilir. Transfer compute örtüşmesi pinned kaynak, uygun stream bağımsızlığı ve aygıt yeteneklerine bağlı. Kaynağı transfer bitmeden değiştirme."
+      ],
+      [
+        "Ölçüm",
+        "Data wait, H2D transfer ve step compute zamanlarını ayrı kaydet. CUDA event veya senkronize ölçüm gerekebilir. Pipeline warmed throughput’u ile ilk batch gecikmesini ayır."
+      ]
+    ],
+    "api": [
+      {
+        "name": "DataLoader pin_memory ve Tensor.to(non_blocking=True)",
+        "signature": "DataLoader(...,num_workers=4,prefetch_factor=2,pin_memory=True)\nbatch.to(device,non_blocking=True)",
+        "contract": "Worker başına prefetch kuyruğu ve hedef aygıta taşıma politikası.",
+        "example": "import torch\nx=torch.tensor([1.,2.])\nassert torch.equal(x.to(\"cpu\",non_blocking=True),x)",
+        "edge": "CPU örneği CUDA overlap ölçmez. Pinned bellek ve donanım etkileri native GPU’da doğrulanır.",
+        "alternatives": "Ölçümler yapmak için CUDA event ve profile kullan.",
+        "url": "https://docs.pytorch.org/tutorials/intermediate/pinmem_nonblock.html",
+        "depth": "D2–D4"
+      }
+    ],
+    "questions": [
+      {
+        "phase": "intuition",
+        "level": "E1",
+        "type": "Çıktı tahmini",
+        "prompt": "4 worker, prefetch_factor=2. Yaklaşık worker batch kapasitesi?",
+        "answer": "8",
+        "explain": "4×2."
+      },
+      {
+        "phase": "micro",
+        "level": "E1",
+        "type": "Boşluk doldurma",
+        "prompt": "Host arabelleği için DataLoader argümanı?",
+        "answer": "pin_memory",
+        "explain": "DMA için uygun host bellek."
+      },
+      {
+        "phase": "micro",
+        "level": "E2",
+        "type": "Doğru/Yanlış",
+        "prompt": "non_blocking=True her durumda compute ve transferin tam örtüşmesini garanti eder.",
+        "answer": "1",
+        "explain": "Stream, kaynak ve donanım şartları vardır.",
+        "options": [
+          "Doğru",
+          "Yanlış"
+        ]
+      },
+      {
+        "phase": "debug",
+        "level": "E2",
+        "type": "Hata ayıklama",
+        "prompt": "CPU timer CUDA op bitmeden durdu. Ne eklenmeli?",
+        "answer": "0",
+        "explain": "Asenkron yürütme tamamlanmamış olabilir.",
+        "options": [
+          "CUDA event veya uygun senkronizasyon",
+          "Yalnız print",
+          "Örnek sayısını böl"
+        ]
+      },
+      {
+        "phase": "mastery",
+        "level": "E2",
+        "type": "Çıktı tahmini",
+        "prompt": "İdeal eşzamanlı aşamalar 5,2,8 ms. Steady-state alt sınır?",
+        "answer": "8",
+        "explain": "En yavaş aşama."
+      },
+      {
+        "phase": "mastery",
+        "level": "E3",
+        "type": "Deney tasarımı",
+        "prompt": "Pinned memory etkisi tek değişkenli nasıl ölçülür?",
+        "answer": "0",
+        "explain": "Karıştırıcıları sabitle.",
+        "options": [
+          "Aynı workers, dtype, batch ve cihazla toggle",
+          "Her ölçümde yeni model",
+          "Yalnız disk hızını ölç"
+        ]
+      }
+    ],
+    "exercises": [
+      {
+        "phase": "micro",
+        "level": "E1",
+        "engine": "python",
+        "title": "Prefetch bellek üst tahmini",
+        "prompt": "workers,prefetch,batch_bytes için sıradaki worker buffer’ların yaklaşık byte sayısı.",
+        "starter": "def queue_bytes(workers,prefetch,batch_bytes):\n    raise NotImplementedError\n",
+        "solution": "def queue_bytes(workers,prefetch,batch_bytes):\n    return workers*prefetch*batch_bytes\n",
+        "tests": "assert queue_bytes(4,2,1024)==8192\nassert queue_bytes(0,2,1024)==0\n",
+        "hints": [
+          "Her worker’ın batch sayısını çarp."
+        ]
+      },
+      {
+        "phase": "debug",
+        "level": "E2",
+        "engine": "python",
+        "title": "Seri ve ideal örtüşen süreyi ayır",
+        "prompt": "Süre tuple’ı data,transfer,compute. Seri toplamı ve ideal kararlı pipeline alt sınırını dön.",
+        "starter": "def times(data,transfer,compute):\n    return data+transfer+compute,data+transfer+compute\n",
+        "solution": "def times(data,transfer,compute):\n    return data+transfer+compute,max(data,transfer,compute)\n",
+        "tests": "assert times(3,2,7)==(12,7)\nassert times(0,2,1)==(3,2)\n",
+        "hints": [
+          "Tam örtüşme varsayımı altında en yavaş aşama cadence’i belirler."
+        ]
+      },
+      {
+        "phase": "independent",
+        "level": "E3",
+        "engine": "torch",
+        "title": "Batch’i hedef aygıta taşı",
+        "prompt": "(x,y) tensor çiftini device’a aktar. non_blocking=True. Dtype ve shape değişmesin.",
+        "starter": "import torch\n\ndef to_device(batch,device):\n    raise NotImplementedError\n",
+        "solution": "import torch\n\ndef to_device(batch,device):\n    return tuple(t.to(device,non_blocking=True) for t in batch)\n",
+        "tests": "x=torch.ones(2,3,dtype=torch.float32)\ny=torch.tensor([0,1])\na,b=to_device((x,y),\"cpu\")\nassert a.dtype==x.dtype and b.dtype==y.dtype and a.shape==x.shape\nassert a.device.type==b.device.type==\"cpu\"\n",
+        "hints": [
+          "Dtype’ı açıkça değiştirme."
+        ]
+      }
+    ],
+    "project": "CPU, transfer ve GPU ölçümlerini ayıran mini bir benchmark planı yaz. CPU’da batch sözleşmesini, CUDA varsa transfer ve overlap’i doğrula.",
+    "tasks": [
+      "Cold ve warm ölçüm al.",
+      "Pinned açık/kapalı iki koşul seç.",
+      "Host RAM ile loader throughput’u birlikte raporla."
+    ],
+    "engineering": [
+      "Non-blocking dönüş, kopyanın tamamlandı kanıtı değil.",
+      "Prefetch arttığında host RAM bütçesini izle."
+    ],
+    "takeaways": [
+      "Prefetch worker başına kuyruğu büyütür.",
+      "Pin memory host tarafında.",
+      "Asenkron zamanlama event ister."
+    ],
+    "references": [
+      {
+        "title": "PyTorch · Pin Memory",
+        "url": "https://docs.pytorch.org/tutorials/intermediate/pinmem_nonblock.html"
+      }
+    ],
+    "review": "CPU decode, H2D ve compute için 3 olay zamanı kaydetme planını yaz."
+  },
+  "14.5": {
+    "title": "Streaming, distributed sampling ve pipeline profiling",
+    "lead": "İki rank ve birden fazla worker ile stream’in tamamını çakışmasız kapsa. DistributedSampler padding politikasını ayrı tut ve input darboğazı için basit ölçüm planı hazırla.",
+    "goals": [
+      "Rank ve worker shard’larını birleştir.",
+      "DistributedSampler set_epoch ve drop_last davranışlarını açıkla.",
+      "Wait time ve throughput’u ayır."
+    ],
+    "prior": [
+      "13.1",
+      "14.3",
+      "14.4"
+    ],
+    "refresh": "Worker sharding’de ID ve worker sayısı ile ayrık range oluştur. Şimdi aynı yapıya bir rank ekseni ekle.",
+    "scenario": "İki rank ve birden fazla worker ile stream’in tamamını çakışmasız kapsa. DistributedSampler padding politikasını ayrı tut ve input darboğazı için basit ölçüm planı hazırla.",
+    "intuition": [
+      [
+        "2 rank × 2 worker",
+        "Toplam 4 global shard. rank=1 worker=0 → shard 2."
+      ],
+      [
+        "Dataset 5, replicas 2, drop_last=False",
+        "Sampler eş uzunluk için bir indeks daha ekleyebilir."
+      ],
+      [
+        "set_epoch",
+        "Epoch değişkeni shuffle dizisini değiştirir ve rank’lar arasında tutarlı olmalı."
+      ]
+    ],
+    "sections": [
+      [
+        "DistributedSampler sözleşmesi",
+        "Map-style dataset’te her rank’a indis dilimi verir. drop_last=False eş parça uzunluğu için indis ekler, tekrar çıkabilir. drop_last=True bölünmeyen kalan düşürülür. Değerlendirmede örneklerin birden fazla sayılmasını önle."
+      ],
+      [
+        "Rank ve worker",
+        "Iterable stream’de global shard ID=rank*workers+worker_id ve shard_count=world_size*workers, eş worker sayısında geçerlidir. Her rank’ta farklı worker sayısı varsa prefix aralıkları gibi açık bir plan gerekir."
+      ],
+      [
+        "Profiling",
+        "Veri bekleme süresini next(loader), transfer ve compute zamanından ayır. CUDA async olduğundan CPU wall time tek başına compute’u göstermez. Bottleneck’in input olduğunu modelin veri beklediği aralık ve steady-state throughput ile test et."
+      ]
+    ],
+    "api": [
+      {
+        "name": "DistributedSampler ve set_epoch",
+        "signature": "DistributedSampler(dataset,num_replicas,rank,shuffle=True,seed=0,drop_last=False)\nsampler.set_epoch(epoch)",
+        "contract": "Rank’lara map-style indisleri dağıtır. Epoch shuffle sırasını kontrol eder.",
+        "example": "from torch.utils.data.distributed import DistributedSampler\ns=DistributedSampler(range(6),num_replicas=2,rank=1,shuffle=False)\nassert list(s)==[1,3,5]",
+        "edge": "Padding duplicate’i değerlendirme metriklerinde hesaba kat. Map-style dataset’in uzunluğu kararlı olmalı.",
+        "alternatives": "Sonsuz iterable için rank/worker shard ve step bütçesi.",
+        "url": "https://docs.pytorch.org/docs/stable/data.html#torch.utils.data.distributed.DistributedSampler",
+        "depth": "D2–D4"
+      }
+    ],
+    "questions": [
+      {
+        "phase": "intuition",
+        "level": "E1",
+        "type": "Çıktı tahmini",
+        "prompt": "2 rank ve her rank 3 worker. Toplam shard?",
+        "answer": "6",
+        "explain": "2×3."
+      },
+      {
+        "phase": "micro",
+        "level": "E1",
+        "type": "Boşluk doldurma",
+        "prompt": "DistributedSampler shuffle düzenine epoch bildiren metot?",
+        "answer": "set_epoch",
+        "explain": "Her epoch çağır."
+      },
+      {
+        "phase": "micro",
+        "level": "E2",
+        "type": "Doğru/Yanlış",
+        "prompt": "5 örnek ve 2 rank, drop_last=False olduğunda duplicate indeks üretilebilir.",
+        "answer": "0",
+        "explain": "Eş uzunluk için padding.",
+        "options": [
+          "Doğru",
+          "Yanlış"
+        ]
+      },
+      {
+        "phase": "debug",
+        "level": "E2",
+        "type": "Hata ayıklama",
+        "prompt": "Aynı data rank’lar arasında tekrar ediyor. Hangi iki meta veri ayrı kontrol edilir?",
+        "answer": "0",
+        "explain": "İkisi farklı shard ekseni.",
+        "options": [
+          "Rank ve worker ID",
+          "Sadece dtype",
+          "Sadece split adı"
+        ]
+      },
+      {
+        "phase": "mastery",
+        "level": "E2",
+        "type": "Çıktı tahmini",
+        "prompt": "n=5, 2 rank, drop_last=True. Toplam kapsanan gerçek öğe?",
+        "answer": "4",
+        "explain": "İkili gruba sığmayan son düşer."
+      },
+      {
+        "phase": "mastery",
+        "level": "E3",
+        "type": "Deney tasarımı",
+        "prompt": "Input darboğazını göstermek için hangi ölçümler?",
+        "answer": "0",
+        "explain": "Bir aşama ayrıştırılır.",
+        "options": [
+          "Loader wait, transfer ve compute ayrı süreleri",
+          "Yalnız loss",
+          "Yalnız final RAM"
+        ]
+      }
+    ],
+    "exercises": [
+      {
+        "phase": "micro",
+        "level": "E1",
+        "engine": "python",
+        "title": "Global shard kimliği",
+        "prompt": "Aynı per-rank worker sayısında global id ve toplam shard sayısı dön.",
+        "starter": "def global_shard(rank,worker,world,workers):\n    raise NotImplementedError\n",
+        "solution": "def global_shard(rank,worker,world,workers):\n    return rank*workers+worker,world*workers\n",
+        "tests": "assert global_shard(1,0,2,2)==(2,4)\nassert global_shard(2,1,4,3)==(7,12)\n",
+        "hints": [
+          "Rank’in worker aralığı rank*workers ile başlar."
+        ]
+      },
+      {
+        "phase": "debug",
+        "level": "E2",
+        "engine": "python",
+        "title": "Rank’i shard hesabına ekle",
+        "prompt": "Her rank/worker global indislere çakışmasız erişsin.",
+        "starter": "def ids(n, rank, worker, world, workers):\n    return list(range(worker,n,workers))\n",
+        "solution": "def ids(n, rank, worker, world, workers):\n    return list(range(rank*workers+worker,n,world*workers))\n",
+        "tests": "flat=[i for r in range(2) for w in range(3) for i in ids(11,r,w,2,3)]\nassert sorted(flat)==list(range(11))\n",
+        "hints": [
+          "Adım bütün rank’ların worker sayısı."
+        ]
+      },
+      {
+        "phase": "independent",
+        "level": "E3",
+        "engine": "torch",
+        "title": "Düzensiz DistributedSampler kaydı",
+        "prompt": "n, replicas ve drop_last için shuffle’sız her rank’ın indis listesini döndür. Süreç grubu gerekmiyor.",
+        "starter": "import torch\n\ndef indices(n,replicas,drop_last):\n    raise NotImplementedError\n",
+        "solution": "import torch\n\ndef indices(n,replicas,drop_last):\n    return [list(torch.utils.data.distributed.DistributedSampler(range(n),num_replicas=replicas,\n             rank=rank,shuffle=False,drop_last=drop_last)) for rank in range(replicas)]\n",
+        "tests": "assert indices(5,2,False)==[[0,2,4],[1,3,0]]\nassert indices(5,2,True)==[[0,2],[1,3]]\nassert indices(6,2,True)==[[0,2,4],[1,3,5]]\n",
+        "hints": [
+          "Num_replicas ve rank açık verilebilir."
+        ]
+      }
+    ],
+    "project": "Rank ve worker sayısı değişen örneklerde shard kapsama haritası oluştur. DistributedSampler padding etkisiyle gerçek veri tekrarını ayrı raporla.",
+    "tasks": [
+      "n tek ve çift örnek.",
+      "Drop_last açık ve kapalı.",
+      "Zaman çizgisinde data wait ve compute ayrımı."
+    ],
+    "engineering": [
+      "Değerlendirmede duplicate örnekler metriği çarpıtabilir.",
+      "Prefetch ölçümünde warmup’u dışarı al."
+    ],
+    "takeaways": [
+      "Rank ile worker farklı boyutlar.",
+      "Sampler padding duplicate üretebilir.",
+      "Profiling aşama sürelerini ayır."
+    ],
+    "references": [
+      {
+        "title": "PyTorch · DistributedSampler",
+        "url": "https://docs.pytorch.org/docs/stable/data.html#torch.utils.data.distributed.DistributedSampler"
+      },
+      {
+        "title": "PyTorch · Profiler",
+        "url": "https://docs.pytorch.org/docs/stable/profiler.html"
+      }
+    ],
+    "review": "n=7 dünya boyutu 3 iken drop_last iki durumda toplam ve benzersiz örnek sayısını hesapla."
   }
 }

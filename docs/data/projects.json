@@ -370,5 +370,32 @@
         "url": "https://huggingface.co/datasets/fancyzhx/ag_news"
       }
     ]
+  },
+  "14": {
+    "data": "Data Pipeline Performance Study için CIFAR-10 ve AG News kullan. CPU doğruluk testlerini yerelde, GPU transfer ve compute ölçümlerini erişilebilir CUDA ortamında yürüt.",
+    "steps": [
+      "Worker sayısı, prefetch, batch size ve pinned memory için tek değişkenli küçük grid kur.",
+      "Custom collate ile değişken uzunluklu AG News batch’leri üret.",
+      "Data wait, H2D ve compute zamanını ayrı zamanla."
+    ],
+    "criteria": [
+      "Sıfır ve birden fazla worker’da coverage ve duplicate kontrolü vardır.",
+      "Padding maskesi ve son batch politikası testlidir.",
+      "Warmup sonrası eş adım ve veri bütçesinde tekrar ölçüm yapılır."
+    ],
+    "report": [
+      "Donanım, PyTorch sürümü, worker sayısı, data formatı ve batch shape kaydedilir.",
+      "Samples/s, tokens/s, p50/p95 wait ve peak host/device bellek raporlanır."
+    ],
+    "links": [
+      {
+        "title": "PyTorch · DataLoader",
+        "url": "https://docs.pytorch.org/docs/stable/data.html"
+      },
+      {
+        "title": "PyTorch · Profiler",
+        "url": "https://docs.pytorch.org/docs/stable/profiler.html"
+      }
+    ]
   }
 }
