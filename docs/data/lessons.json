@@ -7147,7 +7147,7 @@
         "example": "import torch\nfrom torch.distributions import Independent, Normal\nd=Independent(Normal(torch.zeros(2),torch.ones(2)),1)\nassert d.rsample((3,)).shape==(3,2)\nassert d.log_prob(torch.zeros(3,2)).shape==(3,)",
         "edge": "Scale pozitif. Ayrık Categorical için rsample desteklenmez.",
         "alternatives": "Elle gürültü üretip loc+scale*eps kurmak, seed ve gradient testini açık kontrol eder.",
-        "url": "https://docs.pytorch.org/docs/stable/generated/torch.distributions.normal.Normal.html",
+        "url": "https://docs.pytorch.org/docs/stable/distributions.html#torch.distributions.normal.Normal",
         "depth": "D2–D4"
       }
     ],
@@ -10756,5 +10756,2801 @@
       }
     ],
     "review": "Pozitif ağırlık ve aktivasyon recorder’ı iki ayrı testle doğrula."
+  },
+  "10.1": {
+    "title": "Doğrusal dönüşüm, bias ve affine katman",
+    "lead": "Bir Linear katmanın bütün işlemlerini primitive tensorda ve saf Python’da yeniden yaz. Ağırlık düzeni, bias yayınlaması ve gradient’leri native katmanla eşleştir.",
+    "goals": [
+      "Affine shape sözleşmesini yaz.",
+      "Bias yayınlamasını doğrula.",
+      "Weight ve bias gradient’ini referansla karşılaştır."
+    ],
+    "prior": [
+      "5.3",
+      "9.1",
+      "9.2"
+    ],
+    "refresh": "Matmul ortak feature eksenini kapatır. [N,D] ve [H,D] için W’nin hangi transpozu gerekli?",
+    "scenario": "Bir Linear katmanın bütün işlemlerini primitive tensorda ve saf Python’da yeniden yaz. Ağırlık düzeni, bias yayınlaması ve gradient’leri native katmanla eşleştir.",
+    "intuition": [
+      [
+        "Tek örnek · x=[2,3], w=[1,2], b=1",
+        "Çıktı 2·1+3·2+1=9."
+      ],
+      [
+        "Batch [4,3], weight [2,3]",
+        "Çıktı [4,2], bias [2] her satıra yayınlanır."
+      ]
+    ],
+    "sections": [
+      [
+        "Affine denklem",
+        "yᵢⱼ=ΣₖxᵢₖWⱼₖ+bⱼ. Bias yokken f(0)=0 ve dönüşüm lineer. Bias varsa affine. Yüksek rank girdide son feature ekseni dönüştürülür ve öndeki boyutlar korunur."
+      ],
+      [
+        "Gradient sözleşmesi",
+        "G=∂L/∂Y[N,H]. ∂L/∂W=GᵀX[H,D], ∂L/∂X=GW[N,D], ∂L/∂b=ΣᵢGᵢ[H]. Sum loss için G birler, mean için ölçek değişir."
+      ],
+      [
+        "Katman ve işlev",
+        "nn.Linear weight ve bias state’ini kaydeder. F.linear parametreleri argüman olarak alır. Primitive hesap doğruysa üçü de uygun dtype ve toleransta aynı sonucu verir."
+      ]
+    ],
+    "api": [
+      {
+        "name": "nn.Linear ve F.linear",
+        "signature": "nn.Linear(in_features,out_features,bias=True)\nF.linear(input,weight,bias=None)",
+        "contract": "Son feature boyutu D→H. Weight[H,D], bias[H].",
+        "example": "import torch\nfrom torch.nn.functional import linear\nx=torch.tensor([[2.,3.]])\nassert linear(x,torch.tensor([[1.,2.]]),torch.tensor([1.])).item()==9.",
+        "edge": "Yanlış ağırlık transpozu N ve D eşitse shape’te gizlenebilir. Girdinin son ekseni in_features olmalı.",
+        "alternatives": "Primitive x@weight.T+b ile shape kontrolü.",
+        "url": "https://docs.pytorch.org/docs/stable/generated/torch.nn.Linear.html",
+        "depth": "D1–D4"
+      }
+    ],
+    "questions": [
+      {
+        "phase": "intuition",
+        "level": "E1",
+        "type": "Şekil tahmini",
+        "prompt": "X[4,3], W[2,3], b[2]. Çıktı?",
+        "answer": "(4,2)",
+        "explain": "Son feature boyutu 2."
+      },
+      {
+        "phase": "micro",
+        "level": "E1",
+        "type": "Çıktı tahmini",
+        "prompt": "x=[2,3], w=[1,2], b=1. Skor?",
+        "answer": "9",
+        "explain": "2+6+1."
+      },
+      {
+        "phase": "micro",
+        "level": "E1",
+        "type": "Doğru/Yanlış",
+        "prompt": "f(x)=Wx+b ve b≠0 dönüşümü lineerdir.",
+        "answer": "1",
+        "explain": "Affine ve f(0)=b.",
+        "options": [
+          "Doğru",
+          "Yanlış"
+        ]
+      },
+      {
+        "phase": "debug",
+        "level": "E2",
+        "type": "Hata ayıklama",
+        "prompt": "W[H,D] ile X@W shape hatası. Hangi ifade?",
+        "answer": "0",
+        "explain": "Ortak D doğru konumda olmalı.",
+        "options": [
+          "X@W.T",
+          "W@X",
+          "X*W"
+        ]
+      },
+      {
+        "phase": "mastery",
+        "level": "E2",
+        "type": "Gradient tahmini",
+        "prompt": "Üç örnek ve sum loss ile bir bias öğesinin gradient’i?",
+        "answer": "3",
+        "explain": "Her örnekten 1 katkı."
+      },
+      {
+        "phase": "mastery",
+        "level": "E3",
+        "type": "Şekil tahmini",
+        "prompt": "X[2,4,3], Linear(3,5) sonucu?",
+        "answer": "(2,4,5)",
+        "explain": "Öndeki boyutlar korunur."
+      }
+    ],
+    "exercises": [
+      {
+        "phase": "micro",
+        "level": "E2",
+        "engine": "python",
+        "title": "Elle bir affine satır",
+        "prompt": "x features, weights çıktı başına satır, bias çıktı başına sabit. Çıktı listesi dön.",
+        "starter": "def affine(x,weights,bias):\n    raise NotImplementedError\n",
+        "solution": "def affine(x,weights,bias):\n    return [sum(a*b for a,b in zip(x,row))+value for row,value in zip(weights,bias)]\n",
+        "tests": "assert affine([2,3],[[1,2],[0,1]],[1,-1])==[9,2]\n",
+        "hints": [
+          "Her weight satırı bir çıktı üretir."
+        ]
+      },
+      {
+        "phase": "debug",
+        "level": "E2",
+        "engine": "torch",
+        "title": "Weight yönünü düzelt",
+        "prompt": "X[N,D], W[H,D], b[H] → [N,H].",
+        "starter": "import torch\ndef affine(X,W,b):\n    return X@W+b\n",
+        "solution": "import torch\ndef affine(X,W,b):\n    return X@W.T+b\n",
+        "tests": "X=torch.tensor([[1.,2.,3.]])\nW=torch.tensor([[1.,0.,0.],[0.,1.,1.]])\nassert affine(X,W,torch.tensor([1.,-1.])).tolist()==[[2.,4.]]\n",
+        "hints": [
+          "Matmul için [D,H] gerekir."
+        ]
+      },
+      {
+        "phase": "independent",
+        "level": "E3",
+        "engine": "torch",
+        "title": "Analitik Linear backward",
+        "prompt": "X[N,D], W[H,D], G[N,H]. (dX,dW,db) dön.",
+        "starter": "import torch\n\ndef affine_backward(X,W,G):\n    raise NotImplementedError\n",
+        "solution": "import torch\n\ndef affine_backward(X,W,G):\n    return G@W,G.T@X,G.sum(0)\n",
+        "tests": "X=torch.randn(3,4,dtype=torch.float64,requires_grad=True)\nW=torch.randn(2,4,dtype=torch.float64,requires_grad=True)\nb=torch.randn(2,dtype=torch.float64,requires_grad=True)\nG=torch.randn(3,2,dtype=torch.float64)\ng=torch.autograd.grad((X@W.T+b), (X,W,b), G)\nfor actual,expected in zip(affine_backward(X,W,G),g):\n    torch.testing.assert_close(actual,expected)\n",
+        "hints": [
+          "G ağırlıklı upstream; bias batch ekseninde toplanır."
+        ]
+      }
+    ],
+    "project": "Bir affine katmanı Python, primitive torch ve nn.Linear ile aynı veride kur. Skorlar ve (dX,dW,db) karşılaştır.",
+    "tasks": [
+      "İki farklı N,D,H örneği seç.",
+      "Bias yok ve bias var koşullarını sına.",
+      "Ağırlıklı upstream gradient kullan."
+    ],
+    "engineering": [
+      "Shape’leri eş olmayan değerlerle dene.",
+      "Karşılaştırmada model parametrelerini aynı kaynaktan yükle."
+    ],
+    "takeaways": [
+      "Linear ağırlığı [out,in].",
+      "Bias her örneğe yayılır.",
+      "Backward’da ortak eksenler açık."
+    ],
+    "references": [
+      {
+        "title": "PyTorch · Linear",
+        "url": "https://docs.pytorch.org/docs/stable/generated/torch.nn.Linear.html"
+      },
+      {
+        "title": "PyTorch · F.linear",
+        "url": "https://docs.pytorch.org/docs/stable/generated/torch.nn.functional.linear.html"
+      }
+    ],
+    "review": "Bir [2,3] giriş ve [4,3] ağırlık için Y ile üç gradient shape’ini yaz."
+  },
+  "10.2": {
+    "title": "ReLU, GELU, SiLU, sigmoid, tanh ve gating",
+    "lead": "Aynı küçük aktivasyon girdisinde ReLU, GELU, SiLU, sigmoid ve tanh çıktısı ile gradient’ini ölç. Sürekli ve parçalı eğrilerin eğitim davranışını karşılaştır.",
+    "goals": [
+      "Başlıca aktivasyon formüllerini ilişkilendir.",
+      "Doygunluk ve kırılma noktalarını ayır.",
+      "Gated çıktının shape’ini hesapla."
+    ],
+    "prior": [
+      "6.1",
+      "7.4",
+      "10.1"
+    ],
+    "refresh": "Bir affine katman tek başına doğrusal/affine bileşime indirgenir. İki affine arasında hangi değişiklik daha zengin fonksiyon sınıfı açar?",
+    "scenario": "Aynı küçük aktivasyon girdisinde ReLU, GELU, SiLU, sigmoid ve tanh çıktısı ile gradient’ini ölç. Sürekli ve parçalı eğrilerin eğitim davranışını karşılaştır.",
+    "intuition": [
+      [
+        "ReLU(−2), ReLU(0), ReLU(2)",
+        "0,0,2. PyTorch 0 için türev olarak 0 kullanır."
+      ],
+      [
+        "Sigmoid(0), tanh(0), SiLU(0)",
+        "0.5, 0 ve 0."
+      ],
+      [
+        "Gated [N,2D]",
+        "İkiye böl: a[D], b[D]. a*sigmoid(b) → [N,D]."
+      ]
+    ],
+    "sections": [
+      [
+        "Aktivasyon eğrileri",
+        "ReLU(x)=max(0,x). Sigmoid σ=1/(1+e⁻ˣ), tanh −1 ile 1 arasında, SiLU=x·σ(x), GELU=x·Φ(x). GELU için exact ve approximate ayarları boyut korurken farklı değer üretebilir."
+      ],
+      [
+        "Gradient ve stabilite",
+        "Sigmoid türevi σ(1−σ), tanh türevi 1−tanh². Uçlarda türev küçülür. ReLU negatif bölgede sıfır; kırılmada PyTorch konvansiyonu 0. Karşılaştırma için negatif, sıfır ve pozitif grid al."
+      ],
+      [
+        "Gated sözleşme",
+        "Linear iki D kanal grubu üretir. GLU a ve b’ye ayırıp a·σ(b) uygular. Son boyut çift olmalı, diğer eksenler korunur. Gate’i sonradan ayrı sigmoid + çarpımla uygulayıp gradient’leri karşılaştır."
+      ]
+    ],
+    "api": [
+      {
+        "name": "ReLU · GELU · SiLU · sigmoid · tanh · GLU",
+        "signature": "F.relu(x) · F.gelu(x,approximate='none') · F.silu(x)\ntorch.sigmoid(x) · torch.tanh(x) · F.glu(x,dim=-1)",
+        "contract": "İlk beş shape korur. GLU seçilen ekseni yarıya düşürür.",
+        "example": "import torch\nfrom torch.nn import functional as F\nx=torch.tensor([[2.,4.,0.,0.]])\nassert F.glu(x).tolist()==[[1.,2.]]\nassert F.relu(torch.tensor([-1.,2.])).tolist()==[0.,2.]",
+        "edge": "GLU çift boyut ister. Kırılma noktasında merkezi fark testi yanıltabilir.",
+        "alternatives": "Gate olmadan aynı feature shape için SiLU/GELU dene.",
+        "url": "https://docs.pytorch.org/docs/stable/generated/torch.nn.functional.glu.html",
+        "depth": "D1–D4"
+      }
+    ],
+    "questions": [
+      {
+        "phase": "intuition",
+        "level": "E0",
+        "type": "Çıktı tahmini",
+        "prompt": "ReLU(−3) equals?",
+        "answer": "0",
+        "explain": "Negatif kısım 0."
+      },
+      {
+        "phase": "micro",
+        "level": "E1",
+        "type": "Çıktı tahmini",
+        "prompt": "Sigmoid(0) kaç?",
+        "answer": "0.5",
+        "explain": "1/(1+1)."
+      },
+      {
+        "phase": "micro",
+        "level": "E2",
+        "type": "Şekil tahmini",
+        "prompt": "GLU, X[4,10], dim=-1. Çıktı?",
+        "answer": "(4,5)",
+        "explain": "Son boyut yarıya iner."
+      },
+      {
+        "phase": "debug",
+        "level": "E2",
+        "type": "Hata ayıklama",
+        "prompt": "GLU odd feature boyutunda hata. Neden?",
+        "answer": "0",
+        "explain": "Seçilen eksen çift olmalı.",
+        "options": [
+          "Eşit iki gruba ayrılmalı",
+          "Shape mutlaka rank 1",
+          "Tanh eksik"
+        ]
+      },
+      {
+        "phase": "mastery",
+        "level": "E2",
+        "type": "Gradient tahmini",
+        "prompt": "Sigmoid(0) noktasında türev?",
+        "answer": "0.25",
+        "explain": "0.5·0.5."
+      },
+      {
+        "phase": "mastery",
+        "level": "E3",
+        "type": "Deney tasarımı",
+        "prompt": "Aktivasyon doygunluğu için hangi ekseni incelersin?",
+        "answer": "0",
+        "explain": "Uç bölgelerde gradient küçülür.",
+        "options": [
+          "X üzerinde girdi aralığı ve türev büyüklüğü",
+          "Yalnız shape",
+          "Yalnız parameter sayısı"
+        ]
+      }
+    ],
+    "exercises": [
+      {
+        "phase": "micro",
+        "level": "E1",
+        "engine": "python",
+        "title": "Saf Python ReLU referansı",
+        "prompt": "Her eleman için max(0,x).",
+        "starter": "def relu(values):\n    raise NotImplementedError\n",
+        "solution": "def relu(values):\n    return [max(0,x) for x in values]\n",
+        "tests": "assert relu([-2,0,3])==[0,0,3]\nassert relu([])==[]\n",
+        "hints": [
+          "Negatif kısım sıfır."
+        ]
+      },
+      {
+        "phase": "debug",
+        "level": "E2",
+        "engine": "torch",
+        "title": "SiLU tanımını düzelt",
+        "prompt": "Given logits x, x·sigmoid(x) dön.",
+        "starter": "import torch\ndef silu(x):\n    return torch.sigmoid(x)\n",
+        "solution": "import torch\ndef silu(x):\n    return x*torch.sigmoid(x)\n",
+        "tests": "x=torch.tensor([-2.,0.,2.],requires_grad=True)\ny=silu(x)\ntorch.testing.assert_close(y,torch.nn.functional.silu(x))\nassert y[1].item()==0.\n",
+        "hints": [
+          "Sigmoid çıkışı gate, x değer dalı."
+        ]
+      },
+      {
+        "phase": "independent",
+        "level": "E3",
+        "engine": "torch",
+        "title": "Primitive GLU ile native parite",
+        "prompt": "Son ekseni ikiye böl, değer grubunu sigmoid gate ile çarp.",
+        "starter": "import torch\n\ndef gated(x):\n    raise NotImplementedError\n",
+        "solution": "import torch\n\ndef gated(x):\n    values,gate=x.chunk(2,dim=-1)\n    return values*gate.sigmoid()\n",
+        "tests": "x=torch.randn(2,6,dtype=torch.float64,requires_grad=True)\ny=gated(x)\nref=torch.nn.functional.glu(x)\nassert y.shape==(2,3)\ntorch.testing.assert_close(y,ref)\ntorch.testing.assert_close(torch.autograd.grad(y.sum(),x)[0],torch.autograd.grad(ref.sum(),x)[0])\n",
+        "hints": [
+          "Gate’e sigmoid uygula, sonra değerle çarp."
+        ]
+      }
+    ],
+    "project": "Küçük simetrik grid üzerinde her aktivasyonun çıktısını ve otomatik türevini çiz. Aynı girdiyle gated ve gate’siz katmanın değerlerini karşılaştır.",
+    "tasks": [
+      "Negatif, sıfır ve pozitif bölge örnekleri ekle.",
+      "ReLU kırılma noktasını ayrıca işaretle.",
+      "GLU forward/backward paritesi sına."
+    ],
+    "engineering": [
+      "Tanh ve sigmoid doygunluğu modelin giriş ölçeğine bağlı.",
+      "GELU approx seçimini benchmark’ta belirt."
+    ],
+    "takeaways": [
+      "Aktivasyon shape’ini ve türev profilini ayır.",
+      "GLU feature boyutunu yarıya indirir."
+    ],
+    "references": [
+      {
+        "title": "PyTorch · Activation functions",
+        "url": "https://docs.pytorch.org/docs/stable/nn.functional.html#non-linear-activation-functions"
+      },
+      {
+        "title": "PyTorch · GELU",
+        "url": "https://docs.pytorch.org/docs/stable/generated/torch.nn.functional.gelu.html"
+      }
+    ],
+    "review": "Doygunluk bölgesinde sigmoid ve ReLU için gradient davranışını yorumla."
+  },
+  "10.3": {
+    "title": "Xavier, Kaiming, orthogonal ve fan hesapları",
+    "lead": "Derin katmanlarda aktivasyon ölçeğini izlemek için fan koşullarına göre başlangıç dağılımı seç. Aynı seed ve girdiyle katman boyunca varyans değişimini ölç.",
+    "goals": [
+      "Fan-in ve fan-out’u doğru eksende hesapla.",
+      "Xavier ve Kaiming dağılımının ölçeğini çıkar.",
+      "Rectangular orthogonal koşulunu doğrula."
+    ],
+    "prior": [
+      "5.5",
+      "6.4",
+      "10.1",
+      "10.2"
+    ],
+    "refresh": "Linear weight [fan_out,fan_in]. Rastgele bağımsız girişlerin toplam varyansına giriş sayısı nasıl etki eder?",
+    "scenario": "Derin katmanlarda aktivasyon ölçeğini izlemek için fan koşullarına göre başlangıç dağılımı seç. Aynı seed ve girdiyle katman boyunca varyans değişimini ölç.",
+    "intuition": [
+      [
+        "Weight[64,128]",
+        "fan_in=128, fan_out=64."
+      ],
+      [
+        "Xavier uniform",
+        "Gain=1 için sınır √(6/(fan_in+fan_out))."
+      ],
+      [
+        "Kaiming uniform ReLU",
+        "fan_in seçiliyken sınır √(6/fan_in)."
+      ]
+    ],
+    "sections": [
+      [
+        "Fan semantiği",
+        "Linear W[H,D] ileri hesap X@W.T. Fan_in=D, fan_out=H. Konvolüsyon weight düzeninde receptive field alanı da fan hesabına girer. Weight’i ters yönde kullanıyorsan PyTorch docs’undaki transpose varsayımını incele."
+      ],
+      [
+        "Xavier",
+        "Gain·√(2/(fan_in+fan_out)) standart sapma. Uniform sınır √3·std. Amaç ileri ve geri büyüklüğü iki fan üzerinden dengelemek."
+      ],
+      [
+        "Kaiming",
+        "Var ~ gain²/fan. ReLU gain=√2. Mode fan_in ileri varyansı, fan_out geri gradient ölçeğini korumaya yönelir. Nonlinearity ve negative_slope ile gain seçilir."
+      ],
+      [
+        "Orthogonal",
+        "Dikdörtgen matriste kısa boyut kadar ortonormal yön vardır. W[H,D], H<D ise W Wᵀ≈I_H. H>D ise WᵀW≈I_D. Init API’leri arabelleğe in-place yazar ve PyTorch no_grad kullanır."
+      ]
+    ],
+    "api": [
+      {
+        "name": "nn.init.xavier_uniform_ · kaiming_uniform_ · orthogonal_",
+        "signature": "xavier_uniform_(tensor,gain=1.0,generator=None)\nkaiming_uniform_(tensor,a=0,mode='fan_in',nonlinearity='leaky_relu',generator=None)\northogonal_(tensor,gain=1,generator=None)",
+        "contract": "Verilen weight tensor’u in-place başlatır. Fan parametreleri tensor düzenine bağlıdır.",
+        "example": "import torch\nW=torch.empty(2,5)\ntorch.nn.init.orthogonal_(W)\ntorch.testing.assert_close(W@W.T,torch.eye(2),atol=1e-6,rtol=1e-6)",
+        "edge": "Rastgele aralığın sınırını ve beklenen varyansı karıştırma. Ters ağırlık düzeninde fan değişir.",
+        "alternatives": "Koşullar eşitken activation istatistikleriyle karşılaştır.",
+        "url": "https://docs.pytorch.org/docs/stable/nn.init.html#torch.nn.init.orthogonal_",
+        "depth": "D1–D4"
+      }
+    ],
+    "questions": [
+      {
+        "phase": "intuition",
+        "level": "E1",
+        "type": "Çıktı tahmini",
+        "prompt": "W[64,128] için fan_in?",
+        "answer": "128",
+        "explain": "Input feature sayısı."
+      },
+      {
+        "phase": "micro",
+        "level": "E1",
+        "type": "Çıktı tahmini",
+        "prompt": "Aynı W için fan_out?",
+        "answer": "64",
+        "explain": "Çıktı sayısı."
+      },
+      {
+        "phase": "micro",
+        "level": "E2",
+        "type": "Çıktı tahmini",
+        "prompt": "Xavier uniform, fans 2 ve 4, gain 1. Üst sınır?",
+        "answer": "1",
+        "explain": "√(6/6)."
+      },
+      {
+        "phase": "debug",
+        "level": "E2",
+        "type": "Kavramsal soru",
+        "prompt": "Kaiming ile ReLU ileri varyansı için mode?",
+        "answer": "fan_in",
+        "explain": "İleri girdilerin sayısı."
+      },
+      {
+        "phase": "mastery",
+        "level": "E2",
+        "type": "Şekil tahmini",
+        "prompt": "W[2,5] ortogonal init. W@W.T shape?",
+        "answer": "(2,2)",
+        "explain": "İki ortonormal satır."
+      },
+      {
+        "phase": "mastery",
+        "level": "E3",
+        "type": "Deney tasarımı",
+        "prompt": "Init etkisini ölçerken neyi değiştirirsin?",
+        "answer": "0",
+        "explain": "Tek değişkeni yalıt.",
+        "options": [
+          "Yalnız init stratejisini",
+          "Aynı anda veri ve aktivasyonu da",
+          "Her koşulda model genişliğini"
+        ]
+      }
+    ],
+    "exercises": [
+      {
+        "phase": "micro",
+        "level": "E1",
+        "engine": "python",
+        "title": "Xavier sınırını hesapla",
+        "prompt": "Pozitif fan_in, fan_out ve gain için uniform üst sınır.",
+        "starter": "def xavier_bound(fan_in,fan_out,gain=1):\n    raise NotImplementedError\n",
+        "solution": "import math\ndef xavier_bound(fan_in,fan_out,gain=1):\n    return gain*math.sqrt(6/(fan_in+fan_out))\n",
+        "tests": "assert xavier_bound(2,4)==1.\nassert xavier_bound(2,4,2)==2.\n",
+        "hints": [
+          "Aralık −bound ile +bound."
+        ]
+      },
+      {
+        "phase": "debug",
+        "level": "E2",
+        "engine": "torch",
+        "title": "Kaiming ileri varyans politikasını düzelt",
+        "prompt": "ReLU ve fan_in ile ağırlığı in-place başlat.",
+        "starter": "import torch\ndef init_relu(W):\n    return torch.nn.init.kaiming_uniform_(W,mode=\"fan_out\",nonlinearity=\"relu\")\n",
+        "solution": "import torch\ndef init_relu(W):\n    return torch.nn.init.kaiming_uniform_(W,mode=\"fan_in\",nonlinearity=\"relu\")\n",
+        "tests": "W=torch.empty(8,128)\nassert init_relu(W) is W\nassert W.abs().max().item()<=(6/128)**.5+1e-6\n",
+        "hints": [
+          "İleri varyans için input fan kullan."
+        ]
+      },
+      {
+        "phase": "independent",
+        "level": "E3",
+        "engine": "torch",
+        "title": "Dikdörtgen ortogonallik raporu",
+        "prompt": "W’yi orthogonal_ ile başlat. Küçük boyutun gram matrisini döndür.",
+        "starter": "import torch\n\ndef orthogonal_gram(W):\n    raise NotImplementedError\n",
+        "solution": "import torch\n\ndef orthogonal_gram(W):\n    torch.nn.init.orthogonal_(W)\n    return W@W.T if W.shape[0]<W.shape[1] else W.T@W\n",
+        "tests": "for shape in [(2,5),(5,2),(3,3)]:\n    W=torch.empty(shape,dtype=torch.float64)\n    torch.testing.assert_close(orthogonal_gram(W),torch.eye(min(shape),dtype=torch.float64))\n",
+        "hints": [
+          "Kısa boyut kadar ortonormal vektör var."
+        ]
+      }
+    ],
+    "project": "Beş Linear+ReLU blokta Xavier ve Kaiming başlangıçlarıyla her katmanın aktivasyon std’sini ölç.",
+    "tasks": [
+      "Aynı model boyutu, seed ve girdiyi kullan.",
+      "Std trendini katmana göre raporla.",
+      "Bir dikdörtgen orthogonal örneği test et."
+    ],
+    "engineering": [
+      "Mode, nonlinearity ve kullanılan ağırlık yönünü belirt.",
+      "Rastgele örnekte beklenen varyans birebir aynı çıkmayabilir."
+    ],
+    "takeaways": [
+      "Xavier iki fanı, Kaiming seçili fanı kullanır.",
+      "Orthogonal kısa boyutu ortonormal yapar."
+    ],
+    "references": [
+      {
+        "title": "PyTorch · Initialization",
+        "url": "https://docs.pytorch.org/docs/stable/nn.init.html"
+      }
+    ],
+    "review": "Fan_in, fan_out ve ReLU için varyans ölçeğini 32×128 ağırlıkta çıkar."
+  },
+  "10.4": {
+    "title": "BatchNorm, LayerNorm, GroupNorm ve RMSNorm",
+    "lead": "Aynı giriş üzerinde BatchNorm ve LayerNorm sonuçlarının hangi statistiklerle üretildiğini doğrula. GroupNorm ve RMSNorm’un hangi eksenleri kullandığını örnekle açıkla.",
+    "goals": [
+      "Normalizasyon eksenlerini seç.",
+      "Running istatistik ve eval etkisini doğrula.",
+      "Primitive LayerNorm ve RMSNorm yaz."
+    ],
+    "prior": [
+      "5.2",
+      "9.2",
+      "10.3"
+    ],
+    "refresh": "Bir [N,D] tabloda axis=0 özellik ortalaması, axis=1 örnek ortalaması. Norm katmanlarında aynı eksen tercihi sonucu değiştirir.",
+    "scenario": "Aynı giriş üzerinde BatchNorm ve LayerNorm sonuçlarının hangi statistiklerle üretildiğini doğrula. GroupNorm ve RMSNorm’un hangi eksenleri kullandığını örnekle açıkla.",
+    "intuition": [
+      [
+        "BatchNorm1d [N,D]",
+        "Her kanalın batch istatistiğini kullanır. Train running state günceller; eval saklanan istatistikleri kullanabilir."
+      ],
+      [
+        "LayerNorm [N,D]",
+        "Her örneğin son D özelliği kendi içinde normalize edilir."
+      ],
+      [
+        "RMSNorm",
+        "Merkezleme yapılmaz. √(mean(x²)+ε) ile ölçeklenir."
+      ]
+    ],
+    "sections": [
+      [
+        "BatchNorm ve running state",
+        "BatchNorm1d [N,C] için C sabitken N boyunca istatistik çıkarır. Eğitim forward’u biased variance kullanır; running_var güncellemesi unbiased tahmine dayanır. Eval track_running_stats açıkken saklanan mean/var kullanır. Küçük batch’te istatistik gürültüsü artar."
+      ],
+      [
+        "LayerNorm ve GroupNorm",
+        "LayerNorm normalized_shape’in tarif ettiği son eksenleri her örnek için indirger. GroupNorm NCHW’de C’yi G gruba böler. Her örnek/grup için grup içindeki kanal ve uzamsal eksenlerde ortalama varyans hesaplar. G, C’yi bölmeli."
+      ],
+      [
+        "RMSNorm",
+        "L2 tabanlı ortalama büyüklüğe böler: x·rsqrt(mean(x²)+ε)·γ. Ortalama çıkarılmaz. LayerNorm’da önce μ çıkarılır. Affine scale/bias ve ε kaynaklı farkları parite testinde sabit tut."
+      ],
+      [
+        "Sıfır varyans ve ε",
+        "Variance sıfırsa ε paydanın pozitif kalmasına yardım eder. ε karekökün içine mi dışına mı giriyor sözleşmeyi kontrol et. Dtype özellikle küçük ε için önemli."
+      ]
+    ],
+    "api": [
+      {
+        "name": "BatchNorm · LayerNorm · GroupNorm · RMSNorm",
+        "signature": "nn.BatchNorm1d(num_features, eps=1e-5, ...)\nnn.LayerNorm(normalized_shape, eps=1e-5, ...)\nnn.GroupNorm(num_groups,num_channels,...)\nnn.RMSNorm(normalized_shape, eps=None, ...)",
+        "contract": "Şekil korunur. Reduction eksenleri ve running state kullanımı değişir.",
+        "example": "import torch\nx=torch.tensor([[1.,3.],[2.,2.]])\nlayer=torch.nn.LayerNorm(2,elementwise_affine=False)\ny=layer(x)\nassert y.shape==x.shape and torch.count_nonzero(y[1]).item()==0",
+        "edge": "GroupNorm grup sayısı kanalı bölmeli. Exact referans için eps ve affine konfigürasyonunu sabitle.",
+        "alternatives": "Dizilerde son özellik normalize edilecekse LayerNorm/RMSNorm; kanal-batch istatistiğinde BatchNorm.",
+        "url": "https://docs.pytorch.org/docs/stable/generated/torch.nn.LayerNorm.html",
+        "depth": "D1–D4"
+      }
+    ],
+    "questions": [
+      {
+        "phase": "intuition",
+        "level": "E1",
+        "type": "Kavramsal soru",
+        "prompt": "LayerNorm[N,D] normalized_shape=D hangi ekseni indirger?",
+        "answer": "0",
+        "explain": "Her örnek özellikleri kendi içinde normalize.",
+        "options": [
+          "D",
+          "N",
+          "Hiçbiri"
+        ]
+      },
+      {
+        "phase": "micro",
+        "level": "E1",
+        "type": "Boşluk doldurma",
+        "prompt": "GroupNorm’da G’nin böldüğü boyut?",
+        "answer": "C",
+        "explain": "Kanal sayısı."
+      },
+      {
+        "phase": "micro",
+        "level": "E2",
+        "type": "Doğru/Yanlış",
+        "prompt": "RMSNorm x’ten ortalamayı çıkarır.",
+        "answer": "1",
+        "explain": "Mean square değerine göre ölçekler.",
+        "options": [
+          "Doğru",
+          "Yanlış"
+        ]
+      },
+      {
+        "phase": "debug",
+        "level": "E2",
+        "type": "Hata ayıklama",
+        "prompt": "Eval skorları train’den farklı. BatchNorm’da hangi state’e bakılır?",
+        "answer": "0",
+        "explain": "Mod, kullanılan istatistik kaynağını değiştirir.",
+        "options": [
+          "Running mean ve running variance",
+          "Modelin dosya uzantısı",
+          "Sadece x.shape"
+        ]
+      },
+      {
+        "phase": "mastery",
+        "level": "E2",
+        "type": "Çıktı tahmini",
+        "prompt": "LayerNorm affine kapalı, sabit [2,2]. İlk çıktı?",
+        "answer": "0",
+        "explain": "Merkezleme sabit girdiyi 0 yapar."
+      },
+      {
+        "phase": "mastery",
+        "level": "E3",
+        "type": "Deney tasarımı",
+        "prompt": "Primitive RMSNorm paritesi için hangi parametre eşleşir?",
+        "answer": "0",
+        "explain": "Matematiksel kontrat aynı olmalı.",
+        "options": [
+          "eps, normalized_shape ve weight",
+          "Yalnız device",
+          "Yalnız batch size"
+        ]
+      }
+    ],
+    "exercises": [
+      {
+        "phase": "micro",
+        "level": "E2",
+        "engine": "python",
+        "title": "Bir örneği standardize et",
+        "prompt": "Boş olmayan 1B features için population varyans ve eps ile LayerNorm primitive’i yaz; affine yok.",
+        "starter": "import math\ndef normalize(values, eps=1e-5):\n    raise NotImplementedError\n",
+        "solution": "import math\ndef normalize(values, eps=1e-5):\n    mean=sum(values)/len(values)\n    var=sum((v-mean)**2 for v in values)/len(values)\n    return [(v-mean)/math.sqrt(var+eps) for v in values]\n",
+        "tests": "actual=normalize([1.,3.])\nassert abs(actual[0]+.999995)<1e-7 and abs(actual[1]-.999995)<1e-7\nassert normalize([2.,2.])==[0.,0.]\n",
+        "hints": [
+          "İstatistiği aynı örnek içinde hesapla."
+        ]
+      },
+      {
+        "phase": "debug",
+        "level": "E2",
+        "engine": "torch",
+        "title": "LayerNorm eksenini düzelt",
+        "prompt": "X[N,D] her örneğin son ekseni normalize edilsin. Affine yok.",
+        "starter": "import torch\ndef layer(X,eps):\n    return (X-X.mean(0))/(X.var(0,correction=0)+eps).sqrt()\n",
+        "solution": "import torch\ndef layer(X,eps):\n    mu=X.mean(-1,keepdim=True)\n    variance=X.var(-1,keepdim=True,correction=0)\n    return (X-mu)/(variance+eps).sqrt()\n",
+        "tests": "x=torch.tensor([[1.,2.,3.],[2.,2.,2.]])\ntorch.testing.assert_close(layer(x,1e-5),torch.nn.functional.layer_norm(x,(3,)))\n",
+        "hints": [
+          "Her örnek satırını son eksende indir."
+        ]
+      },
+      {
+        "phase": "independent",
+        "level": "E3",
+        "engine": "torch",
+        "title": "Primitive RMSNorm",
+        "prompt": "Son eksen boyunca RMS normalize et ve weight[D] ile çarp.",
+        "starter": "import torch\n\ndef rms_norm(x,weight,eps):\n    raise NotImplementedError\n",
+        "solution": "import torch\n\ndef rms_norm(x,weight,eps):\n    return x*torch.rsqrt(x.square().mean(-1,keepdim=True)+eps)*weight\n",
+        "tests": "x=torch.tensor([[1.,3.],[2.,2.]],dtype=torch.float64,requires_grad=True)\nw=torch.tensor([1.,2.],dtype=torch.float64)\ny=rms_norm(x,w,1e-6)\nref=torch.nn.functional.rms_norm(x,(2,),w,1e-6)\ntorch.testing.assert_close(y,ref)\ntorch.testing.assert_close(torch.autograd.grad(y.sum(),x)[0],torch.autograd.grad(ref.sum(),x)[0])\n",
+        "hints": [
+          "Ortalama çıkarmadan karelerin ortalamasını kullan."
+        ]
+      }
+    ],
+    "project": "Bir [N,C] tablo ve [N,C,H,W] görüntü üzerinde normalization katmanlarının hangi gruplardan istatistik öğrendiğini ölç.",
+    "tasks": [
+      "Sabit satır ve farklı batch boyutu kullan.",
+      "Train/eval Running mean farkını gözle.",
+      "RMSNorm ve LayerNorm primitive testini kıyasla."
+    ],
+    "engineering": [
+      "Normalizasyon istatistiklerinin eksenini açık yaz.",
+      "Checkpoint running state’i de içerir."
+    ],
+    "takeaways": [
+      "BatchNorm batch/kanal, LayerNorm son feature, GroupNorm örnek/grup.",
+      "RMSNorm merkezlemez."
+    ],
+    "references": [
+      {
+        "title": "PyTorch · BatchNorm1d",
+        "url": "https://docs.pytorch.org/docs/stable/generated/torch.nn.BatchNorm1d.html"
+      },
+      {
+        "title": "PyTorch · GroupNorm",
+        "url": "https://docs.pytorch.org/docs/stable/generated/torch.nn.GroupNorm.html"
+      },
+      {
+        "title": "PyTorch · RMSNorm",
+        "url": "https://docs.pytorch.org/docs/stable/generated/torch.nn.RMSNorm.html"
+      }
+    ],
+    "review": "NCHW için BatchNorm ve GroupNorm’da istatistiğe giren indisleri açıkça listele."
+  },
+  "10.5": {
+    "title": "Dropout, stochastic depth ve residual gradient",
+    "lead": "Dropout ve stochastic depth ile farklı granülerlikte maske uygula. Residual bağlantının doğrudan gradient yolunu hem elle hem PyTorch ile gözlemle.",
+    "goals": [
+      "Training ve eval dropout’u ayır.",
+      "Maske granülerliğini ve beklentiyi hesapla.",
+      "Residual shortcut gradient katkısını doğrula."
+    ],
+    "prior": [
+      "6.4",
+      "7.4",
+      "9.1",
+      "10.4"
+    ],
+    "refresh": "Yerel generator ile iki rastgele deneyi tekrar üret. Modülün training durumunun grad mode’dan bağımsız olduğunu hatırla.",
+    "scenario": "Dropout ve stochastic depth ile farklı granülerlikte maske uygula. Residual bağlantının doğrudan gradient yolunu hem elle hem PyTorch ile gözlemle.",
+    "intuition": [
+      [
+        "Dropout p=.5, x=4",
+        "Training’de mask False ise 0, True ise 8. Beklenti 4."
+      ],
+      [
+        "Stochastic depth",
+        "Her örnekte residual branch tamamı korunur veya kapanır. NCHW’de maske [N,1,1,1]."
+      ],
+      [
+        "Residual y=x+F(x)",
+        "Gradient J_F artı kimlik yolu taşır."
+      ]
+    ],
+    "sections": [
+      [
+        "Inverted dropout",
+        "Training’de mask∼Bernoulli(1−p). Etkin öğeler x/(1−p)’ye ölçeklenir ve beklenen çıktı x olur. Eval kimlik. p=1 özel olarak sıfır davranışı gerektirir. Seed’den gelen aynı maskeyi testte ayrı oluşturabilirsin."
+      ],
+      [
+        "Stochastic depth",
+        "Katman değil residual branch rastgele devre dışı. Örnek başına maskede her feature aynı karar alır; batch modu da yaygın. Training’de korunma olasılığına göre ölçeklenir. Shortcut her zaman kalır."
+      ],
+      [
+        "Residual shape ve gradient",
+        "y=x+F(x) için F çıktısı x ile amaçlanan shape’te olmalı. Kanal veya çözünürlük değişirse shortcut projeksiyonu kullan. Jacobian I+J_F. F’nin türevi sıfıra yaklaşırsa kimlik yolu tek başına gradient taşır."
+      ],
+      [
+        "Karşılaştırma",
+        "Activation normu ve gradient normunu farklı derinlikte ölç. Dropout etkisini init etkisiyle karıştırmamak için eş model, input ve kontrol edilmiş seed kullan."
+      ]
+    ],
+    "api": [
+      {
+        "name": "torch.nn.Dropout ve residual toplama",
+        "signature": "nn.Dropout(p=0.5,inplace=False)\nmodel.train() / model.eval()",
+        "contract": "Training’de öğe başına maske ve yeniden ölçekleme. Eval giriş değerleri aynen geçer.",
+        "example": "import torch\nm=torch.nn.Dropout(.5)\nm.eval()\nx=torch.tensor([2.,4.])\nassert torch.equal(m(x),x)",
+        "edge": "Aynı seed’i her çağrıda tekrar kurmak maske varyasyonunu silebilir. Residual branch shape yanlışsa broadcast hatayı gizleyebilir.",
+        "alternatives": "Örnek başına branch maskesi için stochastic depth mantığı.",
+        "url": "https://docs.pytorch.org/docs/stable/generated/torch.nn.Dropout.html",
+        "depth": "D1–D4"
+      }
+    ],
+    "questions": [
+      {
+        "phase": "intuition",
+        "level": "E1",
+        "type": "Çıktı tahmini",
+        "prompt": "p=.5, x=4 ve keep=True. Inverted dropout değeri?",
+        "answer": "8",
+        "explain": "4/(1−.5)."
+      },
+      {
+        "phase": "micro",
+        "level": "E1",
+        "type": "Doğru/Yanlış",
+        "prompt": "Eval nn.Dropout girdiyi rastgele sıfırlar.",
+        "answer": "1",
+        "explain": "Eval kimlik.",
+        "options": [
+          "Doğru",
+          "Yanlış"
+        ]
+      },
+      {
+        "phase": "micro",
+        "level": "E2",
+        "type": "Şekil tahmini",
+        "prompt": "N=3,H=4,W=5,C=2 NCHW residual’da örnek başına maske shape?",
+        "answer": "(3,1,1,1)",
+        "explain": "Feature ve uzamsal eksenler yayınlanır."
+      },
+      {
+        "phase": "debug",
+        "level": "E2",
+        "type": "Hata ayıklama",
+        "prompt": "F.dropout eval’de de aktif. Hangi argüman?",
+        "answer": "training",
+        "explain": "Model training flag’i aktarılmalı."
+      },
+      {
+        "phase": "mastery",
+        "level": "E2",
+        "type": "Gradient tahmini",
+        "prompt": "F(x)=0 sabit dal ve y=x+F(x). Scalar dy/dx?",
+        "answer": "1",
+        "explain": "Doğrudan shortcut türevi."
+      },
+      {
+        "phase": "mastery",
+        "level": "E3",
+        "type": "Deney tasarımı",
+        "prompt": "Dropout train çıktısının beklenen değerini testte nasıl ölçersin?",
+        "answer": "0",
+        "explain": "Beklenti örnek topluluğu üzerinedir.",
+        "options": [
+          "Çok sayıda bağımsız maskenin ortalaması",
+          "Tek maskenin kesin x olması gerekir",
+          "Eval ile train’i birleştir"
+        ]
+      }
+    ],
+    "exercises": [
+      {
+        "phase": "micro",
+        "level": "E1",
+        "engine": "python",
+        "title": "Sabit maskeyle dropout",
+        "prompt": "0≤p<1 ve values ile mask eş uzunlukta. Inverted dropout sonucu dön.",
+        "starter": "def masked(values,mask,p):\n    raise NotImplementedError\n",
+        "solution": "def masked(values,mask,p):\n    return [v/(1-p) if active else 0 for v,active in zip(values,mask)]\n",
+        "tests": "assert masked([4,2,5],[True,False,True],.5)==[8.,0,10.]\nassert masked([4],[True],0)==[4.]\n",
+        "hints": [
+          "Aktif değerleri 1−p ile böl."
+        ]
+      },
+      {
+        "phase": "debug",
+        "level": "E2",
+        "engine": "torch",
+        "title": "Eval dropout davranışını düzelt",
+        "prompt": "F.dropout çağrısı is_training flag’ini kullanmalı.",
+        "starter": "import torch\ndef maybe_drop(x,p,is_training):\n    return torch.nn.functional.dropout(x,p=p)\n",
+        "solution": "import torch\ndef maybe_drop(x,p,is_training):\n    return torch.nn.functional.dropout(x,p=p,training=is_training)\n",
+        "tests": "x=torch.ones(4)\nassert torch.equal(maybe_drop(x,1.,False),x)\nassert maybe_drop(x,1.,True).sum().item()==0\n",
+        "hints": [
+          "F.dropout training varsayılanı True."
+        ]
+      },
+      {
+        "phase": "independent",
+        "level": "E3",
+        "engine": "torch",
+        "title": "Residual branch’i örnek başına maskele",
+        "prompt": "x ve residual [N,D], keep[N] bool. 0≤p<1. y=x+keep·residual/(1−p).",
+        "starter": "import torch\n\ndef use_branch(x,residual,keep,p):\n    raise NotImplementedError\n",
+        "solution": "import torch\n\ndef use_branch(x,residual,keep,p):\n    return x+residual*keep[:,None]/(1-p)\n",
+        "tests": "x=torch.tensor([[1.,2.],[3.,4.]],requires_grad=True)\nr=torch.ones_like(x,requires_grad=True)\ny=use_branch(x,r,torch.tensor([True,False]),.5)\nassert y.tolist()==[[3.,4.],[3.,4.]]\ny.sum().backward()\nassert x.grad.tolist()==[[1.,1.],[1.,1.]]\nassert r.grad.tolist()==[[2.,2.],[0.,0.]]\n",
+        "hints": [
+          "Örnek kararını feature eksenine broadcast et."
+        ]
+      }
+    ],
+    "project": "Üç katmanlı bir residual MLP’de train/eval output’u ve gradient normlarını karşılaştır. Sabit deterministik maskeyle örnek başına stochastic depth örneğini doğrula.",
+    "tasks": [
+      "p=0 ve p=.5 koşullarını test et.",
+      "Shortcut ve branch gradient’lerini ayrı raporla.",
+      "Maskeyi gereksiz tekrar belleğiyle çoğaltma."
+    ],
+    "engineering": [
+      "Shortcut shape’ini explicit kontrol et.",
+      "Sabit seed’i kontrollü deney sınırında kur."
+    ],
+    "takeaways": [
+      "Train dropout ters olasılıkla ölçeklenir.",
+      "Stochastic depth branch kararı.",
+      "Residual gradient kimlik yolu ekler."
+    ],
+    "references": [
+      {
+        "title": "PyTorch · Dropout",
+        "url": "https://docs.pytorch.org/docs/stable/generated/torch.nn.Dropout.html"
+      },
+      {
+        "title": "TorchVision · Stochastic depth",
+        "url": "https://docs.pytorch.org/vision/stable/generated/torchvision.ops.stochastic_depth.html"
+      }
+    ],
+    "review": "Maskelenen residual dal ve shortcut için ayrı ∂L/∂input vektörleri yaz."
+  },
+  "11.1": {
+    "title": "MSE, MAE ve Huber regresyon kayıpları",
+    "lead": "Bir regresyon batch’ine tek büyük aykırı değer ekle. MSE, MAE ve Huber loss’un forward ve gradient büyüklüklerini karşılaştır.",
+    "goals": [
+      "Karesel, mutlak ve parçalı kayıp formülünü uygula.",
+      "Reduction ve delta etkisini test et.",
+      "Outlier duyarlılığını ölç."
+    ],
+    "prior": [
+      "5.2",
+      "6.1",
+      "7.4"
+    ],
+    "refresh": "Residual r=ŷ−y. Hatalar 1 ve −3 iken kare, mutlak değer ve türevlerin neyi ağırlıklandırdığını çıkar.",
+    "scenario": "Bir regresyon batch’ine tek büyük aykırı değer ekle. MSE, MAE ve Huber loss’un forward ve gradient büyüklüklerini karşılaştır.",
+    "intuition": [
+      [
+        "r=[1,−3]",
+        "MSE=(1+9)/2=5. MAE=(1+3)/2=2."
+      ],
+      [
+        "Huber δ=1 ve r=3",
+        "δ(|r|−δ/2)=2.5. Küçük hata bölgelerinde 0.5r²."
+      ]
+    ],
+    "sections": [
+      [
+        "MSE ve MAE",
+        "MSE r², MAE |r|. MSE türevi 2r, MAE türevi sign(r); r=0 noktasında PyTorch sıfır seçer. Outlier MSE’ye kareli katkı yapar."
+      ],
+      [
+        "Huber",
+        " |r|≤δ bölgesinde 0.5r²; dışında δ(|r|−0.5δ). Değer ve ilk türev sınırda birleşir. Smooth L1 eşik semantiği benzer, delta ile ölçek faktörü farklıdır."
+      ],
+      [
+        "Reduction",
+        "none residual shape’inde değerleri verir, sum toplar, mean geçerli öğe sayısına böler. Pred ve target shape’inin yanlış yayınlanması bu hesabı sessizce değiştirebilir."
+      ]
+    ],
+    "api": [
+      {
+        "name": "F.mse_loss, l1_loss ve huber_loss",
+        "signature": "F.mse_loss(pred,target,reduction='mean')\nF.l1_loss(pred,target,reduction='mean')\nF.huber_loss(pred,target,reduction='mean',delta=1.0)",
+        "contract": "none eş biçimde örnek/öğe kaybı. Huber küçük hatada kare, büyükte lineer.",
+        "example": "import torch\nfrom torch.nn import functional as F\na=torch.tensor([1.,-3.])\nz=torch.zeros_like(a)\nassert F.mse_loss(a,z).item()==5.\nassert F.l1_loss(a,z).item()==2.",
+        "edge": "Mean boş girdide NaN üretebilir. Shape’i [N] ve [N,1] karıştırma.",
+        "alternatives": "Deneyde loss ve rapor metriğini ayrıca seç.",
+        "url": "https://docs.pytorch.org/docs/stable/generated/torch.nn.functional.huber_loss.html",
+        "depth": "D1–D4"
+      }
+    ],
+    "questions": [
+      {
+        "phase": "intuition",
+        "level": "E1",
+        "type": "Çıktı tahmini",
+        "prompt": "r=[1,−3] için MSE?",
+        "answer": "5",
+        "explain": "Kare ortalaması."
+      },
+      {
+        "phase": "micro",
+        "level": "E1",
+        "type": "Çıktı tahmini",
+        "prompt": "Aynı liste için MAE?",
+        "answer": "2",
+        "explain": "Mutlak değer ortalaması."
+      },
+      {
+        "phase": "micro",
+        "level": "E2",
+        "type": "Gradient tahmini",
+        "prompt": "δ=1, r=5. Huber sum gradient?",
+        "answer": "1",
+        "explain": "Dış bölge eğimi δ."
+      },
+      {
+        "phase": "debug",
+        "level": "E2",
+        "type": "Hata ayıklama",
+        "prompt": "Pred[N,1] target[N] çıkarınca shape?",
+        "answer": "1",
+        "explain": "Sağdan hizalama batch’i iki kez açabilir.",
+        "options": [
+          "[N]",
+          "[N,N]",
+          "[N,1]"
+        ]
+      },
+      {
+        "phase": "mastery",
+        "level": "E2",
+        "type": "Kavramsal soru",
+        "prompt": "Büyük residual büyüdükçe MSE gradyanı artar mı?",
+        "answer": "0",
+        "explain": "2r.",
+        "options": [
+          "Evet",
+          "Hayır"
+        ]
+      },
+      {
+        "phase": "mastery",
+        "level": "E3",
+        "type": "Deney tasarımı",
+        "prompt": "Outlier etkisini izole etmek için ne yaparsın?",
+        "answer": "0",
+        "explain": "Objective etkisini ayır.",
+        "options": [
+          "Aynı residual verisine tek büyük hata ekle",
+          "Mimariyi her koşulda değiştir",
+          "Yalnız bir metrike bak"
+        ]
+      }
+    ],
+    "exercises": [
+      {
+        "phase": "micro",
+        "level": "E1",
+        "engine": "python",
+        "title": "Kayıpları elle topla",
+        "prompt": "Boş olmayan residual listesinde MSE ve MAE dön.",
+        "starter": "def scores(residuals):\n    raise NotImplementedError\n",
+        "solution": "def scores(residuals):\n    n=len(residuals)\n    return sum(r*r for r in residuals)/n,sum(abs(r) for r in residuals)/n\n",
+        "tests": "assert scores([1,-3])==(5.,2.)\nassert scores([0])==(0.,0.)\n",
+        "hints": [
+          "İki ayrı genel ortalama."
+        ]
+      },
+      {
+        "phase": "debug",
+        "level": "E2",
+        "engine": "torch",
+        "title": "Huber dış kolunu düzelt",
+        "prompt": "Huber none, delta genel pozitif değer.",
+        "starter": "import torch\ndef huber(r,delta):\n    a=r.abs()\n    return torch.where(a<=delta,.5*r.square(),a-delta/2)\n",
+        "solution": "import torch\ndef huber(r,delta):\n    a=r.abs()\n    return torch.where(a<=delta,.5*r.square(),delta*(a-delta/2))\n",
+        "tests": "r=torch.tensor([-3.,-2.,0.,.2,3.])\ntorch.testing.assert_close(huber(r,2.),torch.nn.functional.huber_loss(r,torch.zeros_like(r),delta=2.,reduction=\"none\"))\n",
+        "hints": [
+          "Dış kolun eğimi delta."
+        ]
+      },
+      {
+        "phase": "independent",
+        "level": "E3",
+        "engine": "torch",
+        "title": "Analitik Huber gradient",
+        "prompt": "Sum reduction için residual gradient’ini autograd çağırmadan döndür.",
+        "starter": "import torch\n\ndef huber_grad(r,delta):\n    raise NotImplementedError\n",
+        "solution": "import torch\n\ndef huber_grad(r,delta):\n    return r.clamp(-delta,delta)\n",
+        "tests": "r=torch.tensor([-5.,-2.,0.,1.,7.],requires_grad=True)\ng,=torch.autograd.grad(torch.nn.functional.huber_loss(r,torch.zeros_like(r),delta=2.,reduction=\"sum\"),r)\ntorch.testing.assert_close(huber_grad(r,2.),g)\n",
+        "hints": [
+          "Gradient r ile büyür, delta’da sınırlandırılır."
+        ]
+      }
+    ],
+    "project": "Aynı residual verisini bir aykırı değerle genişlet. Her loss için değeri ve aykırı öğedeki gradient’i göster.",
+    "tasks": [
+      "Delta 0.5 ve 2 ile karşılaştır.",
+      "Shape eşitliği testi ekle.",
+      "Outlier’lı ve referans veriyle grafik çiz."
+    ],
+    "engineering": [
+      "Rapor metriği optimizasyon kaybından farklı olabilir.",
+      "Boş batch politikası yaz."
+    ],
+    "takeaways": [
+      "MSE kare, MAE mutlak, Huber parçalı.",
+      "Reduction gradient ölçeğini değiştirir."
+    ],
+    "references": [
+      {
+        "title": "PyTorch · Huber loss",
+        "url": "https://docs.pytorch.org/docs/stable/generated/torch.nn.HuberLoss.html"
+      },
+      {
+        "title": "PyTorch · MSE loss",
+        "url": "https://docs.pytorch.org/docs/stable/generated/torch.nn.MSELoss.html"
+      }
+    ],
+    "review": "r=3 ve δ=1 için üç loss ve birinci türevleri elden çıkar."
+  },
+  "11.2": {
+    "title": "Cross-entropy, NLL ve binary logits kaybı",
+    "lead": "İki sınıflandırma örneğinde ham logits’ten kararlı loss üret. Çok sınıflı CE ve bağımsız binary tahminlerin farklı shape/target sözleşmelerini karşılaştır.",
+    "goals": [
+      "CE ve log_softmax+NLL eşdeğerliğini kur.",
+      "BCEWithLogits’ın stabil ifadesini uygula.",
+      "Target shape ve dtype’ını doğrula."
+    ],
+    "prior": [
+      "6.2",
+      "7.1",
+      "10.1"
+    ],
+    "refresh": "Log-softmax’ta sonlu stabil log olasılıkların nasıl elde edildiğini hatırla. Bir sınıfın kaybı yalnız o sınıfın log olasılığının negatifidir.",
+    "scenario": "İki sınıflandırma örneğinde ham logits’ten kararlı loss üret. Çok sınıflı CE ve bağımsız binary tahminlerin farklı shape/target sözleşmelerini karşılaştır.",
+    "intuition": [
+      [
+        "CE logits [0,0], hedef 0",
+        "İki eş olasılık. Loss ln2≈0.693."
+      ],
+      [
+        "Binary logit=0, hedef 1",
+        "p=.5. BCE ln2."
+      ],
+      [
+        "Logit=1000, hedef 0",
+        "Stabil BCE yaklaşık 1000, sonsuz olmamalı."
+      ]
+    ],
+    "sections": [
+      [
+        "Çok sınıflı CE",
+        "Logits[N,C], sınıf indisi target[N] long ve 0≤id<C. CE=−z_y+logsumexp(z). NLLLoss, ham logits yerine log-softmax sonucunu alır. CE’ye softmax olasılığı vermek farklı ve hatalı bir optimizasyon problemi."
+      ],
+      [
+        "Binary BCE",
+        "Binary/multi-label hedef ve logits aynı shape ve float hedef 0..1 aralığında. Pozitif logit p’yi artırır. Kararlı ifade max(z,0)−z·y+log1p(exp(−|z|)). BCEWithLogitsLoss sigmoid ve loss kısmını aynı hesapta kullanır."
+      ],
+      [
+        "Gradient",
+        "İndis hedefli CE’de reduction none örnek i için ∂L/∂z=softmax(z)−one_hot(y). BCEWithLogits için σ(z)−y. Reduction varsa toplam örnek/öğe ölçeği eklenir."
+      ]
+    ],
+    "api": [
+      {
+        "name": "CrossEntropy, NLLLoss ve BCEWithLogits",
+        "signature": "F.cross_entropy(logits,target,reduction='mean')\nF.nll_loss(log_probs,target,reduction='mean')\nF.binary_cross_entropy_with_logits(logits,target,reduction='mean')",
+        "contract": "CE target[N] sınıf id ile softmax bağımlı sınıflar. BCE aynı shape’li bağımsız 0..1 hedefler.",
+        "example": "import torch\nfrom torch.nn import functional as F\nz=torch.tensor([[1.,2.]])\ny=torch.tensor([1])\ntorch.testing.assert_close(F.cross_entropy(z,y),F.nll_loss(z.log_softmax(1),y))",
+        "edge": "CE raw logits ister. BCE target dtype ve shape sözleşmesi ayrı.",
+        "alternatives": "Probability tabanlı BCELoss seçilecekse stabil sigmoid çıktısı ve aralıkla dikkat et.",
+        "url": "https://docs.pytorch.org/docs/stable/generated/torch.nn.functional.cross_entropy.html",
+        "depth": "D1–D4"
+      }
+    ],
+    "questions": [
+      {
+        "phase": "intuition",
+        "level": "E1",
+        "type": "Kavramsal soru",
+        "prompt": "CE iki eş logit için hangi loss?",
+        "answer": "0",
+        "explain": "Hedef olasılığı 1/2.",
+        "options": [
+          "ln 2",
+          "0",
+          "2"
+        ]
+      },
+      {
+        "phase": "micro",
+        "level": "E1",
+        "type": "Boşluk doldurma",
+        "prompt": "NLLLoss girdi olarak ham skor yerine ne bekler?",
+        "answer": "log-probability",
+        "explain": "Log softmax sonucu."
+      },
+      {
+        "phase": "micro",
+        "level": "E2",
+        "type": "Şekil tahmini",
+        "prompt": "N sınıf örneği, C kategori, CE indeks hedefi shape?",
+        "answer": "(N,)",
+        "explain": "Her örnekte bir indis."
+      },
+      {
+        "phase": "debug",
+        "level": "E2",
+        "type": "Hata ayıklama",
+        "prompt": "BCEWithLogits öncesi sigmoid yapılmış. Düzeltme?",
+        "answer": "0",
+        "explain": "Sigmoid zaten objective’in parçası.",
+        "options": [
+          "Ham logiti ilet",
+          "Tüm girişleri int64 yap",
+          "Önce softmax ekle"
+        ]
+      },
+      {
+        "phase": "mastery",
+        "level": "E2",
+        "type": "Gradient tahmini",
+        "prompt": "BCE logit 0, hedef 1. Sigmoid−target?",
+        "answer": "-0.5",
+        "explain": ".5−1."
+      },
+      {
+        "phase": "mastery",
+        "level": "E3",
+        "type": "Deney tasarımı",
+        "prompt": "Stabilite testi hangi çiftleri içerir?",
+        "answer": "0",
+        "explain": "Overflow davranışı gözlenir.",
+        "options": [
+          "±1000 logit ve iki farklı hedef",
+          "Yalnız logit 0",
+          "Sadece target dtype"
+        ]
+      }
+    ],
+    "exercises": [
+      {
+        "phase": "micro",
+        "level": "E2",
+        "engine": "python",
+        "title": "Kararlı binary kayıp",
+        "prompt": "Verilen tek logit z ve y∈{0,1} için stabil BCE üret.",
+        "starter": "import math\ndef bce(z,y):\n    raise NotImplementedError\n",
+        "solution": "import math\ndef bce(z,y):\n    return max(z,0)-z*y+math.log1p(math.exp(-abs(z)))\n",
+        "tests": "assert abs(bce(0.,1.)-math.log(2))<1e-12\nassert bce(1000.,0.)==1000.\nassert bce(-1000.,0.)==0.\n",
+        "hints": [
+          "exp’in içindeki sayının pozitif büyümesini engelle."
+        ]
+      },
+      {
+        "phase": "debug",
+        "level": "E2",
+        "engine": "torch",
+        "title": "Olasılığı CE’ye tekrar verme",
+        "prompt": "Logits ve hedeflerden CE’yi doğrudan hesapla.",
+        "starter": "import torch\ndef loss(z,y):\n    return torch.nn.functional.cross_entropy(z.softmax(1),y)\n",
+        "solution": "import torch\ndef loss(z,y):\n    return torch.nn.functional.cross_entropy(z,y)\n",
+        "tests": "z=torch.tensor([[0.,12.],[3.,-2.]])\ny=torch.tensor([1,0])\ntorch.testing.assert_close(loss(z,y),torch.nn.functional.nll_loss(z.log_softmax(1),y))\n",
+        "hints": [
+          "CE zaten log-softmax içerir."
+        ]
+      },
+      {
+        "phase": "independent",
+        "level": "E3",
+        "engine": "torch",
+        "title": "CE ve gradient paritesi",
+        "prompt": "Logits[N,C] ve ids[N] için örnek kayıplarını stabil formülle döndür. Hazır cross_entropy kullanma.",
+        "starter": "import torch\n\ndef ce(z,ids):\n    raise NotImplementedError\n",
+        "solution": "import torch\n\ndef ce(z,ids):\n    target=z.gather(1,ids[:,None]).squeeze(1)\n    return torch.logsumexp(z,dim=1)-target\n",
+        "tests": "z=torch.tensor([[1000.,999.],[-7.,3.]],dtype=torch.float64,requires_grad=True)\nids=torch.tensor([0,1])\ny=ce(z,ids)\nref=torch.nn.functional.cross_entropy(z,ids,reduction=\"none\")\ntorch.testing.assert_close(y,ref)\ntorch.testing.assert_close(torch.autograd.grad(y.sum(),z)[0],torch.autograd.grad(ref.sum(),z)[0])\n",
+        "hints": [
+          "Her satırın hedef logit’i gather ile seçilir."
+        ]
+      }
+    ],
+    "project": "CE ve binary loss için minik logits tablolarını elle ve PyTorch’ta hesapla. Büyük mutlak logit kullanıp gradient sonluluğunu doğrula.",
+    "tasks": [
+      "İndis ve multi-label target biçimini ayrı yaz.",
+      "Forward ve backward’ı karşılaştır.",
+      "Reduction none ile örnek değerleri raporla."
+    ],
+    "engineering": [
+      "CE raw logits, NLL log-prob, BCEWithLogits raw binary logit.",
+      "Objective’i double activation’dan koru."
+    ],
+    "takeaways": [
+      "CE softmax bağımlı sınıflar.",
+      "BCE bağımsız binary hedefler.",
+      "Kararlı logsumexp kullanılır."
+    ],
+    "references": [
+      {
+        "title": "PyTorch · cross_entropy",
+        "url": "https://docs.pytorch.org/docs/stable/generated/torch.nn.functional.cross_entropy.html"
+      },
+      {
+        "title": "PyTorch · BCEWithLogitsLoss",
+        "url": "https://docs.pytorch.org/docs/stable/generated/torch.nn.BCEWithLogitsLoss.html"
+      }
+    ],
+    "review": "z=[1000,999] için hedef 0 kaybını logsumexp kimliğini kullanarak hesapla."
+  },
+  "11.3": {
+    "title": "Multi-class, multi-label, ağırlıklar ve focal loss",
+    "lead": "Dengesiz bir sınıflandırma deneyinde class weight ve focal modülasyonun farklı etkilerini karşılaştır. Metrik seçimiyle öğrenme hedefini bağla.",
+    "goals": [
+      "CE ve BCE hedef sözleşmelerini ayır.",
+      "Class weight reduction’ı hesapla.",
+      "Focal modülasyon ile kolay örnek ağırlığını incele."
+    ],
+    "prior": [
+      "6.3",
+      "11.2"
+    ],
+    "refresh": "Bir örnekte tek sınıf seçimi ile aynı anda birden fazla etiketin pozitif olmasını ayır. Etiket histogramını bincount ile çıkar.",
+    "scenario": "Dengesiz bir sınıflandırma deneyinde class weight ve focal modülasyonun farklı etkilerini karşılaştır. Metrik seçimiyle öğrenme hedefini bağla.",
+    "intuition": [
+      [
+        "Multi-class",
+        "Tek sınıf indisi. Softmax sınıflar üzerinde 1’e toplamlanır."
+      ],
+      [
+        "Multi-label",
+        "Her örnekte [C] binary etiket. Sigmoid bağımsız."
+      ],
+      [
+        "Focal gamma=0",
+        "Ağırlıksız biçimde CE’ye geri döner."
+      ]
+    ],
+    "sections": [
+      [
+        "Sınıf geometrisi",
+        "Multi-class her örnek için tek seçenek. Multi-label model aynı örnekte sıfır, bir veya birden fazla pozitif etiket üretebilir. BCE target şekli logits ile aynı. Inference’da her etiket için eşik belirle."
+      ],
+      [
+        "Ağırlıklı CE",
+        "Örnek i’nin CE terimini sınıf weight[y_i] ile çarp. Indis hedeflerinde PyTorch mean bu ağırlıkların toplamına böler. Batch kompozisyonu değişince gradient büyüklüğü etkilenebilir. pos_weight ise BCE pozitif terimlerini ağırlıklandıran farklı bir araç."
+      ],
+      [
+        "Focal loss",
+        "p_t hedef sınıf olasılığı. L=(1−p_t)^γ·CE. Kolay örneklerin p_t’si yüksek olduğunda çarpan küçülür. γ=0 standart CE. p_t ağırlıksız log-prob üzerinden hesaplanır, weighted CE’den exp ile çıkarma."
+      ],
+      [
+        "Ölçüm",
+        "Accuracy çoğunluk sınıfını saklayabilir. Macro-F1 sınıfları eş ortalar. Split dengesizliği, preprocessing, seed ve eşik seçimini aynı deney kuralıyla raporla."
+      ]
+    ],
+    "api": [
+      {
+        "name": "CrossEntropy weight ve BCE pos_weight",
+        "signature": "F.cross_entropy(logits, targets, weight=class_weights)\nF.binary_cross_entropy_with_logits(logits, target, pos_weight=positive_weights)",
+        "contract": "CE weights sınıf başına. BCE pos_weight yalnız pozitif terimde ve hedef shape’ine yayınlanabilir.",
+        "example": "import torch\nz=torch.tensor([[0.,0.],[2.,0.]])\ny=torch.tensor([0,1])\nweights=torch.tensor([1.,3.])\nassert torch.nn.functional.cross_entropy(z,y,weight=weights).isfinite()",
+        "edge": "Weighted mean normalizasyonu ve ignore_index sözleşmesini test et.",
+        "alternatives": "Focal ağırlığı örnek zorluğuna bağlı, class weight sabit.",
+        "url": "https://docs.pytorch.org/docs/stable/generated/torch.nn.CrossEntropyLoss.html",
+        "depth": "D1–D4"
+      }
+    ],
+    "questions": [
+      {
+        "phase": "intuition",
+        "level": "E1",
+        "type": "Kavramsal soru",
+        "prompt": "Aynı örneğin hem kedi hem köpek etiketi True olabilir. Hangi görev?",
+        "answer": "0",
+        "explain": "Birden fazla pozitif açık.",
+        "options": [
+          "Multi-label",
+          "Multi-class tek indis",
+          "Regresyon"
+        ]
+      },
+      {
+        "phase": "micro",
+        "level": "E1",
+        "type": "Çıktı tahmini",
+        "prompt": "Loss [1,3], weight [1,3] ortalaması?",
+        "answer": "2.5",
+        "explain": "10/4."
+      },
+      {
+        "phase": "micro",
+        "level": "E2",
+        "type": "Çıktı tahmini",
+        "prompt": "Focal gamma=0 iken modülasyon çarpanı?",
+        "answer": "1",
+        "explain": "Standart CE."
+      },
+      {
+        "phase": "debug",
+        "level": "E2",
+        "type": "Hata ayıklama",
+        "prompt": "Weighted CE’de mean almak neden farklı?",
+        "answer": "0",
+        "explain": "Ağırlık ölçeği normu.",
+        "options": [
+          "Doğru bölen seçili ağırlıkların toplamı",
+          "Loss hiçbir zaman mean almaz",
+          "Target one_hot zorunlu"
+        ]
+      },
+      {
+        "phase": "mastery",
+        "level": "E2",
+        "type": "Doğru/Yanlış",
+        "prompt": "Focal p_t yüksek kolay örneğin CE katkısını azaltır.",
+        "answer": "0",
+        "explain": "1−p_t küçülür.",
+        "options": [
+          "Doğru",
+          "Yanlış"
+        ]
+      },
+      {
+        "phase": "mastery",
+        "level": "E3",
+        "type": "Deney tasarımı",
+        "prompt": "Dengesiz sınıflarda hangi ölçüm accuracy yanında önemli?",
+        "answer": "0",
+        "explain": "Nadir sınıfları görünür yapar.",
+        "options": [
+          "Macro-F1 ve sınıf başına ölçüm",
+          "Yalnız loss’un tipi",
+          "Yalnız model boyutu"
+        ]
+      }
+    ],
+    "exercises": [
+      {
+        "phase": "micro",
+        "level": "E2",
+        "engine": "python",
+        "title": "Ağırlıklı ortalama",
+        "prompt": "losses ve pozitif weights eş uzunlukta. Ağırlıklı ortalamayı dön.",
+        "starter": "def weighted(losses,weights):\n    raise NotImplementedError\n",
+        "solution": "def weighted(losses,weights):\n    return sum(loss*weight for loss,weight in zip(losses,weights))/sum(weights)\n",
+        "tests": "assert weighted([1.,3.],[1.,3.])==2.5\n",
+        "hints": [
+          "Paydaya örnek sayısı yerine ağırlık toplamı."
+        ]
+      },
+      {
+        "phase": "debug",
+        "level": "E2",
+        "engine": "torch",
+        "title": "Ağırlıklı CE paydasını düzelt",
+        "prompt": "Non-empty indeks hedefi ve pozitif sınıf ağırlıkları için PyTorch weighted CE mean ile eşdeğer.",
+        "starter": "import torch\ndef weighted_ce(z,y,w):\n    return (torch.nn.functional.cross_entropy(z,y,reduction=\"none\")*w[y]).mean()\n",
+        "solution": "import torch\ndef weighted_ce(z,y,w):\n    loss=torch.nn.functional.cross_entropy(z,y,reduction=\"none\")\n    return (loss*w[y]).sum()/w[y].sum()\n",
+        "tests": "z=torch.tensor([[0.,2.],[1.,3.]])\ny=torch.tensor([0,1])\nw=torch.tensor([4.,1.])\ntorch.testing.assert_close(weighted_ce(z,y,w),torch.nn.functional.cross_entropy(z,y,weight=w))\n",
+        "hints": [
+          "Batch örnekleri için seçilen ağırlıkları topla."
+        ]
+      },
+      {
+        "phase": "independent",
+        "level": "E3",
+        "engine": "torch",
+        "title": "Multi-class focal loss",
+        "prompt": "Logits ve indeks target. Ağırlıksız örnek CE’den focal modülasyon üret. None reduction.",
+        "starter": "import torch\n\ndef focal(z,y,gamma):\n    raise NotImplementedError\n",
+        "solution": "import torch\n\ndef focal(z,y,gamma):\n    logp=z.log_softmax(dim=1).gather(1,y[:,None]).squeeze(1)\n    return (1-logp.exp()).pow(gamma)*(-logp)\n",
+        "tests": "z=torch.tensor([[8.,0.],[0.,8.]],requires_grad=True)\ny=torch.tensor([0,0])\nce=torch.nn.functional.cross_entropy(z,y,reduction=\"none\")\ntorch.testing.assert_close(focal(z,y,0),ce)\nactual=focal(z,y,2)\nassert actual[0]<ce[0]/1000 and actual[1]>ce[1]*.99\nactual.sum().backward()\nassert z.grad.isfinite().all()\n",
+        "hints": [
+          "p_t hesaplanırken log_softmax hedef bileşenini seç."
+        ]
+      }
+    ],
+    "project": "Dengesiz küçük bir sınıflandırma tablosunda normal CE, weighted CE ve focal loss’un örnek katkılarını karşılaştır.",
+    "tasks": [
+      "Çoğunluk sınıfı ve azınlık fixture’ı üret.",
+      "Gamma 0 ve 2, aynı logits.",
+      "Accuracy ile macro-F1’i ayrı raporla."
+    ],
+    "engineering": [
+      "Class ağırlıklarını yalnız train dağılımından hesapla.",
+      "Validation eşiğini test verisinden seçme."
+    ],
+    "takeaways": [
+      "Multi-class ve multi-label şekilleri farklı.",
+      "Class weight ile focal zorluk ağırlığı farklı."
+    ],
+    "references": [
+      {
+        "title": "PyTorch · CrossEntropyLoss",
+        "url": "https://docs.pytorch.org/docs/stable/generated/torch.nn.CrossEntropyLoss.html"
+      },
+      {
+        "title": "Focal Loss for Dense Object Detection",
+        "url": "https://arxiv.org/abs/1708.02002"
+      }
+    ],
+    "review": "Weighted mean ve focal modulation’ın hangi büyüklükleri değiştirdiğini bir örnek üzerinden anlat."
+  },
+  "11.4": {
+    "title": "KL divergence, contrastive, triplet ve ranking kayıpları",
+    "lead": "İki olasılık dağılımını ve iki sıralama hedefini kıyasla. KL yönünü doğru yaz, triplet ve pairwise ranking hedeflerinde margin’in etkisini test et.",
+    "goals": [
+      "KL’de target ve model yönünü ayır.",
+      "Triplet margin formülünü türet.",
+      "Çift sıralama etiketine göre doğru yönde gradient üret."
+    ],
+    "prior": [
+      "5.5",
+      "6.2",
+      "11.2"
+    ],
+    "refresh": "Log olasılığı doğrudan kullanmak küçük p değerleri için kararlılık sağlar. İki örnek embedding’inin L2 uzaklığını elde et.",
+    "scenario": "İki olasılık dağılımını ve iki sıralama hedefini kıyasla. KL yönünü doğru yaz, triplet ve pairwise ranking hedeflerinde margin’in etkisini test et.",
+    "intuition": [
+      [
+        "P=(.5,.5), Q=P",
+        "KL(P‖Q)=0."
+      ],
+      [
+        "Triplet d_pos=1,d_neg=4,margin=1",
+        "max(0,1−4+1)=0."
+      ],
+      [
+        "Sıralama pozitif y=1",
+        "score_a, score_b’den en az margin kadar büyük olmalı."
+      ]
+    ],
+    "sections": [
+      [
+        "KL yönü",
+        "KL(P‖Q)=Σp(log p−log q). PyTorch kl_div(input=log_q,target=p) ile bunu hesaplar. batchmean toplamı batch sayısına böler; mean tüm öğelere bölerek dağılım boyutuna bağımlı ölçek üretir."
+      ],
+      [
+        "Karşıt öğrenme",
+        "Pozitif temsilleri yakın, negatifleri uzak tut. Klasik contrastive loss çift mesafesini ve negatif margin’i kullanabilir. InfoNCE sınıf çapraz entropisini benzerlik matrisi üzerinde uygular; pozitif eşleşme indisleri açık olmalı."
+      ],
+      [
+        "Triplet ve ranking",
+        "Triplet L=max(0,d(a,p)−d(a,n)+margin). Ranking L=max(0,margin−y(s_a−s_b)), y∈{−1,+1}. Margin sağlanmış örnekte kayıp 0. Kayan nokta ve epsilon varsayımlarını primitive referansta eşleştir."
+      ]
+    ],
+    "api": [
+      {
+        "name": "F.kl_div · triplet_margin_loss · margin_ranking_loss",
+        "signature": "F.kl_div(log_q,p,reduction='batchmean')\nF.triplet_margin_loss(anchor,positive,negative,margin=1.,...)\nF.margin_ranking_loss(a,b,y,margin=0.,...)",
+        "contract": "KL dağılım uyumunu, triplet ve ranking göreli mesafe veya sıralamayı ölçer.",
+        "example": "import torch\nfrom torch.nn import functional as F\np=torch.tensor([[.25,.75]])\ntorch.testing.assert_close(F.kl_div(p.log(),p,reduction=\"batchmean\"),torch.tensor(0.),atol=1e-7,rtol=0.)",
+        "edge": "KL simetrik değildir. Margin’de rank yönü y etiketine bağlı. Eps parametresini referansla eşleştir.",
+        "alternatives": "Mutlak uzaklık yerine göreli tercih gerekiyorsa ranking.",
+        "url": "https://docs.pytorch.org/docs/stable/generated/torch.nn.functional.kl_div.html",
+        "depth": "D1–D4"
+      }
+    ],
+    "questions": [
+      {
+        "phase": "intuition",
+        "level": "E0",
+        "type": "Çıktı tahmini",
+        "prompt": "KL(P‖P) kaç?",
+        "answer": "0",
+        "explain": "Log oran 0."
+      },
+      {
+        "phase": "micro",
+        "level": "E1",
+        "type": "Çıktı tahmini",
+        "prompt": "Triplet d_pos=3,d_neg=2,margin=1. Loss?",
+        "answer": "2",
+        "explain": "3−2+1."
+      },
+      {
+        "phase": "micro",
+        "level": "E2",
+        "type": "Doğru/Yanlış",
+        "prompt": "KL(P‖Q) her zaman KL(Q‖P) ile eşit.",
+        "answer": "1",
+        "explain": "Yönlü ölçüm.",
+        "options": [
+          "Doğru",
+          "Yanlış"
+        ]
+      },
+      {
+        "phase": "debug",
+        "level": "E2",
+        "type": "Hata ayıklama",
+        "prompt": "F.kl_div input olarak q olasılıklarını doğrudan aldı. Ne eksik?",
+        "answer": "0",
+        "explain": "Input log olasılık.",
+        "options": [
+          "Log dönüşümü",
+          "Argmax",
+          "Round"
+        ]
+      },
+      {
+        "phase": "mastery",
+        "level": "E2",
+        "type": "Çıktı tahmini",
+        "prompt": "Ranking a=4,b=1,y=1,margin=2. Loss?",
+        "answer": "0",
+        "explain": "Öncelik farkı yeterli."
+      },
+      {
+        "phase": "mastery",
+        "level": "E3",
+        "type": "Kavramsal soru",
+        "prompt": "InfoNCE benzerlik tablosunda neyi doğru eşler?",
+        "answer": "0",
+        "explain": "CE hedefi pozitif eşleşmedir.",
+        "options": [
+          "Pozitif çiftin sütun indisini",
+          "Yalnız diagonal dışını",
+          "Yalnız negatif çiftlerin dtype’ı"
+        ]
+      }
+    ],
+    "exercises": [
+      {
+        "phase": "micro",
+        "level": "E1",
+        "engine": "python",
+        "title": "Triplet margin’i elle hesapla",
+        "prompt": "d_pos ve d_neg sayıları verildiğinde pozitif hinge loss dön.",
+        "starter": "def triplet(d_pos,d_neg,margin):\n    raise NotImplementedError\n",
+        "solution": "def triplet(d_pos,d_neg,margin):\n    return max(0,d_pos-d_neg+margin)\n",
+        "tests": "assert triplet(1,4,1)==0\nassert triplet(3,2,1)==2\n",
+        "hints": [
+          "Margin kaybı sıfır altına inmez."
+        ]
+      },
+      {
+        "phase": "debug",
+        "level": "E2",
+        "engine": "torch",
+        "title": "KL yönünü düzelt",
+        "prompt": "P‖Q için q’nin log olasılığını input, p’yi target olarak ver.",
+        "starter": "import torch\ndef kl(p,q):\n    return torch.nn.functional.kl_div(p.log(),q,reduction=\"batchmean\")\n",
+        "solution": "import torch\ndef kl(p,q):\n    return torch.nn.functional.kl_div(q.log(),p,reduction=\"batchmean\")\n",
+        "tests": "p=torch.tensor([[.9,.1]])\nq=torch.tensor([[.5,.5]])\ntorch.testing.assert_close(kl(p,q),(p*(p.log()-q.log())).sum()/p.shape[0])\nassert not torch.isclose(kl(p,q),kl(q,p))\n",
+        "hints": [
+          "API ilk argümanında log model dağılımı bekler."
+        ]
+      },
+      {
+        "phase": "independent",
+        "level": "E3",
+        "engine": "torch",
+        "title": "Primitive pairwise ranking",
+        "prompt": "A,B skor ve y ±1. Örnek kayıpları hesapla.",
+        "starter": "import torch\n\ndef ranking(a,b,y,margin):\n    raise NotImplementedError\n",
+        "solution": "import torch\n\ndef ranking(a,b,y,margin):\n    return (margin-y*(a-b)).clamp_min(0)\n",
+        "tests": "a=torch.tensor([4.,1.,3.],requires_grad=True)\nb=torch.tensor([2.,3.,4.])\ny=torch.tensor([1.,1.,-1.])\nref=torch.nn.functional.margin_ranking_loss(a,b,y,margin=1.,reduction=\"none\")\ntorch.testing.assert_close(ranking(a,b,y,1.),ref)\n",
+        "hints": [
+          "İşaretli skor farkını margin’den çıkar."
+        ]
+      }
+    ],
+    "project": "Üç embedding üzerinden triplet ve pairwise ranking kaybını hesapla. KL’de iki farklı dağılım sırasını değiştirerek sonucu kıyasla.",
+    "tasks": [
+      "Pozitif, negatif ve margin sınırını ayrı sına.",
+      "Ağırlıklı veya batchmean reduction tercihlerini yaz.",
+      "Logits, log-prob ve probability girişlerini ayır."
+    ],
+    "engineering": [
+      "KL yönünü isimlerde açık tut.",
+      "Contrastive deneyinde negatif örnek seçimini raporla."
+    ],
+    "takeaways": [
+      "KL target yönlüdür.",
+      "Triplet ve ranking göreli hedef.",
+      "Margin sağlanınca hinge kaybı 0."
+    ],
+    "references": [
+      {
+        "title": "PyTorch · KLDivLoss",
+        "url": "https://docs.pytorch.org/docs/stable/generated/torch.nn.KLDivLoss.html"
+      },
+      {
+        "title": "PyTorch · TripletMarginLoss",
+        "url": "https://docs.pytorch.org/docs/stable/generated/torch.nn.TripletMarginLoss.html"
+      }
+    ],
+    "review": "İki dağılımı değiştirerek KL yönü ve örnek scale farkını hesapla."
+  },
+  "11.5": {
+    "title": "Özel objective, reduction ve differentiable vekiller",
+    "lead": "Değişken uzunluklu token batch’inde geçerli kategori kaybını çıkar. Geçersiz konumlar gradient’e katkı yapmasın. Ayrık başarı ölçümü yerine öğrenilebilir bir objective kur.",
+    "goals": [
+      "Geçerli öğe sayısı ile normalize et.",
+      "Objective ile metric ayrımını koru.",
+      "Sıfır geçerli öğede sonlu ve türevlenebilir politika oluştur."
+    ],
+    "prior": [
+      "5.2",
+      "7.3",
+      "11.3",
+      "11.4"
+    ],
+    "refresh": "Örnek başı loss, sum ve mean arasındaki farkı hatırla. Maskelenen token sayısı batch’ler arasında değiştiğinde ağırlık nasıl ayarlanmalı?",
+    "scenario": "Değişken uzunluklu token batch’inde geçerli kategori kaybını çıkar. Geçersiz konumlar gradient’e katkı yapmasın. Ayrık başarı ölçümü yerine öğrenilebilir bir objective kur.",
+    "intuition": [
+      [
+        "Loss [2,8,4], keep [True,False,True]",
+        "Geçerli ortalama (2+4)/2=3."
+      ],
+      [
+        "Maskenin hiç True değeri yok",
+        "Sıfır katkı ve gradient akışına uyumlu skaler 0."
+      ],
+      [
+        "Argmax accuracy",
+        "Ölçüm metriği. Skorlar arasında ayrık karar verdiği için gradient hedefi olarak kullanma."
+      ]
+    ],
+    "sections": [
+      [
+        "Reduction sınırı",
+        "Önce per-element loss üret, sonra maske seç. Maskeli öğeler hem pay hem paydadan çıkar. Bütün batch ortalamasını doğrudan almak, geçerli token sayısına göre farklı ölçekler üretir."
+      ],
+      [
+        "Empty mask",
+        "Sıfır payda için açık politika seç. Örnekte sıfır kayıp ve sıfır gradient. Graph dışı torch.tensor(0.) döndürmek backward’ı kırabilir; masked_fill(0) ve clamp_min(1) ile bağlantıyı koru."
+      ],
+      [
+        "Differentiable surrogate",
+        "Accuracy argmax + == kullanır. Cross-entropy aynı hedefi öğrenilebilir logit marjına bağlar. Bir objective kurgularken gradyanın hangi parametreye gideceğini ve hangi bölgede sıfır kalacağını test et."
+      ],
+      [
+        "Bileşik kayıp",
+        "Toplam L=L_main+λL_aux. λ ölçek olarak kaydedilir. İki terimin example/token reduction sözleşmesini eşleştir ve gradient normlarını ayrı ölç."
+      ]
+    ],
+    "api": [
+      {
+        "name": "Masked objective · clamp_min ve reduction none",
+        "signature": "F.cross_entropy(logits,targets,reduction='none')\nvalues.masked_fill(~keep,0).sum()/keep.sum().clamp_min(1)",
+        "contract": "Yalnız geçerli öğeler pay ve paydaya girer. Tam boş maskede sonuç 0.",
+        "example": "import torch\nv=torch.tensor([2.,8.,4.],requires_grad=True)\nkeep=torch.tensor([True,False,True])\nloss=v.masked_fill(~keep,0).sum()/keep.sum().clamp_min(1)\nloss.backward()\nassert v.grad.tolist()==[.5,0.,.5]",
+        "edge": "Loss üretiminden önce geçersiz label id’si varsa ignore_index veya filtre kullan.",
+        "alternatives": "Veri başına gerçek ayrık metric’i ayrı eval aşamasında hesapla.",
+        "url": "https://docs.pytorch.org/docs/stable/generated/torch.Tensor.masked_fill.html",
+        "depth": "D1–D4"
+      }
+    ],
+    "questions": [
+      {
+        "phase": "intuition",
+        "level": "E1",
+        "type": "Çıktı tahmini",
+        "prompt": "[2,8,4], keep=[1,0,1]. Geçerli ortalama?",
+        "answer": "3",
+        "explain": "İki geçerli öğe."
+      },
+      {
+        "phase": "micro",
+        "level": "E1",
+        "type": "Boşluk doldurma",
+        "prompt": "CE’de pad id’yi dışlayan argüman?",
+        "answer": "ignore_index",
+        "explain": "O öğeler kayba katılmaz."
+      },
+      {
+        "phase": "micro",
+        "level": "E2",
+        "type": "Doğru/Yanlış",
+        "prompt": "Argmax accuracy logitler arasında sürekli türevlenebilir hedef.",
+        "answer": "1",
+        "explain": "Ayrık karar.",
+        "options": [
+          "Doğru",
+          "Yanlış"
+        ]
+      },
+      {
+        "phase": "debug",
+        "level": "E2",
+        "type": "Hata ayıklama",
+        "prompt": "Boş masked mean NaN. Payda politikası?",
+        "answer": "0",
+        "explain": "Sıfır geçerli öğede bağlı 0.",
+        "options": [
+          "Geçerli sayıyı en az 1 yap ve payı 0 koru",
+          "Her zaman tüm batch sayısını kullan",
+          "Masked değerleri sonsuz yap"
+        ]
+      },
+      {
+        "phase": "mastery",
+        "level": "E2",
+        "type": "Gradient tahmini",
+        "prompt": "Geçersiz maskeli öğenin gradient’i?",
+        "answer": "0",
+        "explain": "Kayıp hesabına katkı yapmaz."
+      },
+      {
+        "phase": "mastery",
+        "level": "E3",
+        "type": "Deney tasarımı",
+        "prompt": "Bileşik loss λ etkisi için ne ölçersin?",
+        "answer": "0",
+        "explain": "Ölçeğin optimizasyon katkısını izle.",
+        "options": [
+          "Terim gradient normları ve metrikler",
+          "Sadece λ sayısı",
+          "Sadece input dtype"
+        ]
+      }
+    ],
+    "exercises": [
+      {
+        "phase": "micro",
+        "level": "E1",
+        "engine": "python",
+        "title": "Geçerli öğelerin ortalaması",
+        "prompt": "Eş uzunluklu values ve mask, boş seçim için 0.",
+        "starter": "def valid_mean(values,mask):\n    raise NotImplementedError\n",
+        "solution": "def valid_mean(values,mask):\n    selected=[v for v,m in zip(values,mask) if m]\n    return sum(selected)/len(selected) if selected else 0.0\n",
+        "tests": "assert valid_mean([2,8,4],[True,False,True])==3\nassert valid_mean([2,4],[False,False])==0\n",
+        "hints": [
+          "Yalnız seçilen öğeleri pay ve paydaya al."
+        ]
+      },
+      {
+        "phase": "debug",
+        "level": "E2",
+        "engine": "torch",
+        "title": "Boş maskede sonlu graf",
+        "prompt": "Geçersiz öğeler hariç ortalama; hiç geçerli yoksa bağlı sıfır scalar.",
+        "starter": "import torch\ndef soft_objective(values,mask):\n    return values[mask].mean()\n",
+        "solution": "import torch\ndef soft_objective(values,mask):\n    return values.masked_fill(~mask,0).sum()/mask.sum().clamp_min(1)\n",
+        "tests": "values=torch.tensor([1.,3.],requires_grad=True)\nempty=torch.tensor([False,False])\nloss=soft_objective(values,empty)\nassert loss.item()==0.\nloss.backward()\nassert values.grad.tolist()==[0.,0.]\n",
+        "hints": [
+          "Paydayı en az 1 yap, loss’u graf dışına çıkarma."
+        ]
+      },
+      {
+        "phase": "independent",
+        "level": "E3",
+        "engine": "torch",
+        "title": "Maskeli token çapraz entropi",
+        "prompt": "logits[N,T,C], target[N,T]. Pad=-100. Geçerli öğe ortalaması ve boş için 0.",
+        "starter": "import torch\n\ndef masked_cross_entropy(logits,target):\n    raise NotImplementedError\n",
+        "solution": "import torch\n\ndef masked_cross_entropy(logits,target):\n    size=logits.shape[-1]\n    flat=target.reshape(-1)\n    loss=torch.nn.functional.cross_entropy(logits.reshape(-1,size),flat,ignore_index=-100,reduction=\"sum\")\n    return loss/(flat!=-100).sum().clamp_min(1)\n",
+        "tests": "z=torch.tensor([[[0.,1.],[-2.,2.]],[[2.,1.],[7.,0.]]],requires_grad=True)\nt=torch.tensor([[1,-100],[0,-100]])\nref=torch.nn.functional.cross_entropy(torch.stack((z[0,0],z[1,0])),torch.tensor([1,0]))\ny=masked_cross_entropy(z,t)\ntorch.testing.assert_close(y,ref)\ny.backward()\nassert torch.count_nonzero(z.grad[:,1]).item()==0\nassert masked_cross_entropy(z,torch.full_like(t,-100)).item()==0\n",
+        "hints": [
+          "CE sum ve ignore_index, sonra geçerli token sayısına böl."
+        ]
+      }
+    ],
+    "project": "Masked token objective ve ayrık accuracy hesapla. Padding oranını değiştirip kayıp ve gradient ölçeğinin nasıl değiştiğini ölç.",
+    "tasks": [
+      "Tam boş valid mask’i test et.",
+      "Pad logits gradient’inin 0 olduğunu doğrula.",
+      "Token ortalamasıyla örnek ortalamasını kıyasla."
+    ],
+    "engineering": [
+      "Objective reduction kısmını adında veya docs’ta yaz.",
+      "Ara metrikleri training grafına eklememeye dikkat et."
+    ],
+    "takeaways": [
+      "Reduction paydası amaç ölçüsünün parçası.",
+      "Empty mask için bağlı sıfır.",
+      "Metric ve objective ayrı."
+    ],
+    "references": [
+      {
+        "title": "PyTorch · CrossEntropyLoss",
+        "url": "https://docs.pytorch.org/docs/stable/generated/torch.nn.CrossEntropyLoss.html"
+      },
+      {
+        "title": "PyTorch · masked_fill",
+        "url": "https://docs.pytorch.org/docs/stable/generated/torch.Tensor.masked_fill.html"
+      }
+    ],
+    "review": "Değişken token sayılı iki batch için global ortalama loss’u nasıl birleştirirsin?"
+  },
+  "12.1": {
+    "title": "Gradient descent, SGD ve mini-batch dinamiği",
+    "lead": "Bir ağırlığın güncellemesini primitive aritmetikle yaz, PyTorch SGD ile eşleştir ve tam batch ortalamasıyla mikro-batch protokolünü karşılaştır.",
+    "goals": [
+      "SGD adımını işaret ve ölçekle hesapla.",
+      "Gradient birikimi ile parametre adımını sırala.",
+      "Full batch, stochastic ve mini-batch farkını gözlemle."
+    ],
+    "prior": [
+      "5.2",
+      "7.3",
+      "11.1"
+    ],
+    "refresh": "Karesel kayıp L(w)=w² için gradient 2w. w=3 ve lr=.1 iken tek güncellemeyi elle hesapla.",
+    "scenario": "Bir ağırlığın güncellemesini primitive aritmetikle yaz, PyTorch SGD ile eşleştir ve tam batch ortalamasıyla mikro-batch protokolünü karşılaştır.",
+    "intuition": [
+      [
+        "w=3, g=6, lr=.1",
+        "w'=3−.6=2.4."
+      ],
+      [
+        "Büyük öğrenme oranı",
+        "L=w², lr=1.2 ise çarpan 1−2lr=−1.4, büyüklük artar."
+      ],
+      [
+        "Mini-batch",
+        "Farklı küçük örnekler farklı yönler verebilir, aynı sırayı seed ile tekrar üret."
+      ]
+    ],
+    "sections": [
+      [
+        "Gradient descent",
+        "wₜ₊₁=wₜ−ηgₜ. Gradient objective’in artış yönünü, negatif işaret düşüş adımını verir. Öğrenme oranı büyüklüğü ayarlar. Kuadratik L=w²’de 0<η<1 iken büyüklük azalır."
+      ],
+      [
+        "Batch seçimi",
+        "Full-batch gradient veri ortalaması. Mini-batch seçilen örneklerin yaklaşık gradient’i. Stochastic tek örnek varyantıdır. Karıştırma sırası ve batch büyüklüğü güncelleme sayısını etkiler."
+      ],
+      [
+        "PyTorch döngüsü",
+        "zero_grad → forward → loss → backward → optimizer.step sırası. Birikim isteniyorsa doğru ağırlıkla birden fazla backward, tek step. Parametreye elle in-place güncelleme no_grad içinde olmalı."
+      ]
+    ],
+    "api": [
+      {
+        "name": "torch.optim.SGD",
+        "signature": "torch.optim.SGD(params, lr, momentum=0, dampening=0, weight_decay=0, nesterov=False)\noptimizer.zero_grad(set_to_none=True)\noptimizer.step()",
+        "contract": "Varsayılan ilgisiz seçenekler kapalıysa parametreye −lr*grad ekler.",
+        "example": "import torch\nw=torch.nn.Parameter(torch.tensor(3.))\nopt=torch.optim.SGD([w],lr=.1)\nopt.zero_grad()\nw.square().backward()\nopt.step()\ntorch.testing.assert_close(w,torch.tensor(2.4))",
+        "edge": "Grad None ise optimizer o parametreyi atlayabilir. zero_grad unutulursa eski katkı eklenir.",
+        "alternatives": "İlk doğrulama için aynı gradient ile saf aritmetik ve SGD parity testi yap.",
+        "url": "https://docs.pytorch.org/docs/stable/generated/torch.optim.SGD.html",
+        "depth": "D1–D4"
+      }
+    ],
+    "questions": [
+      {
+        "phase": "intuition",
+        "level": "E1",
+        "type": "Çıktı tahmini",
+        "prompt": "w=3,g=6,lr=.1. Yeni w?",
+        "answer": "2.4",
+        "explain": "w−lr·g."
+      },
+      {
+        "phase": "micro",
+        "level": "E1",
+        "type": "Boşluk doldurma",
+        "prompt": "Optimizer’dan eski gradient’i temizlemesini isteyen metot?",
+        "answer": "zero_grad",
+        "explain": "Bağımsız adım başında."
+      },
+      {
+        "phase": "micro",
+        "level": "E2",
+        "type": "Çıktı tahmini",
+        "prompt": "w=2, L=w², η=.5. İlk w?",
+        "answer": "0",
+        "explain": "2−.5×4."
+      },
+      {
+        "phase": "debug",
+        "level": "E2",
+        "type": "Hata ayıklama",
+        "prompt": "Arka arkaya adımların gradient değeri beklenenden büyük. İlk kontrol?",
+        "answer": "0",
+        "explain": "Önceki step katkısı kalmış olabilir.",
+        "options": [
+          "zero_grad veya birikim politikası",
+          "Örnek sayısının rank’i",
+          "Modelin adı"
+        ]
+      },
+      {
+        "phase": "mastery",
+        "level": "E2",
+        "type": "Kavramsal soru",
+        "prompt": "Tek örnekten güncelleme adı?",
+        "answer": "SGD",
+        "explain": "Stochastic gradient descent."
+      },
+      {
+        "phase": "mastery",
+        "level": "E3",
+        "type": "Deney tasarımı",
+        "prompt": "Full batch ve mini-batch kıyasında hangi bütçe raporlanır?",
+        "answer": "0",
+        "explain": "Batch boyutuyla step sayısı değişebilir.",
+        "options": [
+          "İşlenen örnek ve optimizer adımı sayıları",
+          "Yalnız epoch etiketi",
+          "Yalnız machine adı"
+        ]
+      }
+    ],
+    "exercises": [
+      {
+        "phase": "micro",
+        "level": "E1",
+        "engine": "python",
+        "title": "Saf gradient adımı",
+        "prompt": "w, g ve lr scalar. Yeni ağırlığı dön.",
+        "starter": "def step(w,g,lr):\n    raise NotImplementedError\n",
+        "solution": "def step(w,g,lr):\n    return w-lr*g\n",
+        "tests": "assert abs(step(3,6,.1)-2.4)<1e-12\nassert step(2,0,.2)==2\n",
+        "hints": [
+          "Gradient’in ters işareti."
+        ]
+      },
+      {
+        "phase": "debug",
+        "level": "E2",
+        "engine": "torch",
+        "title": "Eski gradyanı temizle",
+        "prompt": "Her bağımsız (w*x)^2 iterasyonu için doğru SGD adımı.",
+        "starter": "import torch\ndef train_step(w,opt,x):\n    (w*x).square().mean().backward()\n    opt.step()\n",
+        "solution": "import torch\ndef train_step(w,opt,x):\n    opt.zero_grad()\n    (w*x).square().mean().backward()\n    opt.step()\n",
+        "tests": "w=torch.nn.Parameter(torch.tensor(2.))\nopt=torch.optim.SGD([w],lr=.1)\nfor _ in range(2): train_step(w,opt,torch.ones(2))\ntorch.testing.assert_close(w,torch.tensor(1.28))\n",
+        "hints": [
+          "Her bağımsız iterasyon başında clear."
+        ]
+      },
+      {
+        "phase": "independent",
+        "level": "E3",
+        "engine": "torch",
+        "title": "Manual SGD update paritesi",
+        "prompt": "Tensor w.grad varsa no_grad içinde w’ye −lr*g uygula. .grad yoksa aynen bırak.",
+        "starter": "import torch\n\ndef manual_step(w,lr):\n    raise NotImplementedError\n",
+        "solution": "import torch\n\ndef manual_step(w,lr):\n    if w.grad is not None:\n        with torch.no_grad():\n            w.add_(w.grad,alpha=-lr)\n",
+        "tests": "a=torch.nn.Parameter(torch.tensor([2.,3.]))\nb=torch.nn.Parameter(a.detach().clone())\nopt=torch.optim.SGD([b],lr=.15)\nfor _ in range(3):\n    for v in (a,b):\n        v.grad=None\n        v.square().sum().backward()\n    manual_step(a,.15)\n    opt.step()\ntorch.testing.assert_close(a,b)\n",
+        "hints": [
+          "Update alanı dışında graf izlemenin açık kalmasını sağla."
+        ]
+      }
+    ],
+    "project": "Küçük kuadratik objective üzerinde üç learning rate ile ağırlığın yörüngesini kaydet. Primitive SGD ve native SGD adımlarını eşleştir.",
+    "tasks": [
+      "Bir güvenli, bir sınır ve bir ıraksayan η dene.",
+      "İlk üç state’i elle kontrol et.",
+      "Batch sırası ve seed’i kaydet."
+    ],
+    "engineering": [
+      "Gradient birikim sınırı ile step sınırını açıkça ayır.",
+      "Öğrenme oranını diğer ayarlarla birlikte raporla."
+    ],
+    "takeaways": [
+      "SGD w−ηg.",
+      "Mini-batch gradient varyansı davranışı etkiler.",
+      "Zero_grad ve backward sırası önemli."
+    ],
+    "references": [
+      {
+        "title": "PyTorch · SGD",
+        "url": "https://docs.pytorch.org/docs/stable/generated/torch.optim.SGD.html"
+      }
+    ],
+    "review": "LR=.6 ve .4 için L=w² güncelleme çarpanını ve işaretini yaz."
+  },
+  "12.2": {
+    "title": "Momentum, Nesterov ve adaptif adımlar",
+    "lead": "SGD güncellemesine momentum buffer ekle. Nesterov ve koordinat başına ölçeğin etkisini aynı gradient dizisinde ölç.",
+    "goals": [
+      "Momentum buffer güncellemesini hesapla.",
+      "PyTorch Nesterov formülünü ayır.",
+      "Geçmiş gradient ölçeğinin adaptif adımı nasıl değiştirdiğini açıkla."
+    ],
+    "prior": [
+      "7.3",
+      "12.1"
+    ],
+    "refresh": "Aynı ağırlığın iki adımda art arda aynı gradient’i aldığını düşün. Eski yön bilgisi saklanırsa ikinci adım ne kadar değişir?",
+    "scenario": "SGD güncellemesine momentum buffer ekle. Nesterov ve koordinat başına ölçeğin etkisini aynı gradient dizisinde ölç.",
+    "intuition": [
+      [
+        "g₁=2,g₂=4, μ=.5",
+        "v₁=2, v₂=.5·2+4=5."
+      ],
+      [
+        "Nesterov ikinci yön",
+        "g₂+μv₂=4+2.5=6.5."
+      ],
+      [
+        "Koordinat başına ölçek",
+        "Güçlü geçmiş gradient olan koordinat büyük kare ortalamasıyla daha küçük adım alabilir."
+      ]
+    ],
+    "sections": [
+      [
+        "Momentum durum değişkeni",
+        "Dampening 0 için vₜ=μvₜ₋₁+gₜ, wₜ₊₁=wₜ−ηvₜ. İlk buffer g₁ ile başlar. Orantısal decay eski yönü korur, sabit gradientte adım büyüyebilir."
+      ],
+      [
+        "PyTorch Nesterov formu",
+        "PyTorch SGD’de Nesterov kullanırken güncelleme yönü gₜ+μvₜ. Yayınlarda look-ahead parametrizasyonu farklı notasyonla yazılabilir. Karşılaştırma seçilen API ve formüle göre yapılmalı."
+      ],
+      [
+        "Adaptif yöntem fikri",
+        "Gradient karesi ortalaması s, bazı algoritmalarda adım paydasında √s+ε olur. Bu koordinat bazlı ölçeklemedir. Momentum yalnız birinci moment geçmişi tutar; RMSprop/Adam’da kare geçmişi sonraki derste."
+      ]
+    ],
+    "api": [
+      {
+        "name": "SGD momentum ve nesterov",
+        "signature": "torch.optim.SGD(params,lr,momentum=0.9,dampening=0,nesterov=True)",
+        "contract": "Dampening=0 ve pozitif momentum ile v buffer, g+μv yönü.",
+        "example": "import torch\nw=torch.nn.Parameter(torch.tensor(10.))\nopt=torch.optim.SGD([w],lr=.1,momentum=.5)\nw.grad=torch.tensor(2.)\nopt.step()\nw.grad=torch.tensor(4.)\nopt.step()\ntorch.testing.assert_close(opt.state[w][\"momentum_buffer\"],torch.tensor(5.))",
+        "edge": "Momentum ve Nesterov karşılaştırmasında dampening ve initial buffer politikası aynı olmalı.",
+        "alternatives": "Adaptif payda için RMSprop veya Adam ayrı state taşır.",
+        "url": "https://docs.pytorch.org/docs/stable/generated/torch.optim.SGD.html",
+        "depth": "D1–D4"
+      }
+    ],
+    "questions": [
+      {
+        "phase": "intuition",
+        "level": "E1",
+        "type": "Çıktı tahmini",
+        "prompt": "v=2,g=4,μ=.5 ise yeni v?",
+        "answer": "5",
+        "explain": ".5×2+4."
+      },
+      {
+        "phase": "micro",
+        "level": "E2",
+        "type": "Çıktı tahmini",
+        "prompt": "Yeni v=5,g=4,μ=.5. Nesterov yönü?",
+        "answer": "6.5",
+        "explain": "4+.5×5."
+      },
+      {
+        "phase": "micro",
+        "level": "E1",
+        "type": "Doğru/Yanlış",
+        "prompt": "Momentum buffer her training adımı sonunda sıfırlanmalı.",
+        "answer": "1",
+        "explain": "Önceki yön bilgisini taşır.",
+        "options": [
+          "Doğru",
+          "Yanlış"
+        ]
+      },
+      {
+        "phase": "debug",
+        "level": "E2",
+        "type": "Hata ayıklama",
+        "prompt": "Nesterov paritesi tutmuyor. Önce hangi ayrıntıyı karşılaştırırsın?",
+        "answer": "0",
+        "explain": "Farklı notasyonlar olabilir.",
+        "options": [
+          "v başlatma ve g+μv formülü",
+          "Yalnız parametre shape’i",
+          "Yalnız epoch sayısı"
+        ]
+      },
+      {
+        "phase": "mastery",
+        "level": "E2",
+        "type": "Çıktı tahmini",
+        "prompt": "g adımı 0, v=4, μ=.5. Plain momentum yönü?",
+        "answer": "2",
+        "explain": "Geçmiş yarı ağırlıkla kalır."
+      },
+      {
+        "phase": "mastery",
+        "level": "E3",
+        "type": "Kavramsal soru",
+        "prompt": "Momentum ile adaptif adım arasındaki fark?",
+        "answer": "0",
+        "explain": "İkinci moment ölçek etkisi ayrıdır.",
+        "options": [
+          "İlki yön geçmişi, ikincisi koordinat ölçeği de kullanabilir",
+          "İkisi aynı state",
+          "İkisi de gradyansız"
+        ]
+      }
+    ],
+    "exercises": [
+      {
+        "phase": "micro",
+        "level": "E1",
+        "engine": "python",
+        "title": "Bir scalar momentum güncellemesi",
+        "prompt": "w,v,g,lr ve mu için (w_next,v_next).",
+        "starter": "def momentum(w,v,g,lr,mu):\n    raise NotImplementedError\n",
+        "solution": "def momentum(w,v,g,lr,mu):\n    updated=mu*v+g\n    return w-lr*updated,updated\n",
+        "tests": "assert momentum(10.,2.,4.,.1,.5)==(9.5,5.)\n",
+        "hints": [
+          "Yeni buffer ile ağırlığa adım at."
+        ]
+      },
+      {
+        "phase": "debug",
+        "level": "E2",
+        "engine": "torch",
+        "title": "Nesterov yönünü düzelt",
+        "prompt": "Buffer güncelle, sonra native g+mu*v yönünü döndür.",
+        "starter": "import torch\ndef direction(g,v,mu):\n    v=mu*v+g\n    return v,v\n",
+        "solution": "import torch\ndef direction(g,v,mu):\n    v=mu*v+g\n    return g+mu*v,v\n",
+        "tests": "d,v=direction(torch.tensor(4.),torch.tensor(2.),.5)\nassert d.item()==6.5 and v.item()==5\n",
+        "hints": [
+          "Plain momentum v kullanır. Nesterov’da bir ek g var."
+        ]
+      },
+      {
+        "phase": "independent",
+        "level": "E3",
+        "engine": "torch",
+        "title": "Nesterov adım dizisi paritesi",
+        "prompt": "Başlangıç w, gradient dizisi, lr/mu. Nihai ağırlık ve v’yi dön. optimizer API kullanma.",
+        "starter": "import torch\n\ndef nesterov_steps(w,gradients,lr,mu):\n    raise NotImplementedError\n",
+        "solution": "import torch\n\ndef nesterov_steps(w,gradients,lr,mu):\n    v=torch.zeros_like(w)\n    for g in gradients:\n        v=mu*v+g\n        w=w-lr*(g+mu*v)\n    return w,v\n",
+        "tests": "grads=[torch.tensor(2.),torch.tensor(4.),torch.tensor(-1.)]\nw=torch.nn.Parameter(torch.tensor(10.))\nopt=torch.optim.SGD([w],lr=.1,momentum=.5,nesterov=True)\nfor g in grads:\n    w.grad=g\n    opt.step()\na,v=nesterov_steps(torch.tensor(10.),grads,.1,.5)\ntorch.testing.assert_close(a,w)\ntorch.testing.assert_close(v,opt.state[w][\"momentum_buffer\"])\n",
+        "hints": [
+          "Her adımda buffer önce güncellenir."
+        ]
+      }
+    ],
+    "project": "Sabit ve işareti değişen gradient dizilerinde SGD, momentum ve Nesterov yönlerini kaydet.",
+    "tasks": [
+      "Buffer’ı ve ağırlığı adım adım listele.",
+      "İlk iki adımı elle doğrula.",
+      "Native optimizer state’ini son adımla eşleştir."
+    ],
+    "engineering": [
+      "Literatürdeki momentum varyantını açık belirt.",
+      "State’te önceki v’nin gerçekten yüklendiğini test et."
+    ],
+    "takeaways": [
+      "Momentum v=μv+g.",
+      "PyTorch Nesterov yönü g+μv.",
+      "Adaptif ölçek farklı kavram."
+    ],
+    "references": [
+      {
+        "title": "PyTorch · SGD",
+        "url": "https://docs.pytorch.org/docs/stable/generated/torch.optim.SGD.html"
+      }
+    ],
+    "review": "İki pozitif ve bir negatif gradient için v dizisini μ=0.5 ile hesapla."
+  },
+  "12.3": {
+    "title": "Adam, AdamW, RMSprop ve optimizer state",
+    "lead": "Adam’ın bir adımını primitive tensorlarla uygula, LR ve weight decay etkisini ayır. RMSprop’un hangi state’leri tuttuğunu algoritma düzeyinde karşılaştır.",
+    "goals": [
+      "EMA, bias correction ve ε konumunu yaz.",
+      "Adam ve AdamW decay farkını ölç.",
+      "Optimizer state’i checkpoint kapsamına al."
+    ],
+    "prior": [
+      "5.2",
+      "12.2"
+    ],
+    "refresh": "Birinci moment EMA’sı işaretli gradient’i, ikinci moment EMA’sı gradient karesini izler. Sıfırdan başlayan EMA’nın ilk adım büyüklüğünü hesapla.",
+    "scenario": "Adam’ın bir adımını primitive tensorlarla uygula, LR ve weight decay etkisini ayır. RMSprop’un hangi state’leri tuttuğunu algoritma düzeyinde karşılaştır.",
+    "intuition": [
+      [
+        "Adam ilk adım ve tek g=2",
+        "m̂=2, v̂=4. ε küçükken adım yönü yaklaşık 1."
+      ],
+      [
+        "AdamW λ decay",
+        "p önce (1−lr·λ) ile çarpılır."
+      ],
+      [
+        "RMSprop",
+        "Kare gradient EMA’sı ile ölçekler; varsayılan Adam tarzı bias correction yok."
+      ]
+    ],
+    "sections": [
+      [
+        "Adam state",
+        "m=β₁m+(1−β₁)g, v=β₂v+(1−β₂)g². m̂=m/(1−β₁ᵗ), v̂=v/(1−β₂ᵗ). w−ηm̂/(√v̂+ε). Step t=1’den başlar."
+      ],
+      [
+        "AdamW",
+        "Decoupled weight decay parametreyi adaptif drift’ten bağımsız küçültür: w←w(1−ηλ). Coupled L2’de g←g+λw, momentum ve ikinci moment de değişir. Aynı λ sayısı aynı güncelleme demek değildir."
+      ],
+      [
+        "RMSprop ve state checkpoint",
+        "V=αV+(1−α)g², gradient’i √V+ε ile ölçekle. Variants momentum/centered state ekleyebilir. Model state ve optimizer state ayrı kaydedilir. Step count ve EMA olmadan devam etmek aynı optimizasyon yörüngesi değildir."
+      ]
+    ],
+    "api": [
+      {
+        "name": "torch.optim.Adam · AdamW · RMSprop",
+        "signature": "Adam(params,lr,betas=(.9,.999),eps=1e-8,...)\nAdamW(params,lr,weight_decay=.01,...)\nRMSprop(params,lr,alpha=.99,eps=1e-8,...)",
+        "contract": "Adam birinci ve ikinci moment; AdamW ek olarak ayrık decay; RMSprop kare geçmişi temel alır.",
+        "example": "import torch\nw=torch.nn.Parameter(torch.tensor(3.))\nopt=torch.optim.AdamW([w],lr=.1,weight_decay=.01)\nw.grad=torch.tensor(2.)\nopt.step()\nassert \"exp_avg\" in opt.state[w]",
+        "edge": "Step count, EMA ve gruptaki hiperparametreleri checkpoint’te koru.",
+        "alternatives": "Primitive parity için tek step ve birkaç farklı gradient seç.",
+        "url": "https://docs.pytorch.org/docs/stable/generated/torch.optim.AdamW.html",
+        "depth": "D1–D4"
+      }
+    ],
+    "questions": [
+      {
+        "phase": "intuition",
+        "level": "E1",
+        "type": "Çıktı tahmini",
+        "prompt": "Adam ilk adımda g=2. Düzeltilmiş m_hat?",
+        "answer": "2",
+        "explain": "Bias correction ilk faktörü kaldırır."
+      },
+      {
+        "phase": "micro",
+        "level": "E1",
+        "type": "Boşluk doldurma",
+        "prompt": "Adam’da ikinci moment EMA’sının gelen değeri hangi g dönüşümü?",
+        "answer": "g²",
+        "explain": "Kare gradient."
+      },
+      {
+        "phase": "micro",
+        "level": "E2",
+        "type": "Doğru/Yanlış",
+        "prompt": "AdamW decay’i EMA’ların içine gradient terimi olarak ekler.",
+        "answer": "1",
+        "explain": "Ayrık decay doğrudan weight’i küçültür.",
+        "options": [
+          "Doğru",
+          "Yanlış"
+        ]
+      },
+      {
+        "phase": "debug",
+        "level": "E2",
+        "type": "Hata ayıklama",
+        "prompt": "Aynı model checkpoint’iyle devamda ilk update farklı. Hangi dosya eksik olabilir?",
+        "answer": "0",
+        "explain": "EMA ve step count korunmalı.",
+        "options": [
+          "Optimizer state",
+          "Model weight hariç hiçbir şey",
+          "Loss adı"
+        ]
+      },
+      {
+        "phase": "mastery",
+        "level": "E2",
+        "type": "Çıktı tahmini",
+        "prompt": "w=10, lr=.1, wd=.2, g=0 ve EMA’lar 0. AdamW yeni w?",
+        "answer": "9.8",
+        "explain": "10×.98."
+      },
+      {
+        "phase": "mastery",
+        "level": "E3",
+        "type": "Deney tasarımı",
+        "prompt": "Adam ve AdamW decay etkisi için neyi kıyaslarsın?",
+        "answer": "0",
+        "explain": "Coupled decay state’i de değiştirir.",
+        "options": [
+          "Aynı gradient dizisiyle weight ve EMA yörüngesi",
+          "Sadece ilk loss",
+          "Yalnız parametre sayısı"
+        ]
+      }
+    ],
+    "exercises": [
+      {
+        "phase": "micro",
+        "level": "E2",
+        "engine": "python",
+        "title": "Bias correction hesapla",
+        "prompt": "m,v,β1,β2,t≥1 için düzeltilmiş çift dön.",
+        "starter": "def corrected(m,v,b1,b2,t):\n    raise NotImplementedError\n",
+        "solution": "def corrected(m,v,b1,b2,t):\n    return m/(1-b1**t),v/(1-b2**t)\n",
+        "tests": "a,b=corrected(.2,.004,.9,.999,1)\nassert abs(a-2)<1e-12 and abs(b-4)<1e-12\n",
+        "hints": [
+          "Her EMA kendi beta’sı ve t’siyle düzelir."
+        ]
+      },
+      {
+        "phase": "debug",
+        "level": "E2",
+        "engine": "torch",
+        "title": "Adam ε yerleşimini düzelt",
+        "prompt": "Verilen m_hat, v_hat için referans adım yönünü dön.",
+        "starter": "import torch\ndef normalize(m_hat,v_hat,eps):\n    return m_hat/(v_hat+eps).sqrt()\n",
+        "solution": "import torch\ndef normalize(m_hat,v_hat,eps):\n    return m_hat/(v_hat.sqrt()+eps)\n",
+        "tests": "m=torch.tensor([1.,3.])\nv=torch.tensor([0.,4.])\ntorch.testing.assert_close(normalize(m,v,.5),torch.tensor([2.,1.2]))\n",
+        "hints": [
+          "ε karekökün dışında."
+        ]
+      },
+      {
+        "phase": "independent",
+        "level": "E3",
+        "engine": "torch",
+        "title": "AdamW çok adımlı parite",
+        "prompt": "w ve gradient listesi, lr, b1,b2,eps,wd. Primitive AdamW sonucu döndür.",
+        "starter": "import torch\n\ndef adamw_steps(w,grads,lr,b1,b2,eps,wd):\n    raise NotImplementedError\n",
+        "solution": "import torch\n\ndef adamw_steps(w,grads,lr,b1,b2,eps,wd):\n    m=torch.zeros_like(w)\n    v=torch.zeros_like(w)\n    for t,g in enumerate(grads,1):\n        m=b1*m+(1-b1)*g\n        v=b2*v+(1-b2)*g.square()\n        mh=m/(1-b1**t)\n        vh=v/(1-b2**t)\n        w=w*(1-lr*wd)-lr*mh/(vh.sqrt()+eps)\n    return w\n",
+        "tests": "a=torch.tensor([1.,3.],dtype=torch.float64)\ngrads=[torch.tensor([g,-g],dtype=torch.float64) for g in [2.,-.5,4.]]\nb=torch.nn.Parameter(a.clone())\nopt=torch.optim.AdamW([b],lr=.1,betas=(.8,.9),eps=1e-8,weight_decay=.2)\nfor g in grads:\n    b.grad=g\n    opt.step()\ntorch.testing.assert_close(adamw_steps(a,grads,.1,.8,.9,1e-8,.2),b)\n",
+        "hints": [
+          "Önce decay, sonra adaptif update. İki moment ve step’i sakla."
+        ]
+      }
+    ],
+    "project": "Adam ve AdamW’yi primitive güncellemelerle yaz. Küçük gradient dizisinde decay ve bias correction’ı ayrı aç/kapat.",
+    "tasks": [
+      "İlk adım ve üç adımı native referansla eşleştir.",
+      "Optimizer state save/load yapıp sonraki adım paritesini göster.",
+      "G=0 ve büyük wd örneğini karşılaştır."
+    ],
+    "engineering": [
+      "Opt.state_dict model ağırlığından farklı.",
+      "Eps, β ve t sözleşmesini ölçümlerde açık yaz."
+    ],
+    "takeaways": [
+      "Adam bias-corrected EMA.",
+      "AdamW ayrık weight decay.",
+      "RMSprop kare geçmişiyle ölçekler."
+    ],
+    "references": [
+      {
+        "title": "PyTorch · Adam",
+        "url": "https://docs.pytorch.org/docs/stable/generated/torch.optim.Adam.html"
+      },
+      {
+        "title": "PyTorch · AdamW",
+        "url": "https://docs.pytorch.org/docs/stable/generated/torch.optim.AdamW.html"
+      },
+      {
+        "title": "PyTorch · RMSprop",
+        "url": "https://docs.pytorch.org/docs/stable/generated/torch.optim.RMSprop.html"
+      }
+    ],
+    "review": "İlk adım bias correction’ı g=3 ve farklı β değerleriyle kağıtta hesapla."
+  },
+  "12.4": {
+    "title": "Learning rate schedules, warmup ve parametre grupları",
+    "lead": "Modelin başlığı ve gövdesi için farklı taban oranları seç. İlk adımlarda warmup ve sonra kontrollü azaltım karşılaştırması yap. Checkpoint sonrası schedule konumunu doğrula.",
+    "goals": [
+      "Optimizer gruplarına ayrı lr ver.",
+      "Warmup ve decay’i adım sayısıyla ilişkilendir.",
+      "Scheduler sırasını test et."
+    ],
+    "prior": [
+      "9.2",
+      "12.1",
+      "12.3"
+    ],
+    "refresh": "Optimizer adım büyüklüğünü lr belirler. Baştaki lr ile ilerleyen adımlardaki oranı aynı kavramla yönetebilir miyiz?",
+    "scenario": "Modelin başlığı ve gövdesi için farklı taban oranları seç. İlk adımlarda warmup ve sonra kontrollü azaltım karşılaştırması yap. Checkpoint sonrası schedule konumunu doğrula.",
+    "intuition": [
+      [
+        "base=.1, ilk lr=.02",
+        "Başlangıç faktörü .2."
+      ],
+      [
+        "Warmup 4 adım",
+        "İlk küçük adımlar hedef LR’ye yaklaşır."
+      ],
+      [
+        "İki grup .01 ve .1",
+        "Ortak çarpan .5 sonrası .005 ve .05."
+      ]
+    ],
+    "sections": [
+      [
+        "Parametre grupları",
+        "Optimizer’a her biri params ve seçenekler içeren dict listesi ver. Aynı parametre iki gruba birden girmemeli. Gövde ve head ayrı öğrenme oranı veya decay alabilir."
+      ],
+      [
+        "Warmup ve decay",
+        "Linear warmup küçük faktörden 1’e çıkar. Cosine veya StepLR sonraki eğitimde oranı düşürebilir. Adım veya epoch birimini seç. Accumulation kullanırken optimizer-adımı bazlı schedule her backward’da ilerlememeli."
+      ],
+      [
+        "Step sırası",
+        "Modern PyTorch’ta yaygın kullanım optimizer.step ardından scheduler.step. Plateau scheduler validation metriğiyle farklı çağrı düzeni kullanır. Uygulanan lr’yi update öncesi, sonraki adım lr’sini scheduler sonrası gözle."
+      ],
+      [
+        "Checkpoint",
+        "Optimizer ve scheduler state’ini modelle birlikte sakla. Resume edilen gerçek update sayısı ve optimizer grupları aynı olmalı. Bir adım sonraki lr ve ağırlık parity testi ekle."
+      ]
+    ],
+    "api": [
+      {
+        "name": "Optimizer param_groups ve LinearLR",
+        "signature": "optimizer.param_groups\nLinearLR(optimizer,start_factor=1./3,end_factor=1.,total_iters=5)",
+        "contract": "Scheduler parametre gruplarına oran çarpanı uygular. Step ile sayaç ilerler.",
+        "example": "import torch\np=torch.nn.Parameter(torch.tensor(1.))\nopt=torch.optim.SGD([p],lr=.1)\nschedule=torch.optim.lr_scheduler.LinearLR(opt,start_factor=.2,total_iters=2)\nassert abs(opt.param_groups[0][\"lr\"]-.02)<1e-9\np.grad=torch.tensor(1.)\nopt.step()\nschedule.step()\nassert abs(opt.param_groups[0][\"lr\"]-.06)<1e-9",
+        "edge": "Epoch sayısı ile optimizer step sayısını karıştırma. Her batch gradient birikiminde update yapılmayabilir.",
+        "alternatives": "Sabit LR baseline ile kontrollü ölç.",
+        "url": "https://docs.pytorch.org/docs/stable/generated/torch.optim.lr_scheduler.LinearLR.html",
+        "depth": "D1–D4"
+      }
+    ],
+    "questions": [
+      {
+        "phase": "intuition",
+        "level": "E1",
+        "type": "Çıktı tahmini",
+        "prompt": "base .1 ve multiplier .2. İlk LR?",
+        "answer": "0.02",
+        "explain": "Çarp."
+      },
+      {
+        "phase": "micro",
+        "level": "E1",
+        "type": "Boşluk doldurma",
+        "prompt": "Optimizer’daki parametre seçenek grupları alanı?",
+        "answer": "param_groups",
+        "explain": "Liste içinde lr bulunur."
+      },
+      {
+        "phase": "micro",
+        "level": "E2",
+        "type": "Doğru/Yanlış",
+        "prompt": "Aynı Parameter iki optimizer grubunda güvenle tekrar kaydedilir.",
+        "answer": "1",
+        "explain": "Grup çakışması reddedilir.",
+        "options": [
+          "Doğru",
+          "Yanlış"
+        ]
+      },
+      {
+        "phase": "debug",
+        "level": "E2",
+        "type": "Kod sıralama",
+        "prompt": "A=optimizer.step, B=scheduler.step. Standart adım sırası?",
+        "answer": "AB",
+        "explain": "Önce mevcut LR ile güncelle."
+      },
+      {
+        "phase": "mastery",
+        "level": "E2",
+        "type": "Çıktı tahmini",
+        "prompt": "Grup lr=.01 ve ortak multiplier .5. LR?",
+        "answer": "0.005",
+        "explain": ".01×.5."
+      },
+      {
+        "phase": "mastery",
+        "level": "E3",
+        "type": "Hata ayıklama",
+        "prompt": "Mikro-batch başına scheduler ilerliyor ama 4 backward’a bir step var. Çözüm?",
+        "answer": "0",
+        "explain": "Gerçek update takvimiyle ilerle.",
+        "options": [
+          "Schedule’i optimizer adımıyla eşleştir",
+          "LR’yi her defasında iki kat yap",
+          "Gradient’i yok say"
+        ]
+      }
+    ],
+    "exercises": [
+      {
+        "phase": "micro",
+        "level": "E1",
+        "engine": "python",
+        "title": "Lineer warmup faktörü",
+        "prompt": "s≥0, warmup>0. s=0 için initial, s≥warmup için 1.",
+        "starter": "def factor(s,warmup,initial):\n    raise NotImplementedError\n",
+        "solution": "def factor(s,warmup,initial):\n    return initial+(1-initial)*min(s/warmup,1)\n",
+        "tests": "assert factor(0,4,.25)==.25\nassert factor(2,4,.25)==.625\nassert factor(8,4,.25)==1.\n",
+        "hints": [
+          "İlerleme oranını 1 ile sınırla."
+        ]
+      },
+      {
+        "phase": "debug",
+        "level": "E2",
+        "engine": "torch",
+        "title": "Scheduler sırasını düzelt",
+        "prompt": "Önce güncellemeyi güncel learning rate ile yap, sonra scheduler’ı ilerlet.",
+        "starter": "import torch\ndef update(opt,schedule):\n    schedule.step()\n    opt.step()\n",
+        "solution": "import torch\ndef update(opt,schedule):\n    opt.step()\n    schedule.step()\n",
+        "tests": "w=torch.nn.Parameter(torch.tensor(2.))\nopt=torch.optim.SGD([w],lr=.1)\nsched=torch.optim.lr_scheduler.LinearLR(opt,start_factor=.2,total_iters=2)\nw.grad=torch.tensor(1.)\nupdate(opt,sched)\ntorch.testing.assert_close(w,torch.tensor(1.98))\nassert abs(opt.param_groups[0][\"lr\"]-.06)<1e-8\n",
+        "hints": [
+          "Önce optimizer ilk oranı kullansın."
+        ]
+      },
+      {
+        "phase": "independent",
+        "level": "E3",
+        "engine": "torch",
+        "title": "Parametre gruplarını ayır",
+        "prompt": "base ve head tensor’ları için SGD. Öğrenme oranı gövdede lr/10, başlıkta lr.",
+        "starter": "import torch\n\ndef grouped(base,head,lr):\n    raise NotImplementedError\n",
+        "solution": "import torch\n\ndef grouped(base,head,lr):\n    return torch.optim.SGD([{\"params\":[base],\"lr\":lr/10},{\"params\":[head],\"lr\":lr}],lr=lr)\n",
+        "tests": "a=torch.nn.Parameter(torch.tensor(1.))\nb=torch.nn.Parameter(torch.tensor(1.))\nopt=grouped(a,b,.1)\na.grad=torch.tensor(2.)\nb.grad=torch.tensor(2.)\nopt.step()\ntorch.testing.assert_close(a,torch.tensor(.98))\ntorch.testing.assert_close(b,torch.tensor(.8))\n",
+        "hints": [
+          "Her grup kendi options sözlüğünü taşır."
+        ]
+      }
+    ],
+    "project": "Aynı iki parametre için iki LR grubu kur. Warmup, sabit baseline ve isteğe bağlı decay grafiğini gerçek optimizer-adımı ekseninde çiz.",
+    "tasks": [
+      "İlk LR ve ilk update’i birlikte kaydet.",
+      "Checkpoint sonrası sonraki LR’yi doğrula.",
+      "Accumulation koşulunda step say."
+    ],
+    "engineering": [
+      "Schedule’i epoch veya update olarak belgele.",
+      "Opt ve scheduler state’lerini birlikte restore et."
+    ],
+    "takeaways": [
+      "Group LR ayrı seçenek.",
+      "Warmup çarpanı küçükten hedefe.",
+      "Order step sonra schedule."
+    ],
+    "references": [
+      {
+        "title": "PyTorch · LR scheduler",
+        "url": "https://docs.pytorch.org/docs/stable/optim.html#how-to-adjust-learning-rate"
+      },
+      {
+        "title": "PyTorch · LinearLR",
+        "url": "https://docs.pytorch.org/docs/stable/generated/torch.optim.lr_scheduler.LinearLR.html"
+      }
+    ],
+    "review": "İlk üç optimizer update için LR’leri hem programdan hem elle çıkar."
+  },
+  "12.5": {
+    "title": "Gradient clipping, regularization ve optimizer debugging",
+    "lead": "Bir eğitim adımında aşırı gradient normunu sınırla. Clip-by-norm ve clip-by-value farkını test et. Non-finite, eksik gradient ve yanlış step sırasını tanıla.",
+    "goals": [
+      "Global norm ile koordinat clipping ayrımını yap.",
+      "Clip’i backward ve step arasına yerleştir.",
+      "Regularization ile gradient düzeltmesini ayır."
+    ],
+    "prior": [
+      "6.1",
+      "7.3",
+      "12.1",
+      "12.3"
+    ],
+    "refresh": "İki parametre gradient’inin ortak L2 normunu hesapla. [3,4] için norm 5.",
+    "scenario": "Bir eğitim adımında aşırı gradient normunu sınırla. Clip-by-norm ve clip-by-value farkını test et. Non-finite, eksik gradient ve yanlış step sırasını tanıla.",
+    "intuition": [
+      [
+        "[3,4], max_norm=2.5",
+        "Norm 5, yaklaşık çarpan .5. Sonuç [1.5,2]."
+      ],
+      [
+        "Clip-by-value ±2.5",
+        "[3,4] → [2.5,2.5]. Yön değişir."
+      ],
+      [
+        "Weight decay",
+        "Parametreye bağlı düzenleme politikası. Tek tek gradient koordinatlarını sınırlandırmakla aynı değil."
+      ]
+    ],
+    "sections": [
+      [
+        "Gradient clipping",
+        "Global norm ∥g∥ tüm parametre gradientleri birlikte. g←g·min(1,max_norm/(∥g∥+ε)). Clip by value her öğeyi aralıkta tutar ve yönü değiştirebilir. PyTorch clip_grad_norm_ işlem öncesi normu geri verir."
+      ],
+      [
+        "Adım protokolü",
+        "Zero_grad → forward → backward → non-finite kontrol / clip → step. Mixed precision ortamında scaler ile önce unscale yapılması gerekir, ayrıntısı Ünite 16’da. Gradient None olan parametre ile gerçek sıfır gradient’i ayır."
+      ],
+      [
+        "Regularization",
+        "L2 cezası objective’de ∝∥w∥² biçiminde yer alır. AdamW’de decoupled decay optimizer güncellemesidir. Gradient clipping ise büyük güncellemeyi sınırlayan kontrol. Aynı problemi çözmesi beklenmez."
+      ],
+      [
+        "Sorun giderme",
+        "Model parametrelerinin optimizer’da kayıtlı olduğunu denetle. İlk hatalı iterasyonu, grad None oranını, finite norm ve LR’yi kaydet. Çok sık clipping oluyorsa step boyutu, loss ölçeği ve veri outlier’larını incele."
+      ]
+    ],
+    "api": [
+      {
+        "name": "clip_grad_norm_ ve clip_grad_value_",
+        "signature": "torch.nn.utils.clip_grad_norm_(parameters,max_norm,norm_type=2.0,error_if_nonfinite=False,foreach=None)\nclip_grad_value_(parameters,clip_value,foreach=None)",
+        "contract": "İn-place gradient regularizasyonu. Norm variantı uygulama öncesi global norm döndürür.",
+        "example": "import torch\nw=torch.nn.Parameter(torch.tensor([1.,1.]))\nw.grad=torch.tensor([3.,4.])\nbefore=torch.nn.utils.clip_grad_norm_([w],2.5)\ntorch.testing.assert_close(before,torch.tensor(5.))\ntorch.testing.assert_close(w.grad,torch.tensor([1.5,2.]))",
+        "edge": "Non-finite normu sessizce geçme. Optimizer step’ten önce kullan.",
+        "alternatives": "Bir gradient koordinatını sınırla; global yön korunacaksa norm variantı.",
+        "url": "https://docs.pytorch.org/docs/stable/generated/torch.nn.utils.clip_grad_norm_.html",
+        "depth": "D1–D4"
+      }
+    ],
+    "questions": [
+      {
+        "phase": "intuition",
+        "level": "E1",
+        "type": "Çıktı tahmini",
+        "prompt": "Gradient [3,4] L2 norm kaç?",
+        "answer": "5",
+        "explain": "√(9+16)."
+      },
+      {
+        "phase": "micro",
+        "level": "E2",
+        "type": "Çıktı tahmini",
+        "prompt": "max_norm=2.5. [3,4] ilk koordinat norm kırpımı sonrası yaklaşık?",
+        "answer": "1.5",
+        "explain": "Çarpan .5."
+      },
+      {
+        "phase": "micro",
+        "level": "E1",
+        "type": "Doğru/Yanlış",
+        "prompt": "Clip by value genel olarak yönü korur.",
+        "answer": "1",
+        "explain": "Her koordinat farklı etkilenebilir.",
+        "options": [
+          "Doğru",
+          "Yanlış"
+        ]
+      },
+      {
+        "phase": "debug",
+        "level": "E2",
+        "type": "Kod sıralama",
+        "prompt": "A=backward, B=clip, C=optimizer step. Doğru sıra?",
+        "answer": "ABC",
+        "explain": "Önce gradient hazır olmalı."
+      },
+      {
+        "phase": "mastery",
+        "level": "E2",
+        "type": "Kavramsal soru",
+        "prompt": "Clip_grad_norm_ dönüşü neyi verir?",
+        "answer": "0",
+        "explain": "Teşhis için orijinal norm.",
+        "options": [
+          "Kırpma öncesi global norm",
+          "Her gradient’in yeni listesi",
+          "Sadece lr"
+        ]
+      },
+      {
+        "phase": "mastery",
+        "level": "E3",
+        "type": "Deney tasarımı",
+        "prompt": "Clip uygulama sayısı yüksek. İlk hangi iki metriği loglarsın?",
+        "answer": "0",
+        "explain": "Ölçek ve optimizasyon adımı birlikte incelenir.",
+        "options": [
+          "Ham gradient normu ve LR/step",
+          "Yalnız model adı",
+          "Yalnız input dtype"
+        ]
+      }
+    ],
+    "exercises": [
+      {
+        "phase": "micro",
+        "level": "E2",
+        "engine": "python",
+        "title": "Global norm kırpma",
+        "prompt": "gradient listesi ve max_norm≥0. L2 normu ve ideal clip sonrası liste dön.",
+        "starter": "import math\ndef clip(values,limit):\n    raise NotImplementedError\n",
+        "solution": "import math\ndef clip(values,limit):\n    norm=math.sqrt(sum(v*v for v in values))\n    scale=limit/norm if norm>limit else 1.0\n    return norm,[scale*v for v in values]\n",
+        "tests": "assert clip([3.,4.],2.5)==(5.,[1.5,2.])\nassert clip([0.,0.],0.)==(0.,[0.,0.])\n",
+        "hints": [
+          "Norm sınırı geçmiyorsa aynen bırak."
+        ]
+      },
+      {
+        "phase": "debug",
+        "level": "E2",
+        "engine": "torch",
+        "title": "Clip ve optimizer sırasını düzelt",
+        "prompt": "Önce global norm clip, sonra optimizer.step.",
+        "starter": "import torch\ndef step(w,opt):\n    opt.step()\n    torch.nn.utils.clip_grad_norm_([w],1.)\n",
+        "solution": "import torch\ndef step(w,opt):\n    torch.nn.utils.clip_grad_norm_([w],1.)\n    opt.step()\n",
+        "tests": "w=torch.nn.Parameter(torch.tensor(3.))\nopt=torch.optim.SGD([w],lr=.1)\nw.square().backward()\nstep(w,opt)\ntorch.testing.assert_close(w,torch.tensor(2.9))\n",
+        "hints": [
+          "Clip parametre adımından önce etkili olmalı."
+        ]
+      },
+      {
+        "phase": "independent",
+        "level": "E3",
+        "engine": "torch",
+        "title": "Birden çok parametre global normu",
+        "prompt": "Geçerli gradient’i olan parameter listesinde global L2 normunu native API kullanmadan döndür. En az bir gradient var.",
+        "starter": "import torch\n\ndef grad_norm(parameters):\n    raise NotImplementedError\n",
+        "solution": "import torch\n\ndef grad_norm(parameters):\n    parts=[p.grad.detach().square().sum() for p in parameters if p.grad is not None]\n    return torch.stack(parts).sum().sqrt()\n",
+        "tests": "a=torch.nn.Parameter(torch.ones(1))\nb=torch.nn.Parameter(torch.ones(1))\nc=torch.nn.Parameter(torch.ones(1))\na.grad=torch.tensor([3.])\nb.grad=torch.tensor([4.])\nassert grad_norm([a,b,c]).item()==5.\n",
+        "hints": [
+          "None gradient’i atla. Ayrı normların kare toplamını al."
+        ]
+      }
+    ],
+    "project": "Aykırı hatalı bir örnek ekleyerek regression train step üzerinde norm kırpımının ağırlık güncellemesine etkisini ölç.",
+    "tasks": [
+      "Ham norm ve kırpılmış normu kaydet.",
+      "Clip-by-value ile yön etkisini karşılaştır.",
+      "Gradient None ve non-finite örneklerini test et."
+    ],
+    "engineering": [
+      "Clip’i her bağımsız optimizer adımında uygula.",
+      "Non-finite girdi yönetimi clipping’den ayrı."
+    ],
+    "takeaways": [
+      "Norm clipping yönü korur.",
+      "Clip adım öncesi.",
+      "Regularization ve clipping farklı politikalar."
+    ],
+    "references": [
+      {
+        "title": "PyTorch · clip_grad_norm_",
+        "url": "https://docs.pytorch.org/docs/stable/generated/torch.nn.utils.clip_grad_norm_.html"
+      },
+      {
+        "title": "PyTorch · AdamW",
+        "url": "https://docs.pytorch.org/docs/stable/generated/torch.optim.AdamW.html"
+      }
+    ],
+    "review": "İki parametreli gradient normunu hesapla ve clipping’den sonraki update yönünü yaz."
   }
 }

@@ -254,7 +254,11 @@ function bindQuestions(items) {
       event.preventDefault();
       const answer = new FormData(form).get("answer");
       const canonical = text => normalize(String(text).trim()).replaceAll("−", "-").replace(/\s+/g, "");
-      const correct = canonical(answer) === canonical(item.answer);
+      const actual = canonical(answer);
+      const expected = canonical(item.answer);
+      const decimal = /^[-+]?(?:\d+(?:[.,]\d*)?|[.,]\d+)$/;
+      const numeric = value => Number(value.replace(",", "."));
+      const correct = actual === expected || (decimal.test(actual) && decimal.test(expected) && numeric(actual) === numeric(expected));
       if (correct) {
         save("checks", item.key, true);
         form.querySelector(".badge").hidden = false;
@@ -299,6 +303,7 @@ function detailedLesson(lesson, id) {
     ${id === "4.3" ? gather() : ""}${id === "5.1" ? broadcasting() : ""}
     ${["3.1","3.5"].includes(id) ? strideLab() : ""}
     ${id === "7.1" ? gradientLab() : ""}
+    ${["12.1","12.2"].includes(id) ? optimizerLab() : ""}
     ${demo}${renderChecks("intuition")}
     <h2 id="temel" tabindex="-1">Teknik temeller</h2>
     ${lesson.sections.map(([title, body]) => `<h3>${inline(title)}</h3>${prose(body)}`).join("")}
@@ -355,6 +360,7 @@ function lessonPage(id) {
   if (id === "5.1") setupBroadcasting();
   if (main.querySelector("#stride-lab")) setupStrideLab();
   if (main.querySelector("#gradient-lab")) setupGradientLab();
+  if (main.querySelector("#optimizer-lab")) setupOptimizerLab();
   const demo = main.querySelector("#lesson-example");
   if (demo) {
     const show = () => main.querySelector("#lesson-example-result").innerHTML = inline(lesson.intuition[Number(demo.value)][1]);
@@ -568,11 +574,13 @@ function labs() {
     <h2>Tensor belleği</h2>${strideLab()}<div class="links"><a href="#/ders/3.1">Stride ve storage dersi →</a></div>
     <h2>Tensor boyutları</h2>${broadcasting()}<div class="links"><a href="#/ders/5.1">Yayınlama dersi →</a></div>
     <h2>Otomatik türev</h2>${gradientLab()}<div class="links"><a href="#/ders/7.1">Zincir kuralı dersi →</a></div>
+    <h2>Optimizasyon</h2>${optimizerLab()}<div class="links"><a href="#/ders/12.2">Momentum dersi →</a></div>
     <h2>Serbest çalışma</h2>${editor(playground,"playground")}</div>`;
   setupGather();
   setupStrideLab();
   setupBroadcasting();
   setupGradientLab();
+  setupOptimizerLab();
   setupEditor(playground,"playground");
 }
 
@@ -658,6 +666,42 @@ function setupGradientLab() {
     panel.querySelector(".gradient-values").textContent = `İleri geçiş · z = ${z}, y = ${z*z}`;
     panel.querySelector(".gradient-result").textContent =
       `Geri geçiş · ∂y/∂z = ${dyDz}, ∂y/∂w = ${dyDz*x}, ∂y/∂x = ${dyDz*w}, ∂y/∂b = ${dyDz}`;
+  }
+  inputs.forEach(input => input.addEventListener("input", update));
+  update();
+}
+
+function optimizerLab() {
+  return `<section class="card" id="optimizer-lab"><h3>SGD ve momentum yörüngesi</h3>
+    <p>Her iki yöntem <code>w = 3</code> ile başlar ve <code>L = w²</code> üzerinde altı adım atar.</p>
+    <div class="controls range-controls">
+      <label>Öğrenme oranı <input name="lr" type="range" min="0.05" max="1.25" step="0.05" value="0.2"><output>0.20</output></label>
+      <label>Momentum <input name="mu" type="range" min="0" max="0.95" step="0.05" value="0.5"><output>0.50</output></label>
+    </div>
+    <div class="table-wrap"><table><thead><tr><th scope="col">Adım</th><th scope="col">SGD ağırlığı</th>
+      <th scope="col">Momentum ağırlığı</th><th scope="col">Momentum buffer</th></tr></thead><tbody></tbody></table></div></section>`;
+}
+
+function setupOptimizerLab() {
+  const panel = main.querySelector("#optimizer-lab");
+  const inputs = [...panel.querySelectorAll("input")];
+  function update() {
+    const [rate, momentum] = inputs.map(input => {
+      input.nextElementSibling.textContent = input.valueAsNumber.toFixed(2);
+      return input.valueAsNumber;
+    });
+    let sgd = 3;
+    let accelerated = 3;
+    let buffer = 0;
+    const rows = [[0, sgd, accelerated, buffer]];
+    for (let step = 1; step <= 6; step++) {
+      sgd -= rate * 2 * sgd;
+      buffer = momentum * buffer + 2 * accelerated;
+      accelerated -= rate * buffer;
+      rows.push([step, sgd, accelerated, buffer]);
+    }
+    panel.querySelector("tbody").innerHTML = rows.map(([step, ...values]) => `<tr><th scope="row">${step}</th>
+      ${values.map(value => `<td>${value.toFixed(4)}</td>`).join("")}</tr>`).join("");
   }
   inputs.forEach(input => input.addEventListener("input", update));
   update();

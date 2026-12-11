@@ -258,5 +258,86 @@
         "url": "https://docs.pytorch.org/vision/stable/generated/torchvision.datasets.FashionMNIST.html"
       }
     ]
+  },
+  "10": {
+    "data": "Initialization & Normalization Study için CIFAR-10 ve küçük bir yerel deney bütçesi kullan. Derin MLP ve küçük CNN’i aynı veri bölmesiyle karşılaştır.",
+    "steps": [
+      "Xavier, Kaiming ve orthogonal init için aynı model config’i ile seed’leri çoğalt.",
+      "BatchNorm/LayerNorm veya GroupNorm seçeneklerini hedef shape’lerde seç.",
+      "Her katmanda activation mean/std ve gradient normunu logla."
+    ],
+    "criteria": [
+      "Aynı optimizer, split, seed listesi ve adım bütçesiyle karşılaştır.",
+      "Train/eval ve running state davranışını küçük girişle test et.",
+      "Normalization, dropout ve init etkilerini tek değişkenli deneylerde ölç."
+    ],
+    "report": [
+      "Loss eğrileri, model konfigürasyonu, zaman, dtype, cihaz ve dataset split’i raporla.",
+      "Birden fazla seed için ortalama/saçılım ve başarısız modelleri belirt."
+    ],
+    "links": [
+      {
+        "title": "PyTorch · Initialization",
+        "url": "https://docs.pytorch.org/docs/stable/nn.init.html"
+      },
+      {
+        "title": "TorchVision · CIFAR10",
+        "url": "https://docs.pytorch.org/vision/stable/generated/torchvision.datasets.CIFAR10.html"
+      }
+    ]
+  },
+  "11": {
+    "data": "Loss Benchmarking Suite için Fashion-MNIST ve seed ile dengesizleştirilmiş CIFAR-10 kullan. Aynı split, preprocessing, model ve optimizer ile only objective değişsin.",
+    "steps": [
+      "CE, weighted CE, focal ve uygun ek loss’lar için ortak bir eğitim arayüzü kur.",
+      "Sınıf dağılımını train setinden hesapla. Validation ve test dağılımını raporla.",
+      "Accuracy, macro-F1, sınıf bazlı precision/recall ve calibration ölç."
+    ],
+    "criteria": [
+      "CE ve focal gamma=0 için test paritesi. Weighted CE paydasını ve empty mask’i ayrı test et.",
+      "Tüm deneyler aynı sample bütçesi ve seed listesiyle tekrarlanabilir.",
+      "Extreme logits ve hedef/shape hataları regresyon testinde yakalanır."
+    ],
+    "report": [
+      "Loss ve gradient normlarına ek olarak hata matrisini göster.",
+      "Calibration için seçtiğin metodu, bin sayısını ve örnek sayısını yaz."
+    ],
+    "links": [
+      {
+        "title": "PyTorch · Loss functions",
+        "url": "https://docs.pytorch.org/docs/stable/nn.functional.html#loss-functions"
+      },
+      {
+        "title": "Focal Loss",
+        "url": "https://arxiv.org/abs/1708.02002"
+      }
+    ]
+  },
+  "12": {
+    "data": "Optimizers from Scratch için önce kontrollü CPU float64 parity testleri kur. Ardından CIFAR-10 ve Fashion-MNIST üzerinde küçük, sabit adım bütçeli ölçüm yap.",
+    "steps": [
+      "SGD, Momentum, RMSprop, Adam ve AdamW’yi primitive tensor güncellemeleriyle yaz.",
+      "Native referansla ilk ve ardışık adım weight/state paritesini test et.",
+      "Schedule ve gradient clipping’i ayrı protokoller olarak ekle."
+    ],
+    "criteria": [
+      "Sıfır ve None gradient, iki parametre grubu ve weight decay koşulları test edilir.",
+      "Model ve optimizer checkpoint yükleme sonrası ilk update referansla eşleşir.",
+      "Aynı model, veri sırası ve seed listesi ile optimizer deneyleri yeniden üretilebilir."
+    ],
+    "report": [
+      "İşlenen örnek ve optimizer adımı sayısını, wall time ve convergence ölçülerini raporla.",
+      "Her optimizer için state başına byte ve en az üç farklı seed sonucu kaydet."
+    ],
+    "links": [
+      {
+        "title": "PyTorch · Optimizer API",
+        "url": "https://docs.pytorch.org/docs/stable/optim.html"
+      },
+      {
+        "title": "TorchVision · FashionMNIST",
+        "url": "https://docs.pytorch.org/vision/stable/generated/torchvision.datasets.FashionMNIST.html"
+      }
+    ]
   }
 }
