@@ -339,5 +339,36 @@
         "url": "https://docs.pytorch.org/vision/stable/generated/torchvision.datasets.FashionMNIST.html"
       }
     ]
+  },
+  "13": {
+    "data": "Multiformat Dataset Toolkit için TorchVision CIFAR-10, UCI Wine ve AG News’i kendi resmi dağıtımlarından edin. Veri indirimi, izin ve sürümü proje raporuna kaydet.",
+    "steps": [
+      "Image/tabular/text için örnek şema ve label sözlüğü tanımla.",
+      "Map-style ve iterable adaptörlerini ayrı yaz. Lazy decode ve deterministik cache anahtarı seç.",
+      "Train/valid/test ID’leri ve preprocessing fit parametrelerini sakla."
+    ],
+    "criteria": [
+      "Her formatta shape, dtype, label range ve bozuk örnek testleri geçer.",
+      "Cross-split group ID ve hash tekrarı denetlenir.",
+      "Cache hit, miss, sürüm değişimi ve mutasyon davranışları ayrı testlidir."
+    ],
+    "report": [
+      "Dataset kaynak, sürüm ve split kuralını raporla.",
+      "Bir data leakage senaryosu ve bir distribution shift senaryosunu küçük deneyle ayrı göster."
+    ],
+    "links": [
+      {
+        "title": "TorchVision · CIFAR-10",
+        "url": "https://docs.pytorch.org/vision/stable/generated/torchvision.datasets.CIFAR10.html"
+      },
+      {
+        "title": "UCI · Wine",
+        "url": "https://archive.ics.uci.edu/dataset/109/wine"
+      },
+      {
+        "title": "AG News",
+        "url": "https://huggingface.co/datasets/fancyzhx/ag_news"
+      }
+    ]
   }
 }

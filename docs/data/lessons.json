@@ -13552,5 +13552,954 @@
       }
     ],
     "review": "İki parametreli gradient normunu hesapla ve clipping’den sonraki update yönünü yaz."
+  },
+  "13.1": {
+    "title": "Map-style Dataset ve IterableDataset",
+    "lead": "Bir tabular kayıt koleksiyonunu indisle aç, bir log akışını ise örnek geldikçe işle. İki dataset protokolünü aynı örnek sözleşmesiyle karşılaştır.",
+    "goals": [
+      "Dataset için len ve getitem sözleşmesini yaz.",
+      "IterableDataset ile tek geçişli örnek üret.",
+      "Worker çoğaltıldığında veri parçalama gereğini tanı."
+    ],
+    "prior": [
+      "1.4",
+      "4.1"
+    ],
+    "refresh": "Liste gibi rastgele erişilen koleksiyon ve tek geçişte tüketilen iterator arasındaki farkı hatırla.",
+    "scenario": "Bir tabular kayıt koleksiyonunu indisle aç, bir log akışını ise örnek geldikçe işle. İki dataset protokolünü aynı örnek sözleşmesiyle karşılaştır.",
+    "intuition": [
+      [
+        "Map-style",
+        "dataset[2] belirli örneği verir. Dış sampler indis seçebilir."
+      ],
+      [
+        "IterableDataset",
+        "iter(dataset) akışı açar. Rastgele indeks yoktur."
+      ],
+      [
+        "Sonsuz akış",
+        "Epoch’u dış step bütçesiyle sınırlamak gerekebilir."
+      ]
+    ],
+    "sections": [
+      [
+        "Map-style sözleşme",
+        "Dataset.__getitem__(index) örneği döndürür. __len__ tipik sampler için toplamı verir. X[D] ve etiket scalar olarak ayrı alanlar olabilir. Indis tablosu sabit ise tekrar aynı sözcükle aynı örneği seçebiliriz."
+      ],
+      [
+        "Iterable sözleşme",
+        "IterableDataset.__iter__ kaynak akışını açar ve yield ile öğeleri verir. __len__ bilinmeyebilir. Satırları artımlı okuma, çok büyük dosya ve event stream için uygundur. Tekrar dolaşım politikasını kaynak türü belirler."
+      ],
+      [
+        "Worker kopyaları",
+        "Çok işçili loader iterable dataset’i işçilere çoğaltır. get_worker_info ile shard seçmezsen her işçi aynı örnekleri okuyabilir. Map-style’da sampler genel indis akışını yönetir."
+      ]
+    ],
+    "api": [
+      {
+        "name": "Dataset ve IterableDataset",
+        "signature": "class MyData(torch.utils.data.Dataset): __len__, __getitem__\nclass MyStream(torch.utils.data.IterableDataset): __iter__",
+        "contract": "Rastgele indis ve sıralı akış için iki ayrı protokol.",
+        "example": "import torch\nfrom torch.utils.data import TensorDataset\nd=TensorDataset(torch.ones(3,2),torch.tensor([0,1,0]))\nassert len(d)==3 and d[1][0].shape==(2,)",
+        "edge": "IterableDataset shuffle=True gibi indis temelli politikalarla normal Dataset gibi davranmaz.",
+        "alternatives": "Sabit indeks varsa map-style, sıra akışa bağlıysa iterable.",
+        "url": "https://docs.pytorch.org/docs/stable/generated/torch.utils.data.IterableDataset.html",
+        "depth": "D1–D4"
+      }
+    ],
+    "questions": [
+      {
+        "phase": "intuition",
+        "level": "E1",
+        "type": "Kavramsal soru",
+        "prompt": "Rastgele örnek indisi seçilecekse hangi Dataset protokolü?",
+        "answer": "0",
+        "explain": "Sampler indis verebilir.",
+        "options": [
+          "Map-style",
+          "Iterable-only",
+          "Torch TensorGroup"
+        ]
+      },
+      {
+        "phase": "micro",
+        "level": "E1",
+        "type": "Boşluk doldurma",
+        "prompt": "Map-style tek örnek metodu?",
+        "answer": "__getitem__",
+        "explain": "İndisle çağrılır."
+      },
+      {
+        "phase": "micro",
+        "level": "E1",
+        "type": "Boşluk doldurma",
+        "prompt": "IterableDataset’in akış giriş metodu?",
+        "answer": "__iter__",
+        "explain": "Iterator üretir."
+      },
+      {
+        "phase": "debug",
+        "level": "E2",
+        "type": "Hata ayıklama",
+        "prompt": "Her worker bütün stream’i tekrarlıyor. İlk düzeltme?",
+        "answer": "0",
+        "explain": "İşçi kopyaları ayrı shard okumalı.",
+        "options": [
+          "Worker başına shard",
+          "Yalnız dtype değiştir",
+          "Batch sayısını iki kat yap"
+        ]
+      },
+      {
+        "phase": "mastery",
+        "level": "E2",
+        "type": "Çıktı tahmini",
+        "prompt": "X[12,8] Dataset örnek sayısı?",
+        "answer": "12",
+        "explain": "İlk eksen örnek."
+      },
+      {
+        "phase": "mastery",
+        "level": "E3",
+        "type": "Deney tasarımı",
+        "prompt": "Tek geçişli stream’de tekrar iter çağrısını nasıl sınarsın?",
+        "answer": "0",
+        "explain": "Tekrar dolaşım farklı olabilir.",
+        "options": [
+          "Kaynağın yeniden açıldığı veya tükendiği sözleşmesini test et",
+          "Yalnız __len__",
+          "Yalnız ilk örnek"
+        ]
+      }
+    ],
+    "exercises": [
+      {
+        "phase": "micro",
+        "level": "E1",
+        "engine": "python",
+        "title": "Sıralı kayıt akışı",
+        "prompt": "Geçerli çiftleri generator ile yield et, örnekleri topluca listeye çevirme.",
+        "starter": "def records(values):\n    raise NotImplementedError\n",
+        "solution": "def records(values):\n    for value in values:\n        if value>=0:\n            yield value,value%2\n",
+        "tests": "assert list(records(iter([-2,1,2,3])))==[(1,1),(2,0),(3,1)]\nassert list(records([]))==[]\n",
+        "hints": [
+          "Her değeri bir defa oku."
+        ]
+      },
+      {
+        "phase": "debug",
+        "level": "E2",
+        "engine": "torch",
+        "title": "Dataset len sözleşmesini düzelt",
+        "prompt": "Features ve labels ilk boyutta eşit. __len__ örnek sayısı dönüşü.",
+        "starter": "import torch\nclass Rows(torch.utils.data.Dataset):\n    def __init__(self,X,y):\n        self.X,self.y=X,y\n    def __len__(self):\n        return self.X.shape[1]\n    def __getitem__(self,index):\n        return self.X[index],self.y[index]\n",
+        "solution": "import torch\nclass Rows(torch.utils.data.Dataset):\n    def __init__(self,X,y):\n        self.X,self.y=X,y\n    def __len__(self):\n        return self.X.shape[0]\n    def __getitem__(self,index):\n        return self.X[index],self.y[index]\n",
+        "tests": "d=Rows(torch.arange(6).reshape(3,2),torch.tensor([0,1,0]))\nassert len(d)==3 and d[2][0].tolist()==[4,5]\n",
+        "hints": [
+          "Örnek ekseni dim=0."
+        ]
+      },
+      {
+        "phase": "independent",
+        "level": "E3",
+        "engine": "torch",
+        "title": "Sonlu IterableDataset",
+        "prompt": "Her iter’de range(n) aç. Her örnek (i, i²) tuple. Aynı nesne iki iterasyonda da doğrusal sıralı.",
+        "starter": "import torch\nclass Squares(torch.utils.data.IterableDataset):\n    def __init__(self,n):\n        super().__init__()\n        self.n=n\n    def __iter__(self):\n        raise NotImplementedError\n",
+        "solution": "import torch\nclass Squares(torch.utils.data.IterableDataset):\n    def __init__(self,n):\n        super().__init__()\n        self.n=n\n    def __iter__(self):\n        for i in range(self.n):\n            yield i,i*i\n",
+        "tests": "d=Squares(4)\nassert list(d)==list(d)==[(0,0),(1,1),(2,4),(3,9)]\nassert list(Squares(0))==[]\n",
+        "hints": [
+          "Yeniden iter çağrısında range baştan açılır."
+        ]
+      }
+    ],
+    "project": "Aynı sentetik skorlardan iki dataset oluştur. Map-style sürüm rastgele erişim, iterable sürüm tembel tüketim sağlar.",
+    "tasks": [
+      "Boş veri ve son örneği test et.",
+      "İki iterasyon sonucunu karşılaştır.",
+      "Worker çoğaltılmasının oluşturduğu tekrar riskini çiz."
+    ],
+    "engineering": [
+      "Örnek shape ve target dtype’ını Dataset sınırında yaz.",
+      "Stream epoch uzunluğu belirsizse step bütçesi kullan."
+    ],
+    "takeaways": [
+      "Map-style indis, iterable akış.",
+      "Worker shard protokolünü seç."
+    ],
+    "references": [
+      {
+        "title": "PyTorch · Dataset türleri",
+        "url": "https://docs.pytorch.org/docs/stable/data.html#dataset-types"
+      },
+      {
+        "title": "Türkçe PyTorch · DataLoader",
+        "url": "./sources/pytorch-basics-tr.html#veri-setleri"
+      }
+    ],
+    "review": "Kaynak yeniden açılamıyorsa iterable dataset’in ikinci epoch için nasıl davranacağını tasarla."
+  },
+  "13.2": {
+    "title": "TensorDataset, Subset, ConcatDataset ve veri bölme",
+    "lead": "Etiketli tensor koleksiyonunu eğitim ve doğrulama olarak böl. Sabit generator, ayrık indisler ve ConcatDataset sınır indeksleriyle tekrar üretilebilirliği göster.",
+    "goals": [
+      "TensorDataset ortak örnek eksenini doğrula.",
+      "Subset ve concat indis eşlemesini test et.",
+      "Seed’li bölmede kapsama ve kesişim kontrolü yap."
+    ],
+    "prior": [
+      "1.1",
+      "13.1"
+    ],
+    "refresh": "İki verinin birleşik shape öncesinde örnek sayısını doğrula. Split indisleri hangi durumlarda veri kopyalamadan bölme sağlar?",
+    "scenario": "Etiketli tensor koleksiyonunu eğitim ve doğrulama olarak böl. Sabit generator, ayrık indisler ve ConcatDataset sınır indeksleriyle tekrar üretilebilirliği göster.",
+    "intuition": [
+      [
+        "TensorDataset(X[6,3],y[6])",
+        "6 örnek. d[2] → ([3], scalar)."
+      ],
+      [
+        "Subset(d,[5,0,3])",
+        "Yerel 0, global 5’i verir."
+      ],
+      [
+        "Concat(d1,d2), len(d1)=4",
+        "Birleşik index 4 ikinci dataset’in ilk örneğidir."
+      ]
+    ],
+    "sections": [
+      [
+        "TensorDataset",
+        "Verilen tensor’ların ilk ekseni aynı olmalı. Örnek i için her tensor’un i dilimi tuple olarak döner. Tablo için (feature, label) ve isteğe bağlı örnek ID’si saklanabilir."
+      ],
+      [
+        "Subset ve Concat",
+        "Subset veri kopyalamadan indeks eşlemesi tutar. Nested subset’de yerel ve global indeksleri karıştırma. ConcatDataset farklı kaynakları ardışık mantıksal aralıkta birleştirir. Etiket sözleşmeleri uyumlu olmalı."
+      ],
+      [
+        "Random split",
+        "random_split lengths ile ortak indisleri rastgele ayırır. Sabit generator tekrarlanabilir seçim verir. Stratified veya group split gereksinimi varsa random_split tek başına garanti etmez. Aynı hasta veya kaynak dosya iki kümeye sızmamalı."
+      ]
+    ],
+    "api": [
+      {
+        "name": "TensorDataset · Subset · ConcatDataset · random_split",
+        "signature": "TensorDataset(*tensors)\nSubset(dataset, indices)\nConcatDataset(datasets)\nrandom_split(dataset,lengths,generator=...)",
+        "contract": "Örnekleri hizalar, view-benzeri indis alt kümesi ve birleşik Dataset üretir.",
+        "example": "import torch\nfrom torch.utils.data import TensorDataset, random_split\nd=TensorDataset(torch.arange(6))\na,b=random_split(d,[4,2],generator=torch.Generator().manual_seed(2))\nassert set(a.indices).isdisjoint(b.indices)",
+        "edge": "Tensor ilk eksenleri eş. Split sayıları toplamı len(dataset). Stratification ayrı.",
+        "alternatives": "Grup ya da kronolojik bölme için indisleri önce hesapla, sonra Subset.",
+        "url": "https://docs.pytorch.org/docs/stable/generated/torch.utils.data.TensorDataset.html",
+        "depth": "D1–D4"
+      }
+    ],
+    "questions": [
+      {
+        "phase": "intuition",
+        "level": "E1",
+        "type": "Çıktı tahmini",
+        "prompt": "Subset(d,[4,1,6]) local index 1 hangi global indeks?",
+        "answer": "1",
+        "explain": "İkinci entry 1."
+      },
+      {
+        "phase": "micro",
+        "level": "E1",
+        "type": "Boşluk doldurma",
+        "prompt": "Birden fazla tensor’u örnek ekseninde hizalayan wrapper?",
+        "answer": "TensorDataset",
+        "explain": "Eş ilk boyut gerekir."
+      },
+      {
+        "phase": "micro",
+        "level": "E2",
+        "type": "Doğru/Yanlış",
+        "prompt": "Random_split sınıf oranlarını kendiliğinden garanti eder.",
+        "answer": "1",
+        "explain": "Stratification ayrıca yapılmalı.",
+        "options": [
+          "Doğru",
+          "Yanlış"
+        ]
+      },
+      {
+        "phase": "debug",
+        "level": "E2",
+        "type": "Hata ayıklama",
+        "prompt": "Aynı hasta train ve valid’de. Hangi bölme yaklaşımı?",
+        "answer": "0",
+        "explain": "Aynı kaynak birlikte yerleştirilir.",
+        "options": [
+          "Group ID bazlı bölme",
+          "Daha büyük shuffle",
+          "Yalnız tensor clone"
+        ]
+      },
+      {
+        "phase": "mastery",
+        "level": "E2",
+        "type": "Çıktı tahmini",
+        "prompt": "Concat d1 boyu 5. Global index 5 d2’nde hangi yerel index?",
+        "answer": "0",
+        "explain": "İkinci dataset başlangıcı."
+      },
+      {
+        "phase": "mastery",
+        "level": "E3",
+        "type": "Deney tasarımı",
+        "prompt": "Seed doğru korunmuş mu nasıl anlarsın?",
+        "answer": "0",
+        "explain": "Uzunluk eşit olsa da seçim değişebilir.",
+        "options": [
+          "İndis listeleri ve global RNG state’ini kıyasla",
+          "Yalnız uzunluk",
+          "Tek örneği gör"
+        ]
+      }
+    ],
+    "exercises": [
+      {
+        "phase": "micro",
+        "level": "E1",
+        "engine": "python",
+        "title": "Bölmelerin ayrıklığını doğrula",
+        "prompt": "a ve b indislerinin kesişimi olmayan ve birlikte 0..n−1 kapsayan bölme olup olmadığını dön.",
+        "starter": "def valid(a,b,n):\n    raise NotImplementedError\n",
+        "solution": "def valid(a,b,n):\n    return len(a)+len(b)==n and set(a).isdisjoint(b) and set(a)|set(b)==set(range(n))\n",
+        "tests": "assert valid([0,3],[1,2],4)\nassert not valid([0,0],[1,2],4)\nassert not valid([0,1],[1,2],4)\n",
+        "hints": [
+          "Kapsam, kesişim ve yeniden kullanılan indisleri sınama."
+        ]
+      },
+      {
+        "phase": "debug",
+        "level": "E2",
+        "engine": "torch",
+        "title": "TensorDataset etiketi hizala",
+        "prompt": "X ve labels aynı örnek sayısını kapsar, bütün satırları tut.",
+        "starter": "import torch\ndef pack(X,labels):\n    return torch.utils.data.TensorDataset(X,labels[1:])\n",
+        "solution": "import torch\ndef pack(X,labels):\n    return torch.utils.data.TensorDataset(X,labels)\n",
+        "tests": "X=torch.arange(6).reshape(3,2)\nd=pack(X,torch.tensor([0,1,2]))\nassert len(d)==3 and d[2][0].tolist()==[4,5] and d[2][1].item()==2\n",
+        "hints": [
+          "İlk eksenler aynı olmalı."
+        ]
+      },
+      {
+        "phase": "independent",
+        "level": "E3",
+        "engine": "torch",
+        "title": "Seed’li iki dataset bölmesi",
+        "prompt": "Dataset d, N_train ve seed ile random_split döndür. Global generator state değişmesin.",
+        "starter": "import torch\n\ndef split(d,n_train,seed):\n    raise NotImplementedError\n",
+        "solution": "import torch\n\ndef split(d,n_train,seed):\n    generator=torch.Generator().manual_seed(seed)\n    return torch.utils.data.random_split(d,[n_train,len(d)-n_train],generator=generator)\n",
+        "tests": "d=torch.utils.data.TensorDataset(torch.arange(9))\nrng=torch.random.get_rng_state()\na,b=split(d,6,4)\nc,d2=split(d,6,4)\nassert len(a)==6 and len(b)==3 and a.indices==c.indices and b.indices==d2.indices\nassert set(a.indices).isdisjoint(b.indices) and torch.equal(rng,torch.random.get_rng_state())\n",
+        "hints": [
+          "Yerel generator kullan."
+        ]
+      }
+    ],
+    "project": "Sentetik sensör verisini sabit seed ile iki bölmeye ayır. Aynı veriyle indeks ayrıklığı, global ve yerel mapping paritesini göster.",
+    "tasks": [
+      "Dataset’i ID ile paketle.",
+      "Aynı seed ve farklı seed ile indisleri kaydet.",
+      "Grup split gerekiyorsa random_split kullanma."
+    ],
+    "engineering": [
+      "Split ID’leri ve data version sakla.",
+      "Concat kaynaklarının etiket semantiğini önce eşleştir."
+    ],
+    "takeaways": [
+      "TensorDataset shape hizalar.",
+      "Subset yerel→global indis.",
+      "Random split stratified değildir."
+    ],
+    "references": [
+      {
+        "title": "PyTorch · Dataset utilities",
+        "url": "https://docs.pytorch.org/docs/stable/data.html#torch.utils.data.random_split"
+      },
+      {
+        "title": "Veri kütüphanesi · Sensör",
+        "url": "#/veri/sensor"
+      }
+    ],
+    "review": "Bir nested Subset yerel indeksi için iki düzeyli indis eşlemesini yaz."
+  },
+  "13.3": {
+    "title": "Transform zinciri, augmentation ve preprocessing",
+    "lead": "Bir görüntü veya özellik tablosunu modele hazırla. Train augmentation ve deterministik validation preprocessing yollarını ayrı tut. Etiketle birlikte dönüşüm gerektiren durumları test et.",
+    "goals": [
+      "Transform sırasını shape/dtype üzerinden denetle.",
+      "Fit ve apply’ı ayır.",
+      "Eşlenik image-mask dönüşümlerini hizalı tut."
+    ],
+    "prior": [
+      "1.3",
+      "1.5",
+      "13.2"
+    ],
+    "refresh": "Kompozisyonun sıraya duyarlı olduğunu ve normalizasyon istatistiklerinin yalnız train’den gelmesi gerektiğini hatırla.",
+    "scenario": "Bir görüntü veya özellik tablosunu modele hazırla. Train augmentation ve deterministik validation preprocessing yollarını ayrı tut. Etiketle birlikte dönüşüm gerektiren durumları test et.",
+    "intuition": [
+      [
+        "ToImage sonra ToDtype(scale=True)",
+        "PIL/array → görüntü tensor’u, 0..255 uint8 → float 0..1."
+      ],
+      [
+        "Train augmentation",
+        "Seed’e bağlı rastgele dönüşümler."
+      ],
+      [
+        "Validation",
+        "Öğrenilmiş normalizasyon kullanır, rastgele augmentation gerekmeyebilir."
+      ]
+    ],
+    "sections": [
+      [
+        "Transform zinciri",
+        "Ham veriden modele kadar dtype, range, shape ve kanal sırasını her adımda yaz. Görüntüyü float’a almak ve değerleri ölçeklemek ayrı işlemlerdir. v2 ToImage ve ToDtype(scale=True) uygun tamsayı resimleri ölçekler."
+      ],
+      [
+        "Veri ile etiket eşliği",
+        "Segmentasyon veya bbox görevinde geometrik transform image ve hedefe aynı parametreyle uygulanmalı. Maskede interpolasyon sınıf ID’lerini korumalı. Renk dönüşümleri label maskesine uygulanmaz."
+      ],
+      [
+        "Fit sınırı",
+        "Veri istatistiklerini eğitimden öğren ve validation/test’e aynen geçir. Train/test pipeline’ını paylaşırken rastgele augmentation’ı yalnız seçilen train yoluna koy. Müdahale etkisini aynı split ile ölç."
+      ]
+    ],
+    "api": [
+      {
+        "name": "TorchVision v2 Compose, ToImage ve ToDtype",
+        "signature": "v2.Compose(transforms)\nv2.ToImage()\nv2.ToDtype(torch.float32, scale=True)",
+        "contract": "Adımları sırayla çalıştırır. Görsel 0..255 integer ise hedef temsil ölçeklenir.",
+        "example": "# TorchVision kurulu bir ortamda:\n# preprocess = v2.Compose([v2.ToImage(), v2.ToDtype(torch.float32, scale=True)])",
+        "edge": "Maskeye renk veya float ölçekleme uygulamak class ID’lerini bozabilir.",
+        "alternatives": "Saf tensor örneğinde açık .float()/255 ve istenen kanal sırasını kullan.",
+        "url": "https://docs.pytorch.org/vision/stable/transforms.html",
+        "depth": "D1–D3"
+      }
+    ],
+    "questions": [
+      {
+        "phase": "intuition",
+        "level": "E1",
+        "type": "Çıktı tahmini",
+        "prompt": "uint8 255, float32/255 sonrası?",
+        "answer": "1",
+        "explain": "Aralığı [0,1] yapar."
+      },
+      {
+        "phase": "micro",
+        "level": "E1",
+        "type": "Boşluk doldurma",
+        "prompt": "Transform dizisini sıraya koyan torchvision v2 sınıfı?",
+        "answer": "Compose",
+        "explain": "Her adım bir öncekini alır."
+      },
+      {
+        "phase": "micro",
+        "level": "E2",
+        "type": "Doğru/Yanlış",
+        "prompt": "Segmentation mask’ine image ile aynı rastgele yatay çevirme kararı uygulanmalı.",
+        "answer": "0",
+        "explain": "Piksel hedef eşleşmesi sürmeli.",
+        "options": [
+          "Doğru",
+          "Yanlış"
+        ]
+      },
+      {
+        "phase": "debug",
+        "level": "E2",
+        "type": "Hata ayıklama",
+        "prompt": "Maske interpolasyonundan kesirli sınıf ID’leri geliyor. Ne kontrol edilir?",
+        "answer": "0",
+        "explain": "Sınıf kimliklerini koru.",
+        "options": [
+          "Hedef interpolasyon politikası",
+          "LR",
+          "Dataset len"
+        ]
+      },
+      {
+        "phase": "mastery",
+        "level": "E2",
+        "type": "Kavramsal soru",
+        "prompt": "Dataset ortalama/std hangi split’ten öğrenilir?",
+        "answer": "train",
+        "explain": "Fit sadece eğitim."
+      },
+      {
+        "phase": "mastery",
+        "level": "E3",
+        "type": "Deney tasarımı",
+        "prompt": "Augmentation faydasını ölçmek için ne sabit tutulur?",
+        "answer": "0",
+        "explain": "Değişen tek deney faktörü augmentation olsun.",
+        "options": [
+          "Split, model, ölçüm ve seed listesi",
+          "Yalnız çıktı shape’i",
+          "Rastgele farklı test verisi"
+        ]
+      }
+    ],
+    "exercises": [
+      {
+        "phase": "micro",
+        "level": "E1",
+        "engine": "python",
+        "title": "Sıralı preprocessing",
+        "prompt": "Her değere önce scale, sonra offset uygula ve liste dön.",
+        "starter": "def prepare(values,scale,offset):\n    raise NotImplementedError\n",
+        "solution": "def prepare(values,scale,offset):\n    return [v*scale+offset for v in values]\n",
+        "tests": "assert prepare([0,10],.1,-1)==[-1.,0.]\n",
+        "hints": [
+          "Uygulama sırasını koru."
+        ]
+      },
+      {
+        "phase": "debug",
+        "level": "E2",
+        "engine": "torch",
+        "title": "Byte görüntüyü kayan noktaya taşı",
+        "prompt": "uint8 X için float32 ve [0,1] değer aralığı.",
+        "starter": "import torch\ndef scale_bytes(X):\n    return X//255\n",
+        "solution": "import torch\ndef scale_bytes(X):\n    return X.to(torch.float32)/255\n",
+        "tests": "x=torch.tensor([0,127,255],dtype=torch.uint8)\ny=scale_bytes(x)\nassert y.dtype==torch.float32\ntorch.testing.assert_close(y,torch.tensor([0.,127/255,1.]))\n",
+        "hints": [
+          "Tamsayı bölüm ara değerleri sıfırlar."
+        ]
+      },
+      {
+        "phase": "independent",
+        "level": "E3",
+        "engine": "torch",
+        "title": "Image ve maskeyi birlikte çevir",
+        "prompt": "İkisi için de son uzamsal eksende yatay flip uygula. Maskenin dtype’ı korunmalı.",
+        "starter": "import torch\n\ndef paired_flip(image,mask):\n    raise NotImplementedError\n",
+        "solution": "import torch\n\ndef paired_flip(image,mask):\n    return image.flip(-1),mask.flip(-1)\n",
+        "tests": "im=torch.tensor([[[1.,2.,3.],[4.,5.,6.]]])\nmask=torch.tensor([[0,1,1],[2,2,0]])\na,b=paired_flip(im,mask)\nassert a[0,0].tolist()==[3.,2.,1.] and b.tolist()==[[1,1,0],[0,2,2]]\nassert b.dtype==torch.int64\n",
+        "hints": [
+          "Aynı geometrik işlemi iki girdiye de uygula."
+        ]
+      }
+    ],
+    "project": "Bir görüntüyü model girdisine hazırla ve aynı yatay flip ile piksel maskesini hizala. Train ve eval preprocessing’i ayır.",
+    "tasks": [
+      "Maskede tam sınıf ID’lerini koru.",
+      "Byte→float range testini ekle.",
+      "Aynı örnek için train/eval yolunu raporla."
+    ],
+    "engineering": [
+      "Rastgele transform parametresini eşlenik hedefle paylaş.",
+      "İstatistik ve [0,1] ölçeklemesi farklı işler."
+    ],
+    "takeaways": [
+      "Compose sırayı korur.",
+      "Geometri hedefle ortak.",
+      "Training fit istatistiklerini validation’a taşı."
+    ],
+    "references": [
+      {
+        "title": "TorchVision · v2 transforms",
+        "url": "https://docs.pytorch.org/vision/stable/transforms.html"
+      },
+      {
+        "title": "Türkçe PyTorch · Dönüşümler",
+        "url": "./sources/pytorch-basics-tr.html#donusumler"
+      }
+    ],
+    "review": "Yatay flip kararının görüntü, segmentation mask ve bbox için nasıl ortak uygulanacağını açıkla."
+  },
+  "13.4": {
+    "title": "Dataset doğrulaması, cache ve lazy loading",
+    "lead": "Bir kayıt indeksini baştan doğrula, ağır decode’u erişime bırak ve aynı kaydın tekrar okunmasını sınırlı bir cache ile önle. Hata mesajında örnek ID’sini koru.",
+    "goals": [
+      "Metadata ve örnek doğrulamasını ayır.",
+      "Decode erişimini tembel yap.",
+      "Cache key ve mutasyon sahipliğini yönet."
+    ],
+    "prior": [
+      "1.1",
+      "1.4",
+      "13.1"
+    ],
+    "refresh": "Bir generator’ın öğeleri ne zaman ürettiğini hatırla. Bir dataset constructor’ının bütün dosyaları decode etmesi neyi değiştirir?",
+    "scenario": "Bir kayıt indeksini baştan doğrula, ağır decode’u erişime bırak ve aynı kaydın tekrar okunmasını sınırlı bir cache ile önle. Hata mesajında örnek ID’sini koru.",
+    "intuition": [
+      [
+        "Constructor",
+        "Dosya yolları ve etiket aralığı doğrulanır, piksel verisi okunmayabilir."
+      ],
+      [
+        "İlk erişim",
+        "Decode gereklidir."
+      ],
+      [
+        "İkinci erişim",
+        "Aynı veri sürümü ve deterministik dönüşüm ise cache hit mümkün."
+      ]
+    ],
+    "sections": [
+      [
+        "Girdi kabulü",
+        "Dataset ID benzersizliği, label sözlüğü, şema, varlık ve split bütünlüğünü constructor veya ayrı doğrulama aşamasında incele. Dosya içeriğinin bozukluğu decode sırasında ortaya çıkabilir. Örnek ID ile hatayı görünür kıl."
+      ],
+      [
+        "Lazy decode",
+        "Map-style dataset yolları hafif meta veri olarak saklar. __getitem__ istenen örneği okur. Rastgele erişim ve ardışık akış performansları farklı olabilir. Her erişimde aynı metadata işlemini tekrarlama."
+      ],
+      [
+        "Cache politikası",
+        "Key örnek ID, veri sürümü, decode/transform versiyonunu içerebilir. Rastgele augmentation sonrasını cache’lemek aynı görünümü tekrar ettirir. Decode veya deterministik ön işleme çıktısını cache’le. Boyut sınırı ve eviction seç. Mutable dönüşler cache’i bozabileceğinden kopya veya salt okunur sözleşme kullan."
+      ]
+    ],
+    "api": [
+      {
+        "name": "functools.lru_cache",
+        "signature": "@lru_cache(maxsize=128)\ncached.cache_info()\ncached.cache_clear()",
+        "contract": "Hashable argümanlarla bounded cache kurar. Aynı anahtar çağrısında referansı yeniden kullanabilir.",
+        "example": "from functools import lru_cache\n@lru_cache(maxsize=4)\ndef decode(identifier):\n    return (identifier, \"decoded\")\nassert decode(1) is decode(1)\nassert decode.cache_info().hits == 1",
+        "edge": "Mutable cached çıktıyı çağıran değiştirirse sonraki hit bozulabilir. Worker’lar RAM cache’i paylaşmayabilir.",
+        "alternatives": "Ağırlıklı byte sınırı gerekiyorsa açık LRU; rastgele transform cache’ten sonra.",
+        "url": "https://docs.python.org/3/library/functools.html#functools.lru_cache",
+        "depth": "D1–D3"
+      }
+    ],
+    "questions": [
+      {
+        "phase": "intuition",
+        "level": "E1",
+        "type": "Kavramsal soru",
+        "prompt": "Constructor’da yalnız dosya yolu saklayıp getitem’da decode etmek ne kazandırır?",
+        "answer": "0",
+        "explain": "Yalnız istenen örnek okunur.",
+        "options": [
+          "Tembel erişim ve düşük başlangıç RAM’i",
+          "Daima daha yüksek hız",
+          "Doğrulamaya gerek kalmaz"
+        ]
+      },
+      {
+        "phase": "micro",
+        "level": "E1",
+        "type": "Boşluk doldurma",
+        "prompt": "Python standard bounded cache decorator adı?",
+        "answer": "lru_cache",
+        "explain": "maxsize sınırı uygulanabilir."
+      },
+      {
+        "phase": "micro",
+        "level": "E2",
+        "type": "Doğru/Yanlış",
+        "prompt": "Rastgele augmentation sonrası sonucu cache’lemek yeni görünümleri kısıtlayabilir.",
+        "answer": "0",
+        "explain": "Aynı anahtar aynı çıktıyı verir.",
+        "options": [
+          "Doğru",
+          "Yanlış"
+        ]
+      },
+      {
+        "phase": "debug",
+        "level": "E2",
+        "type": "Hata ayıklama",
+        "prompt": "Veri sürümü değiştiği halde cache sonucu eski. Key’e ne eklenir?",
+        "answer": "0",
+        "explain": "Cache invalidation gerekli.",
+        "options": [
+          "Sürüm bilgisi",
+          "Sadece shape",
+          "Train epoch sayısı her durumda"
+        ]
+      },
+      {
+        "phase": "mastery",
+        "level": "E2",
+        "type": "Kavramsal soru",
+        "prompt": "Hatalı kayıt logunda en iyi tanımlayıcı?",
+        "answer": "0",
+        "explain": "Ayıklamaya yardımcı olur.",
+        "options": [
+          "Örnek ID ve hata açıklaması",
+          "Yalnız epoch numarası",
+          "Sadece RAM miktarı"
+        ]
+      },
+      {
+        "phase": "mastery",
+        "level": "E3",
+        "type": "Deney tasarımı",
+        "prompt": "Cache etkisini ölçerken hangi iki durum ayrılmalı?",
+        "answer": "0",
+        "explain": "İlk decode ile tekrar erişim farklı.",
+        "options": [
+          "Cold miss ve warmed hit",
+          "Yalnız seed 0",
+          "Her koşulda başka dataset"
+        ]
+      }
+    ],
+    "exercises": [
+      {
+        "phase": "micro",
+        "level": "E1",
+        "engine": "python",
+        "title": "Metadata etiketlerini doğrula",
+        "prompt": "Her kayıt (id,label). ID benzersiz, label 0≤label<C. Bulguları boolean dön.",
+        "starter": "def metadata_ok(records,C):\n    raise NotImplementedError\n",
+        "solution": "def metadata_ok(records,C):\n    ids=[identifier for identifier,_ in records]\n    return len(ids)==len(set(ids)) and all(0<=label<C for _,label in records)\n",
+        "tests": "assert metadata_ok([(\"a\",0),(\"b\",1)],2)\nassert not metadata_ok([(\"a\",0),(\"a\",1)],2)\nassert not metadata_ok([(\"a\",2)],2)\n",
+        "hints": [
+          "Benzersiz ID ve label aralığı ayrı."
+        ]
+      },
+      {
+        "phase": "debug",
+        "level": "E2",
+        "engine": "python",
+        "title": "Cache dönüşünün mutasyonunu önle",
+        "prompt": "get(x) önce cache’e bakacak. Decode liste döndürüyor. Çağıran sonucu değiştirse cache bozulmasın.",
+        "starter": "def make_reader(decode):\n    cache={}\n    def get(key):\n        if key not in cache:\n            cache[key]=decode(key)\n        return cache[key]\n    return get\n",
+        "solution": "def make_reader(decode):\n    cache={}\n    def get(key):\n        if key not in cache:\n            cache[key]=decode(key)\n        return cache[key].copy()\n    return get\n",
+        "tests": "calls=[]\ndef decoder(k):\n    calls.append(k)\n    return [k]\nread=make_reader(decoder)\nx=read(2)\nx[0]=99\nassert read(2)==[2] and calls==[2]\n",
+        "hints": [
+          "Veri sayısal düz liste. Bağımsız dış kopya yeterli."
+        ]
+      },
+      {
+        "phase": "independent",
+        "level": "E3",
+        "engine": "python",
+        "title": "Güncel sürüm anahtarlı bounded reader",
+        "prompt": "lru_cache maxsize=2 kullan. key ve version değiştikçe decode yeniden çalışsın, son kullanılanlar tutulur.",
+        "starter": "from functools import lru_cache\ndef make_reader(decode):\n    raise NotImplementedError\n",
+        "solution": "from functools import lru_cache\ndef make_reader(decode):\n    @lru_cache(maxsize=2)\n    def get(key,version):\n        return decode(key,version)\n    return get\n",
+        "tests": "calls=[]\ndef decoder(k,v):\n    calls.append((k,v))\n    return (k,v)\nget=make_reader(decoder)\nget(\"a\",1); get(\"a\",1); get(\"a\",2); get(\"b\",1); get(\"a\",1)\nassert calls==[(\"a\",1),(\"a\",2),(\"b\",1),(\"a\",1)]\n",
+        "hints": [
+          "Cache anahtarı argümanlardan oluşur."
+        ]
+      }
+    ],
+    "project": "Sahte bir decode işlevinde çağrı sayısı tut. Decode, cache hit ve evicted entry için maliyet karşılaştırması yap.",
+    "tasks": [
+      "Örnek ID ve version key’lerini kullan.",
+      "Çıktı mutasyonunu sına.",
+      "Bozuk örnekte ID ile hata raporla."
+    ],
+    "engineering": [
+      "Cache kapsamı süreç ve worker başına olabilir.",
+      "Validation’ı decode ile tek aşamaya zorlamak gerekmez."
+    ],
+    "takeaways": [
+      "Lazy loading cache’den ayrı.",
+      "Key’e versiyon ekle.",
+      "Cache’in sahiplik kontratını yaz."
+    ],
+    "references": [
+      {
+        "title": "Python · lru_cache",
+        "url": "https://docs.python.org/3/library/functools.html#functools.lru_cache"
+      },
+      {
+        "title": "PyTorch · Dataset protokolleri",
+        "url": "https://docs.pytorch.org/docs/stable/data.html#dataset-types"
+      }
+    ],
+    "review": "Decode cache ve augmentation çıktısı cache için birer kabul testi yaz."
+  },
+  "13.5": {
+    "title": "Veri sızıntısı, dağılım kayması ve dataset istatistikleri",
+    "lead": "Bir tablo verisinde aynı kişi farklı satırlarda görünüyorsa ID işaretli split gerçekleştir. Feature kayması ve veri sızıntısının metrik üzerindeki etkisini küçük örneklerle ayır.",
+    "goals": [
+      "Grup ve zaman sızıntısını test et.",
+      "Training ve validation dağılımlarını ayrı özetle.",
+      "Shift ölçümünde ortak feature sözleşmesi kullan."
+    ],
+    "prior": [
+      "1.5",
+      "13.2",
+      "13.3",
+      "13.4"
+    ],
+    "refresh": "Standardizasyonu train istatistiğiyle fit etmeyi, ID bölmelerinin çakışmamasını ve normalizasyonu yeniden uygulamayı hatırla.",
+    "scenario": "Bir tablo verisinde aynı kişi farklı satırlarda görünüyorsa ID işaretli split gerçekleştir. Feature kayması ve veri sızıntısının metrik üzerindeki etkisini küçük örneklerle ayır.",
+    "intuition": [
+      [
+        "Aynı kişi iki split’te",
+        "ID veya group key üzerinden intersection boş olmalı."
+      ],
+      [
+        "Train ortalaması 2, valid ortalaması 8",
+        "Kayma farkı 6. Validation’u yeniden merkezlersen farkı gizleyebilirsin."
+      ],
+      [
+        "Zaman serisi",
+        "Geleceği eğitim kaynağına karıştırma. Split timestamp üzerinden seçilir."
+      ]
+    ],
+    "sections": [
+      [
+        "Sızıntı kaynakları",
+        "Örnek veya grup tekrarları, train+valid üzerinde preprocessing fit, geleceğe bakan zaman özeti, feature olarak hedef bilgisi ve testte model seçimi. ID kesişimi testi gerekli ama bütün sızıntılara yeterli değil."
+      ],
+      [
+        "Distribution shift",
+        "Covariate shift P(X) değişimi, label shift P(Y) değişimi, concept shift P(Y|X) değişimi gibi ayrımlar hipotez oluşturur. Dataset özetleri tek başına değişimin nedenini ispatlamaz. Sınıf dağılımı, mean/std ve quantile ile belirtileri kaydet."
+      ],
+      [
+        "Split protokolü",
+        "Hasta, cihaz veya belge gibi grup sınırına göre böl. Temporal testte cut-off uygulanır. Validation hiperparametre kararları içindir, test sonuç ölçer. Duplicate örnekleri yalnız ID değil gerektiğinde hash veya grup metadata ile kontrol et."
+      ]
+    ],
+    "api": [
+      {
+        "name": "Group split ve eğitimden fit",
+        "signature": "train_groups.isdisjoint(valid_groups)\nfit(train) → params\ntransform(valid, params)",
+        "contract": "Ayrık grup ataması ve eğitim ön işleme sözleşmesi.",
+        "example": "train_groups={\"subject-A\",\"subject-B\"}\nvalid_groups={\"subject-C\"}\nassert train_groups.isdisjoint(valid_groups)",
+        "edge": "Benzersiz row ID grup tekrarı olmadığı anlamına gelmez. Temporal ve augmentation kaynak bilgilerini denetle.",
+        "alternatives": "Grup verisi için GroupShuffleSplit; zamanlı veri için kronolojik split.",
+        "url": "https://scikit-learn.org/stable/common_pitfalls.html#data-leakage",
+        "depth": "D2–D4"
+      }
+    ],
+    "questions": [
+      {
+        "phase": "intuition",
+        "level": "E1",
+        "type": "Çıktı tahmini",
+        "prompt": "Train mean 2, validation mean 8. Fark kaç?",
+        "answer": "6",
+        "explain": "8−2."
+      },
+      {
+        "phase": "micro",
+        "level": "E1",
+        "type": "Kavramsal soru",
+        "prompt": "Kişi önceki oturum train, sonraki oturum valid. Risk?",
+        "answer": "0",
+        "explain": "Aynı kişi iki kümeye girmiş.",
+        "options": [
+          "Grup sızıntısı",
+          "Dtype overflow",
+          "Shape broadcast"
+        ]
+      },
+      {
+        "phase": "micro",
+        "level": "E2",
+        "type": "Doğru/Yanlış",
+        "prompt": "Dağılım farkı görülmesi sızıntıyı tek başına ispatlar.",
+        "answer": "1",
+        "explain": "Gerçek dağılım değişimi olabilir.",
+        "options": [
+          "Doğru",
+          "Yanlış"
+        ]
+      },
+      {
+        "phase": "debug",
+        "level": "E2",
+        "type": "Hata ayıklama",
+        "prompt": "Zaman serisinde split için tüm tarihlerden rastgele örnek alındı. Ne kontrol edilir?",
+        "answer": "0",
+        "explain": "Gelecek örnekler train’e sızabilir.",
+        "options": [
+          "Kronolojik cut-off ve geleceğe bakış",
+          "Gradient clipping",
+          "Head tipi"
+        ]
+      },
+      {
+        "phase": "mastery",
+        "level": "E2",
+        "type": "Boşluk doldurma",
+        "prompt": "Feature normalizasyonu hangi split’te fit edilir?",
+        "answer": "train",
+        "explain": "Evaluation bağımsız."
+      },
+      {
+        "phase": "mastery",
+        "level": "E3",
+        "type": "Deney tasarımı",
+        "prompt": "Label shift şüphesi için hangi kayıt?",
+        "answer": "0",
+        "explain": "P(Y) değişimini incele.",
+        "options": [
+          "Her split’in sınıf histogramı",
+          "Sadece tensor dtype",
+          "Yalnız ortalama LR"
+        ]
+      }
+    ],
+    "exercises": [
+      {
+        "phase": "micro",
+        "level": "E1",
+        "engine": "python",
+        "title": "Grup kesişimini çıkar",
+        "prompt": "Train ve validation group listelerinde ortak kimlikleri set olarak dön.",
+        "starter": "def leaks(train,valid):\n    raise NotImplementedError\n",
+        "solution": "def leaks(train,valid):\n    return set(train)&set(valid)\n",
+        "tests": "assert leaks([\"A\",\"A\",\"B\"],[\"B\",\"C\"])=={\"B\"}\nassert leaks([],[\"A\"])==set()\n",
+        "hints": [
+          "Tekrarlanan satırlar grup anahtarıyla ölçülür."
+        ]
+      },
+      {
+        "phase": "debug",
+        "level": "E2",
+        "engine": "torch",
+        "title": "Validation’da yeniden fit etmeyi düzelt",
+        "prompt": "Valid’i normalize ederken train ortalama/std kullan. Population std ve sabit sütunda ölçek 1.",
+        "starter": "import torch\ndef apply(train,valid):\n    mu=valid.mean(0)\n    s=valid.std(0,correction=0)\n    return (valid-mu)/torch.where(s==0,1.,s)\n",
+        "solution": "import torch\ndef apply(train,valid):\n    mu=train.mean(0)\n    s=train.std(0,correction=0)\n    return (valid-mu)/torch.where(s==0,1.,s)\n",
+        "tests": "a=torch.tensor([[1.,5.],[3.,5.]])\nb=torch.tensor([[5.,7.]])\ntorch.testing.assert_close(apply(a,b),torch.tensor([[3.,2.]]))\n",
+        "hints": [
+          "İstatistik kaynağı train."
+        ]
+      },
+      {
+        "phase": "independent",
+        "level": "E3",
+        "engine": "torch",
+        "title": "Feature shift raporu",
+        "prompt": "Train ve valid sütun ortalama farkını train population std cinsinden bool/tensor karışımı olmadan dön. Sıfır std’de ölçek 1.",
+        "starter": "import torch\n\ndef shift(train,valid):\n    raise NotImplementedError\n",
+        "solution": "import torch\n\ndef shift(train,valid):\n    deviation=train.std(0,correction=0)\n    return (valid.mean(0)-train.mean(0))/torch.where(deviation==0,1.,deviation)\n",
+        "tests": "a=torch.tensor([[1.,5.],[3.,5.]])\nb=torch.tensor([[4.,7.],[6.,9.]])\ntorch.testing.assert_close(shift(a,b),torch.tensor([3.,3.]))\n",
+        "hints": [
+          "Her feature için train ölçeğine böl."
+        ]
+      }
+    ],
+    "project": "Sentetik grup ID ve iki split üret. Çakışmayı düzelt, train istatistiğiyle valid normalize et ve feature/sınıf kaymasını raporla.",
+    "tasks": [
+      "ID, group ve zaman sınırını ayrı test et.",
+      "Sabit feature ve kaymış feature ekle.",
+      "Model seçimi sonrası test protokolünü yaz."
+    ],
+    "engineering": [
+      "Normalizasyon shift’i gizleyebilir; ham ve dönüşmüş istatistikleri ayır.",
+      "Veri sahipliğinde tekrarların nedeni belgeye girsin."
+    ],
+    "takeaways": [
+      "ID ayrıklığı ve split sınırları önemli.",
+      "Shift hipotezi ile sızıntı farklı.",
+      "Fit yalnız train’e bakar."
+    ],
+    "references": [
+      {
+        "title": "Scikit-learn · Data leakage",
+        "url": "https://scikit-learn.org/stable/common_pitfalls.html#data-leakage"
+      },
+      {
+        "title": "Scikit-learn · GroupShuffleSplit",
+        "url": "https://scikit-learn.org/stable/modules/generated/sklearn.model_selection.GroupShuffleSplit.html"
+      }
+    ],
+    "review": "Normalizasyondan önce ve sonra iki feature dağılımını sayısal olarak karşılaştır."
   }
 }
