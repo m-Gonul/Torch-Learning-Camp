@@ -633,5 +633,77 @@
         "url": "https://arxiv.org/abs/2305.13245"
       }
     ]
+  },
+  "23": {
+    "data": "CIFAR-10 için küçük ViT ve TinyStories alt kümesi için küçük decoder-only Transformer.",
+    "steps": [
+      "Temel attention, FFN ve norm bileşenlerini kendi bloklarında birleştir.",
+      "ViT patch projection, CLS, position ve classifier kur.",
+      "Decoder’da causal maske, input/target kaydırması ve cache ekle.",
+      "Train/validation ayrımı, seed ve config kaydıyla her iki modeli eğit."
+    ],
+    "criteria": [
+      "ViT iki çözünürlük veya iki patch boyunda şekil ve gradient testinden geçer.",
+      "Decoder prefix invariance ve full-prefix/KV cache logits paritesi geçer.",
+      "İki model de nn.Transformer yerine bileşenlerden kurulmuştur.",
+      "Validation accuracy veya token NLL, parametre ve işlem bütçesi raporlanır."
+    ],
+    "report": [
+      "ViT için patch boyutuna göre validation accuracy ve token sayısı ver.",
+      "Decoder için next-token perplexity, prefill latency ve cached decode tokens/s göster.",
+      "Tahminleri aynı seed ve sampling config’iyle yeniden üret."
+    ],
+    "links": [
+      {
+        "title": "Attention Is All You Need",
+        "url": "https://arxiv.org/abs/1706.03762"
+      },
+      {
+        "title": "ViT makalesi",
+        "url": "https://arxiv.org/abs/2010.11929"
+      },
+      {
+        "title": "TinyStories",
+        "url": "https://huggingface.co/datasets/roneneldan/TinyStories"
+      }
+    ]
+  },
+  "24": {
+    "data": "Sentetik selective copy ve uzun menzilli işaret görevi. Grafik kıyası için Cora, shape ve scatter testleri için küçük sentetik grafikler.",
+    "steps": [
+      "Diyagonal SSM’de serial ve scan çıktısı/gradient paritesini kur.",
+      "Selective Mamba tarzı çekirdeği causal conv ve residual blokla birleştir.",
+      "Sequence uzunluğunu tarayıp attention ve RNN baz çizgileriyle aynı veri bütçesinde karşılaştır.",
+      "Cora’ya sıfırdan GCN ve GAT uygula, disjoint batching testini ekle."
+    ],
+    "criteria": [
+      "Serial, prefix ve chunk çıktıları belirlenen toleransla eşleşir.",
+      "Girdi değişikliği geleceği etkileyebilir, geçmiş çıktıyı etkilemez.",
+      "Tek yön/çift yön graph edge ve normalize adjacency testleri geçer.",
+      "Cora deneyi train_mask etiketlerini kullanır, test sonuçları seçimden sonra raporlanır."
+    ],
+    "report": [
+      "Sequence length × model için accuracy, throughput ve state/cache byte tablosu üret.",
+      "Vanilla PyTorch referansı ile resmî kernel ölçümlerini ayrı isimlendir.",
+      "Grafik deneyinde split, edge yönü, self loop, seed ve node accuracy belirt."
+    ],
+    "links": [
+      {
+        "title": "Mamba makalesi",
+        "url": "https://arxiv.org/abs/2312.00752"
+      },
+      {
+        "title": "GCN makalesi",
+        "url": "https://arxiv.org/abs/1609.02907"
+      },
+      {
+        "title": "GAT makalesi",
+        "url": "https://arxiv.org/abs/1710.10903"
+      },
+      {
+        "title": "Cora veri yükleme",
+        "url": "https://github.com/kimiyoung/planetoid"
+      }
+    ]
   }
 }

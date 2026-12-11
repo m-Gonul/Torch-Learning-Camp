@@ -1,10 +1,11 @@
 # Torch Learning Camp
 
-Tensor programlamadan araştırma ve sistem mühendisliğine uzanan Türkçe PyTorch çalışma alanı. Öğrenme akışı [PyTorch Lab](https://github.com/m-Gonul/pytorch-lab) projesindeki elle hesaplama, Python, NumPy, PyTorch ve vektörizasyon adımlarını temel alır.
+Python ve tensor programlamadan sıfırdan sinir ağı mimarileri kurmaya uzanan Türkçe PyTorch çalışma alanı. Öğrenme akışı [PyTorch Lab](https://github.com/m-Gonul/pytorch-lab) projesindeki elle hesaplama, Python, NumPy, PyTorch ve vektörizasyon adımlarını temel alır.
 
-- 8 aşama, 48 ünite, 240 ders başlığı ve 48 ünite projesi.
-- İlk iki aşamanın 60 dersi Python ve tensor programlamadan autograd, sinir ağı modülleri, kayıp fonksiyonları ve optimizer’lara uzanır. Derslerde API kartları, alıştırmalar, mini projeler ve ustalık sınamaları bulunur.
-- Üçüncü aşamada dataset mühendisliği, DataLoader ve eğitim döngüsü üniteleri ayrıntılı olarak işlenir.
+- İlk dört aşamada 24 ünite, 120 uygulamalı ders ve 24 ayrıntılı ünite projesi bulunur. Kalan aşamalar müfredat planı olarak listelenir.
+- İlk üç aşama Python, NumPy, tensor ve autograd temelleri ile model bileşenleri, veri hatları, eğitim döngüsü, test ve deney tekrarlanabilirliğini işler.
+- IV. aşamada CNN, ResNet, U-Net, RNN, LSTM, GRU, attention, Transformer, ViT, SSM, Mamba, GCN ve GAT mimarileri bileşenlerinden kurulur. [IV. aşamayı aç](https://m-gonul.github.io/Torch-Learning-Camp/#/mufredat/4)
+- Derslerde API kartları, 424 kod egzersizi, 803 kısa soru, mini projeler ve ustalık sınamaları bulunur.
 - Python ve NumPy kodu Pyodide ile tarayıcıda çalışır. PyTorch egzersizleri testleriyle birlikte Python dosyası veya Colab notebook’u olarak indirilebilir.
 - Egzersiz bankası, API rehberi, aralıklı tekrar, hata defteri ve kaydedilmiş kodlar öğrenme akışını destekler. İlerleme tarayıcıdaki IndexedDB’de tutulur.
 - Veri kütüphanesindeki beş küçük sentetik set CSV olarak indirilebilir. Üretim kodu ve deneylerde önerilen veri bölmeleri de aynı sayfalardadır.
@@ -20,6 +21,8 @@ python -m http.server 8000 --directory docs
 Tarayıcıda http://localhost:8000 adresini aç. Python motoru ilk çalıştırmada Pyodide dosyalarını CDN’den alır. Ders verisi `docs/data` altındaki JSON dosyalarındadır.
 
 ## GitHub Pages
+
+Site [GitHub Pages](https://m-gonul.github.io/Torch-Learning-Camp/) üzerinden yayındadır.
 
 Depoda **Settings → Pages → Build and deployment → Deploy from a branch → main → /docs** yolunu seç ve **Save** düğmesine bas. Pages bağlantısı aynı ayar sayfasında görünür. Proje alt dizininde çalışması için dosya ve sayfa bağlantıları göreli tutularak hazırlandı.
 

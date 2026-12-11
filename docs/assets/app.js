@@ -58,7 +58,7 @@ function home() {
     <section class="hero">
       <div><p class="eyebrow">Türkçe · uygulamalı PyTorch</p>
       <h1>Deneyerek öğren. <em>PyTorch ile geliştir.</em></h1>
-      <p>Tensor programlamadan model eğitimine, araştırma replikasyonundan GPU kernel’larına uzanan bir çalışma alanı.</p>
+      <p>Python ve tensor programlamadan model eğitimine ve sıfırdan sinir ağı mimarileri kurmaya uzanan bir çalışma alanı.</p>
       <div class="actions"><a class="button primary" href="${current ? `#/ders/${state.last}` : start}">${current ? "Derse devam et" : "İlk derse başla"} →</a><a class="button" href="#/mufredat">Müfredatı incele</a></div></div>
       <div class="hero-diagram" role="img" aria-label="Örnek hesaplama grafı. w 2, x 3, b 1 iken z 7, y 49 ve w gradyanı 42.">
         <div class="graph" aria-hidden="true">
@@ -76,7 +76,7 @@ function home() {
       <div class="grid">${cards.map(([number,title,lead,url,cta])=>`<a class="card" href="${url}"><span class="number">${number}</span><h3>${title}</h3><p>${lead}</p><div class="card-foot">${cta} →</div></a>`).join("")}</div>
     </section>
     <section><div class="section-title"><h2>Öğrenme yolu</h2><a href="#/mufredat">Tüm aşamalar →</a></div>
-      <div class="grid">${curriculum.stages.slice(0,3).map(([roman,title],i)=>`<a class="card" href="#/mufredat/${i+1}"><span class="number">AŞAMA ${roman}</span><h3>${title}</h3><p>Ünite ${i*6+1}–${i*6+6} · 30 ders başlığı</p></a>`).join("")}</div>
+      <div class="grid">${curriculum.stages.slice(0,4).map(([roman,title],i)=>`<a class="card" href="#/mufredat/${i+1}"><span class="number">AŞAMA ${roman}</span><h3>${title}</h3><p>Ünite ${i*6+1}–${i*6+6} · 30 uygulamalı ders</p></a>`).join("")}</div>
     </section>`;
 }
 
@@ -304,6 +304,8 @@ function detailedLesson(lesson, id) {
     ${["3.1","3.5"].includes(id) ? strideLab() : ""}
     ${id === "7.1" ? gradientLab() : ""}
     ${["12.1","12.2"].includes(id) ? optimizerLab() : ""}
+    ${id === "19.1" ? convolutionLab() : ""}
+    ${id === "22.3" ? attentionMaskLab() : ""}
     ${demo}${renderChecks("intuition")}
     <h2 id="temel" tabindex="-1">Teknik temeller</h2>
     ${lesson.sections.map(([title, body]) => `<h3>${inline(title)}</h3>${prose(body)}`).join("")}
@@ -361,6 +363,8 @@ function lessonPage(id) {
   if (main.querySelector("#stride-lab")) setupStrideLab();
   if (main.querySelector("#gradient-lab")) setupGradientLab();
   if (main.querySelector("#optimizer-lab")) setupOptimizerLab();
+  if (id === "19.1") setupConvolutionLab();
+  if (id === "22.3") setupAttentionMaskLab();
   const demo = main.querySelector("#lesson-example");
   if (demo) {
     const show = () => main.querySelector("#lesson-example-result").innerHTML = inline(lesson.intuition[Number(demo.value)][1]);
@@ -389,8 +393,15 @@ function lessonPage(id) {
 function nextLesson(id) {
   const items = curriculum.units.flatMap((item)=>item.lessons);
   const index = items.findIndex((item)=>item.id === id);
-  return [[items[index-1],"← Önceki ders"],[items[index+1],"Sonraki ders →"]].map(([item,label]) =>
-    item ? `<a class="button" href="#/ders/${item.id}">${label}</a>` : "").join("");
+  const previous = items[index-1];
+  const next = items[index+1];
+  const previousLink = previous ? `<a class="button" href="#/ders/${previous.id}">← Önceki ders</a>` : "";
+  if (!next) return previousLink;
+  if (lessons[id] && !lessons[next.id]) {
+    const unit = curriculum.units.find(item => item.lessons.some(entry => entry.id === id));
+    return previousLink + `<a class="button" href="#/mufredat/${unit.stage+1}">Aşama müfredatına dön →</a>`;
+  }
+  return previousLink + `<a class="button" href="#/ders/${next.id}">Sonraki ders →</a>`;
 }
 
 function projectPage(id) {
@@ -575,13 +586,97 @@ function labs() {
     <h2>Tensor boyutları</h2>${broadcasting()}<div class="links"><a href="#/ders/5.1">Yayınlama dersi →</a></div>
     <h2>Otomatik türev</h2>${gradientLab()}<div class="links"><a href="#/ders/7.1">Zincir kuralı dersi →</a></div>
     <h2>Optimizasyon</h2>${optimizerLab()}<div class="links"><a href="#/ders/12.2">Momentum dersi →</a></div>
+    <h2>Konvolüsyon</h2>${convolutionLab()}<div class="links"><a href="#/ders/19.1">Konvolüsyon dersi →</a></div>
+    <h2>Attention</h2>${attentionMaskLab()}<div class="links"><a href="#/ders/22.3">Attention maskeleri dersi →</a></div>
     <h2>Serbest çalışma</h2>${editor(playground,"playground")}</div>`;
   setupGather();
   setupStrideLab();
   setupBroadcasting();
   setupGradientLab();
   setupOptimizerLab();
+  setupConvolutionLab();
+  setupAttentionMaskLab();
   setupEditor(playground,"playground");
+}
+
+function convolutionLab() {
+  return `<section class="card" id="convolution-lab">
+    <h3>Konvolüsyon pencereleri</h3>
+    <p>Girdi uzunluğu 7, çekirdek [1, 0, −1]. Bir çıktı seçip hangi girdi indekslerinin kullanıldığını gör.</p>
+    <div class="controls">
+      <label>Stride <select name="stride"><option>1</option><option>2</option><option>3</option></select></label>
+      <label>Padding <select name="padding"><option>0</option><option>1</option><option>2</option></select></label>
+      <label>Dilation <select name="dilation"><option>1</option><option>2</option><option>3</option></select></label>
+      <label>Çıktı indeksi <select name="position"></select></label>
+    </div><div class="table-wrap" id="convolution-window"></div>
+    <p id="convolution-result" role="status"></p>
+  </section>`;
+}
+
+function setupConvolutionLab() {
+  const panel = main.querySelector("#convolution-lab");
+  const position = panel.querySelector('[name="position"]');
+  const signal = [1, 3, 2, 5, 1, 4, 0];
+  const kernel = [1, 0, -1];
+
+  function update() {
+    const stride = Number(panel.querySelector('[name="stride"]').value);
+    const padding = Number(panel.querySelector('[name="padding"]').value);
+    const dilation = Number(panel.querySelector('[name="dilation"]').value);
+    const field = dilation * (kernel.length - 1) + 1;
+    const size = Math.floor((signal.length + 2 * padding - field) / stride) + 1;
+    const selected = Math.min(Number(position.value), size - 1);
+    position.innerHTML = Array.from({length: size}, (_, index) => `<option>${index}</option>`).join("");
+    position.value = String(selected);
+
+    const indices = kernel.map((_, index) => selected * stride - padding + index * dilation);
+    const values = indices.map(index => signal[index] ?? 0);
+    const product = values.reduce((sum, value, index) => sum + value * kernel[index], 0);
+    panel.querySelector("#convolution-window").innerHTML = `
+      <table aria-label="Seçilen konvolüsyon penceresi">
+        <tr><th scope="row">Girdi indeksi</th>${indices.map(index => `<td>${index}</td>`).join("")}</tr>
+        <tr><th scope="row">Girdi değeri</th>${values.map(value => `<td>${value}</td>`).join("")}</tr>
+        <tr><th scope="row">Ağırlık</th>${kernel.map(value => `<td>${value}</td>`).join("")}</tr>
+      </table>`;
+    panel.querySelector("#convolution-result").textContent =
+      `Etkin genişlik ${field}, çıktı uzunluğu ${size}. y[${selected}] = ${product}.`;
+  }
+
+  panel.addEventListener("change", update);
+  update();
+}
+
+function attentionMaskLab() {
+  return `<section class="card" id="attention-mask-lab">
+    <h3>Causal attention ve KV cache</h3>
+    <p>Üç yeni query, cache’teki geçmiş key’ler ve aynı chunk içindeki key’lerle eşleşir.</p>
+    <div class="controls">
+      <label>Geçmiş token <select name="past"><option>0</option><option>1</option><option>2</option><option>3</option></select></label>
+      <label>Son padding key <select name="padding-keys"><option>0</option><option>1</option><option>2</option></select></label>
+    </div><div class="table-wrap" id="attention-permissions"></div>
+    <p id="attention-mask-result" role="status"></p>
+  </section>`;
+}
+
+function setupAttentionMaskLab() {
+  const panel = main.querySelector("#attention-mask-lab");
+  function update() {
+    const past = Number(panel.querySelector('[name="past"]').value);
+    const padding = Number(panel.querySelector('[name="padding-keys"]').value);
+    const queryCount = 3;
+    const keys = Array.from({length: past + queryCount}, (_, key) => key);
+    const queries = keys.slice(past);
+    panel.querySelector("#attention-permissions").innerHTML = `
+      <table aria-label="Query ve key izin matrisi">
+        <thead><tr><th scope="col">Query</th>${keys.map(key => `<th scope="col">K${key}</th>`).join("")}</tr></thead>
+        <tbody>${queries.map(query => `<tr><th scope="row">Q${query}</th>${keys.map(key =>
+          `<td>${key >= keys.length - padding ? "Pad" : key <= query ? "Açık" : "Gelecek"}</td>`).join("")}</tr>`).join("")}</tbody>
+      </table>`;
+    panel.querySelector("#attention-mask-result").textContent =
+      `Bool izin maskesi, ${queryCount} × ${keys.length}. Açık hücreler SDPA için True değerini alır.`;
+  }
+  panel.addEventListener("change", update);
+  update();
 }
 
 const strideExamples = [

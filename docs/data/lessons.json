@@ -22894,5 +22894,1924 @@
       }
     ],
     "review": "Uygulamayı yardım almadan tekrar yaz. Elle hesapladığın küçük örneği, referans çıktıyı ve bir sınır durumu sınamasını birlikte kaydet."
+  },
+  "23.1": {
+    "title": "Positional embeddings, sinusoidal encoding, RoPE ve ALiBi",
+    "lead": "Aynı token dizisini farklı sıraya koy. Positional bilgi olmadan self-attention’ın sıralama bilgisini nasıl gördüğünü test et ve dört konum yöntemini kıyasla.",
+    "goals": [
+      "Learned, sinusoidal, RoPE ve ALiBi’yi ayrı veri yollarında konumlandır.",
+      "RoPE çift rotasyonunu kodla.",
+      "Decode offset ve uzunluk extrapolation sınırlarını test et."
+    ],
+    "prior": [
+      "21.1",
+      "22.3"
+    ],
+    "refresh": "Token permütasyonu aynı permütasyona uğramış çıktılar üretir.",
+    "scenario": "Aynı token dizisini farklı sıraya koy. Positional bilgi olmadan self-attention’ın sıralama bilgisini nasıl gördüğünü test et ve dört konum yöntemini kıyasla.",
+    "intuition": [
+      [
+        "Maskesiz, konumsuz self-attention",
+        "Token permütasyonu aynı permütasyona uğramış çıktılar üretir."
+      ],
+      [
+        "RoPE",
+        "Q ve K’nin iki boyutlu çiftleri konuma bağlı açılarla döner."
+      ]
+    ],
+    "sections": [
+      [
+        "Toplamsal yöntemler",
+        "Learned tablo E[pos] veya sabit sinusoidal P[pos] token embedding’ine eklenir. Learned tablo eğitimde ayrılan uzunluğa bağlıdır. Sinusoidal için P[p,2i]=sin(p/10000^(2i/d)) ve tek eksen cos."
+      ],
+      [
+        "RoPE",
+        "Sorgu ve anahtarın son eksenindeki çiftleri [x cosθ−y sinθ, x sinθ+y cosθ] ile döndür. Aynı frekans düzeni altında dot product konum farkına bağlı bir dönüşüm içerir. V’ye uygulanması standart değildir."
+      ],
+      [
+        "ALiBi",
+        "Causal attention logits’ine head’e özgü eğim ile −m_h(i−j) bias ekler, j≤i. Pozisyonu embedding’den çok score terimi üzerinden taşır."
+      ],
+      [
+        "Pozisyon ölçümü",
+        "Önce küçük dizide parite, ardından training’de görülmeyen uzunluklarda test. Mutlak offset, KV cache, pad ve BOS/EOS pozisyonlarını aynı indeks sözleşmesiyle üret."
+      ]
+    ],
+    "api": [
+      {
+        "name": "torch.sin ve torch.cos",
+        "signature": "torch.sin(input), torch.cos(input)",
+        "contract": "Çift rotasyon için radyan trigonometrisi.",
+        "example": "import torch\np=torch.tensor([0.,torch.pi/2])\nassert torch.allclose(p.sin(),torch.tensor([0.,1.]),atol=1e-6)",
+        "edge": "Broadcast eksenlerini token, çift ve head olarak ayır.",
+        "alternatives": "İki eksenli referans için açık rotasyon matrisi.",
+        "url": "https://docs.pytorch.org/docs/stable/generated/torch.sin.html",
+        "depth": "D1–D4"
+      }
+    ],
+    "questions": [
+      {
+        "phase": "intuition",
+        "level": "E1",
+        "type": "single",
+        "prompt": "Learned positional tablo nereye eklenir?",
+        "answer": "1",
+        "explain": "İlk temsilin konum bilgisi olur.",
+        "options": [
+          "Loss’a",
+          "Token embedding’e",
+          "K/V cache byte sayısına"
+        ]
+      },
+      {
+        "phase": "guided",
+        "level": "E2",
+        "type": "single",
+        "prompt": "ALiBi hangi noktaya etki eder?",
+        "answer": "1",
+        "explain": "Head bazlı uzaklık bias’ı.",
+        "options": [
+          "V projeksiyonu",
+          "Attention logit’i",
+          "Son sınıf sayısı"
+        ]
+      },
+      {
+        "phase": "independent",
+        "level": "E3",
+        "type": "single",
+        "prompt": "RoPE’nin çift normuna etkisi?",
+        "answer": "1",
+        "explain": "Ortogonal düzlem rotasyonu.",
+        "options": [
+          "Daima küçültür",
+          "Korur",
+          "Daima büyütür"
+        ]
+      },
+      {
+        "phase": "debug",
+        "level": "E3",
+        "type": "single",
+        "prompt": "Cached decode her adım pos 0 kullanıyor. Ne yapılır?",
+        "answer": "1",
+        "explain": "Her adım gerçek konumunu kullanmalı.",
+        "options": [
+          "Dtype değiştir",
+          "Mutlak token offset’ini geçir",
+          "V’yi döndür"
+        ]
+      },
+      {
+        "phase": "mastery",
+        "level": "E4",
+        "type": "single",
+        "prompt": "Sabit sinüs tablosu uzun sequence başarısını garanti eder mi?",
+        "answer": "1",
+        "explain": "Temsil hesaplanabilse de model performansı ayrıca incelenir.",
+        "options": [
+          "Evet",
+          "Ölçüm gerekir",
+          "Yalnız CPU’da"
+        ]
+      }
+    ],
+    "exercises": [
+      {
+        "phase": "micro",
+        "level": "E1",
+        "engine": "python",
+        "title": "Boyut ve indeks alıştırması",
+        "prompt": "Causal ALiBi skor düzeltmesini hesapla.",
+        "starter": "def alibi_bias(i,j,slope):\n    raise NotImplementedError\n",
+        "solution": "def alibi_bias(i,j,slope):\n    return -slope*(i-j) if j<=i else float(\"-inf\")\n",
+        "tests": "assert alibi_bias(4,1,.25)==-.75\nassert alibi_bias(4,5,.25)==float(\"-inf\")\n",
+        "hints": [
+          "Daha eski key, pozitif slope altında daha büyük ceza alır."
+        ]
+      },
+      {
+        "phase": "independent",
+        "level": "E3",
+        "engine": "torch",
+        "title": "RoPE çift rotasyonu",
+        "prompt": "x son ekseni 2×P, angles x[...,::2] ile broadcast edilebilir. Interleaved çift düzeni kullan.",
+        "starter": "import torch\ndef rotate_pairs(x,angles):\n    raise NotImplementedError\n",
+        "solution": "import torch\ndef rotate_pairs(x,angles):\n    a,b=x[...,0::2],x[...,1::2]\n    c,s=angles.cos(),angles.sin()\n    return torch.stack((a*c-b*s,a*s+b*c),dim=-1).flatten(-2)\n",
+        "tests": "x=torch.tensor([[1.,0.,0.,1.],[2.,1.,-3.,4.]])\na=torch.tensor([[torch.pi/2,torch.pi/2],[.3,.7]])\ny=rotate_pairs(x,a)\nassert torch.allclose(y[0],torch.tensor([0.,1.,-1.,0.]),atol=1e-6)\nassert torch.allclose(y.norm(dim=-1),x.norm(dim=-1))\nassert torch.allclose(rotate_pairs(y,-a),x,atol=1e-6)\n",
+        "hints": [
+          "Çiftleri stack sonrası ilk x,y sırasıyla flatten et."
+        ]
+      },
+      {
+        "phase": "debug",
+        "level": "E3",
+        "engine": "torch",
+        "title": "Hata ayıklama · RoPE çift rotasyonu",
+        "prompt": "Half-split ile interleaved çift düzeni karışmış. Çıktı sırasını düzelt.",
+        "starter": "import torch\ndef rotate_pairs(x,angles):\n    a,b=x[...,0::2],x[...,1::2]\n    c,s=angles.cos(),angles.sin()\n    return torch.cat((a*c-b*s,a*s+b*c),dim=-1)\n",
+        "solution": "import torch\ndef rotate_pairs(x,angles):\n    a,b=x[...,0::2],x[...,1::2]\n    c,s=angles.cos(),angles.sin()\n    return torch.stack((a*c-b*s,a*s+b*c),dim=-1).flatten(-2)\n",
+        "tests": "x=torch.tensor([[1.,0.,0.,1.],[2.,1.,-3.,4.]])\na=torch.tensor([[torch.pi/2,torch.pi/2],[.3,.7]])\ny=rotate_pairs(x,a)\nassert torch.allclose(y[0],torch.tensor([0.,1.,-1.,0.]),atol=1e-6)\nassert torch.allclose(y.norm(dim=-1),x.norm(dim=-1))\nassert torch.allclose(rotate_pairs(y,-a),x,atol=1e-6)\n",
+        "hints": [
+          "Çiftleri stack sonrası ilk x,y sırasıyla flatten et."
+        ]
+      }
+    ],
+    "project": "Konum şeması ablation",
+    "tasks": [
+      "Aynı küçük attention modeline learned ve sinusoidal ekle.",
+      "RoPE ve ALiBi’yi QK/score aşamasında bağla.",
+      "Eğitim uzunluğu ve iki daha uzun uzunlukta hata ve cache eşleşmesi ölç."
+    ],
+    "engineering": [
+      "Karşılaştırma sırasında tokenizer, training token bütçesi ve veri kaynağını ortak tut.",
+      "Pozisyon state’ini cache ile birlikte kaydet."
+    ],
+    "takeaways": [
+      "Konum bilgisi embedding, Q/K veya logit üzerinde taşınabilir.",
+      "Eğitim dışı uzunluğu deneyle raporla."
+    ],
+    "references": [
+      {
+        "title": "Transformer sinusoidal konum",
+        "url": "https://arxiv.org/abs/1706.03762"
+      },
+      {
+        "title": "RoFormer",
+        "url": "https://arxiv.org/abs/2104.09864"
+      },
+      {
+        "title": "ALiBi",
+        "url": "https://arxiv.org/abs/2108.12409"
+      }
+    ],
+    "review": "Uygulamayı yardım almadan tekrar yaz. Elle hesapladığın küçük örneği, referans çıktıyı ve bir sınır durumu sınamasını birlikte kaydet."
+  },
+  "23.2": {
+    "title": "Transformer encoder, decoder ve encoder–decoder",
+    "lead": "Bir metin sınıflandırıcı ve bir decoder-only dil modeli için aynı attention arayüzünden farklı bloklar kur. Encoder-decoder akışında cross-attention ekle.",
+    "goals": [
+      "Encoder, decoder-only ve encoder-decoder bloklarını karşılaştır.",
+      "Residual self-attention ve FFN akışını yaz.",
+      "Causal maske ve encoder padding’i farklı yollara uygula."
+    ],
+    "prior": [
+      "22.3",
+      "22.5",
+      "23.1"
+    ],
+    "refresh": "İzin verilen giriş tokenları birbirini iki yönlü görebilir.",
+    "scenario": "Bir metin sınıflandırıcı ve bir decoder-only dil modeli için aynı attention arayüzünden farklı bloklar kur. Encoder-decoder akışında cross-attention ekle.",
+    "intuition": [
+      [
+        "Encoder self-attention",
+        "İzin verilen giriş tokenları birbirini iki yönlü görebilir."
+      ],
+      [
+        "Decoder self-attention",
+        "Causal kuralda gelecek token maskelenir."
+      ]
+    ],
+    "sections": [
+      [
+        "Encoder",
+        "Token ve pozisyon temsilinden bidirectional self-attention, per-token FFN, residual ve norm blokları üretir. Sınıflandırmada CLS veya maskeli mean pooling kullanılabilir."
+      ],
+      [
+        "Decoder-only",
+        "Causal self-attention blokları geçmişten gelecek hedefi tahmin eder. Embedding [B,L,D], unembedding [B,L,Vocab]. Eğitim x/y bir adım kaydırılır."
+      ],
+      [
+        "Encoder-decoder",
+        "Encoder bellek üretir. Decoder önce causal self-attention, sonra Q=decoder, K/V=encoder olan cross-attention ve FFN kullanır. Cross mask encoder key padding’ine bakar."
+      ],
+      [
+        "Uygulama sırası",
+        "Önce tek blok, ardından listeden katmanlar. Residual boyut D sabit kalır. Dropout mode ve maske bağımsız test edilir. Output logits için softmax’ı CrossEntropyLoss öncesinde çağırma."
+      ]
+    ],
+    "api": [
+      {
+        "name": "torch.nn.ModuleList",
+        "signature": "ModuleList(modules=None)",
+        "contract": "Tekrarlanan blokları kayıtlı PyTorch alt modülleri olarak saklar.",
+        "example": "import torch\nm=torch.nn.ModuleList([torch.nn.Linear(4,4) for _ in range(2)])\nassert len(list(m.parameters()))==4",
+        "edge": "Forward sırasında katman çağrı sırasını açıkça yaz.",
+        "alternatives": "Basit tek-girdi dizileri için Sequential.",
+        "url": "https://docs.pytorch.org/docs/stable/generated/torch.nn.ModuleList.html",
+        "depth": "D1–D4"
+      }
+    ],
+    "questions": [
+      {
+        "phase": "intuition",
+        "level": "E1",
+        "type": "single",
+        "prompt": "Encoder self-attention’ın varsayılan bağlamı?",
+        "answer": "1",
+        "explain": "Task ve padding maskesi uygun tokenları bırakır.",
+        "options": [
+          "Sadece geçmiş",
+          "İki yönlü",
+          "Hiç token yok"
+        ]
+      },
+      {
+        "phase": "guided",
+        "level": "E2",
+        "type": "single",
+        "prompt": "Encoder-decoder cross attention K/V kaynağı?",
+        "answer": "1",
+        "explain": "Decoder Q ile encoder içeriğini çağırır.",
+        "options": [
+          "Decoder katmanı",
+          "Encoder belleği",
+          "FFN bias"
+        ]
+      },
+      {
+        "phase": "independent",
+        "level": "E3",
+        "type": "single",
+        "prompt": "Residual toplama için D?",
+        "answer": "1",
+        "explain": "Ana dal D model boyutuna döner.",
+        "options": [
+          "D×2 olmalı",
+          "Aynı olmalı",
+          "Sıfır olmalı"
+        ]
+      },
+      {
+        "phase": "debug",
+        "level": "E3",
+        "type": "single",
+        "prompt": "Gelecek token değişimi decoder prefix’i etkiliyor. Neyi sınarsın?",
+        "answer": "1",
+        "explain": "Maskesiz self-attention geleceği okuyabilir.",
+        "options": [
+          "Adam beta",
+          "Causal/prefix invariance",
+          "Vocab sırası"
+        ]
+      },
+      {
+        "phase": "mastery",
+        "level": "E4",
+        "type": "single",
+        "prompt": "Batch-first LM logits boyutu?",
+        "answer": "1",
+        "explain": "Her token için vocab skorları.",
+        "options": [
+          "B,V,L",
+          "B,L,V",
+          "B,L,Dk"
+        ]
+      }
+    ],
+    "exercises": [
+      {
+        "phase": "micro",
+        "level": "E1",
+        "engine": "python",
+        "title": "Boyut ve indeks alıştırması",
+        "prompt": "Decoder’ın square bool izin maskesini üret.",
+        "starter": "def causal_rows(n):\n    raise NotImplementedError\n",
+        "solution": "def causal_rows(n):\n    return [[j<=i for j in range(n)] for i in range(n)]\n",
+        "tests": "assert causal_rows(3)==[[True,False,False],[True,True,False],[True,True,True]]\n",
+        "hints": [
+          "Her satır onun sorgu zamanıdır."
+        ]
+      },
+      {
+        "phase": "independent",
+        "level": "E3",
+        "engine": "torch",
+        "title": "Decoder self-attention akışı",
+        "prompt": "x [B,L,D], hazır qkv(x) [B,L,3D] ve out_proj verilmiş. Tek head, causal, residual eklenecek.",
+        "starter": "import torch\ndef decoder_attn(x,qkv,out_proj):\n    raise NotImplementedError\n",
+        "solution": "import torch\ndef decoder_attn(x,qkv,out_proj):\n    q,k,v=qkv(x).chunk(3,dim=-1)\n    y=torch.nn.functional.scaled_dot_product_attention(q[:,None],k[:,None],v[:,None],is_causal=True,dropout_p=0.0)\n    return x+out_proj(y[:,0])\n",
+        "tests": "torch.manual_seed(1)\nx=torch.randn(2,6,8)\nproj=torch.nn.Linear(8,24)\ncout=torch.nn.Linear(8,8)\ny=x.clone()\ny[:,3:]+=5\na=decoder_attn(x,proj,cout)\nassert a.shape==x.shape\nassert torch.allclose(a[:,:3],decoder_attn(y,proj,cout)[:,:3],atol=1e-6)\n",
+        "hints": [
+          "SDPA’ya batch ve head eksenini açıkça ver."
+        ]
+      },
+      {
+        "phase": "debug",
+        "level": "E3",
+        "engine": "torch",
+        "title": "Hata ayıklama · Decoder self-attention akışı",
+        "prompt": "Değişen suffix ilk üç residual çıktıyı etkiliyor. Maske sözleşmesini düzelt.",
+        "starter": "import torch\ndef decoder_attn(x,qkv,out_proj):\n    q,k,v=qkv(x).chunk(3,dim=-1)\n    y=torch.nn.functional.scaled_dot_product_attention(q[:,None],k[:,None],v[:,None],is_causal=False,dropout_p=0.0)\n    return x+out_proj(y[:,0])\n",
+        "solution": "import torch\ndef decoder_attn(x,qkv,out_proj):\n    q,k,v=qkv(x).chunk(3,dim=-1)\n    y=torch.nn.functional.scaled_dot_product_attention(q[:,None],k[:,None],v[:,None],is_causal=True,dropout_p=0.0)\n    return x+out_proj(y[:,0])\n",
+        "tests": "torch.manual_seed(1)\nx=torch.randn(2,6,8)\nproj=torch.nn.Linear(8,24)\ncout=torch.nn.Linear(8,8)\ny=x.clone()\ny[:,3:]+=5\na=decoder_attn(x,proj,cout)\nassert a.shape==x.shape\nassert torch.allclose(a[:,:3],decoder_attn(y,proj,cout)[:,:3],atol=1e-6)\n",
+        "hints": [
+          "SDPA’ya batch ve head eksenini açıkça ver."
+        ]
+      }
+    ],
+    "project": "Bir bloktan Transformer",
+    "tasks": [
+      "Tek encoder ve tek causal decoder bloğu yaz.",
+      "Decoder’a encoder belleği ile cross katmanı ekle.",
+      "Encoder pad değişimi ve decoder prefix invariance testleri kur."
+    ],
+    "engineering": [
+      "Başlangıçta küçük float64 tensör ile bileşen parity yap.",
+      "ModuleList ile kayıtlı parametreleri optimizer’a ver."
+    ],
+    "takeaways": [
+      "Decoder-only ve encoder-decoder farklı attention yolları içerir.",
+      "Task mask ve residual şekli ayrı kontrollerdir."
+    ],
+    "references": [
+      {
+        "title": "Attention Is All You Need",
+        "url": "https://arxiv.org/abs/1706.03762"
+      },
+      {
+        "title": "SDPA",
+        "url": "https://docs.pytorch.org/docs/stable/generated/torch.nn.functional.scaled_dot_product_attention.html"
+      }
+    ],
+    "review": "Uygulamayı yardım almadan tekrar yaz. Elle hesapladığın küçük örneği, referans çıktıyı ve bir sınır durumu sınamasını birlikte kaydet."
+  },
+  "23.3": {
+    "title": "Pre-norm, post-norm, residual streams ve FFN variants",
+    "lead": "Bir Transformer bloğunun norm konumunu ve FFN yapısını değiştir. Derinlik, ilk katman gradient’i ve parametre sayısı üzerinde gözlemler yap.",
+    "goals": [
+      "Pre-norm ve post-norm denklemlerini yaz.",
+      "GELU ve gated FFN yollarını uygula.",
+      "Parametre ve aktivasyon maliyetlerini raporla."
+    ],
+    "prior": [
+      "9.3",
+      "10.2",
+      "23.2"
+    ],
+    "refresh": "Residual kimlik yolundan doğrudan katkı taşır.",
+    "scenario": "Bir Transformer bloğunun norm konumunu ve FFN yapısını değiştir. Derinlik, ilk katman gradient’i ve parametre sayısı üzerinde gözlemler yap.",
+    "intuition": [
+      [
+        "Pre-norm",
+        "Residual kimlik yolundan doğrudan katkı taşır."
+      ],
+      [
+        "Post-norm",
+        "Toplam çıkış daha sonra normalize edilir."
+      ]
+    ],
+    "sections": [
+      [
+        "Düzen",
+        "Pre-norm x←x+F(Norm(x)); post-norm x←Norm(x+F(x)). Transformer genellikle attention ve FFN için ayrı normlar kullanır. Pre-norm stack sonunda ek bir final norm yaygındır."
+      ],
+      [
+        "LayerNorm ve RMSNorm",
+        "LayerNorm ortalamayı çıkarır ve varyansa göre ölçekler. RMSNorm ortalamayı çıkarmadan RMS ile ölçekler. eps, dtype ve normlanan ekseni belirgin tut."
+      ],
+      [
+        "FFN",
+        "Örnek ve token bağımsız D→Dff→D. GELU lineer dönüşümler arasındadır. SwiGLU’da a=W_a x, g=W_g x, çıkış W_out(a⊙SiLU(g)). Dff eşitse gated modelin parametresi daha fazladır."
+      ],
+      [
+        "Stabilite",
+        "Derinlik, dropout, initialization ve optimizer sabitken norm konumunu değiştir. Derin model kıyasından önce iki bloklu forward/gradient testleri kur."
+      ]
+    ],
+    "api": [
+      {
+        "name": "torch.nn.functional.silu",
+        "signature": "silu(input,inplace=False)",
+        "contract": "x×sigmoid(x) aktivasyonu.",
+        "example": "import torch\nx=torch.tensor([-1.,0.,2.])\nassert torch.allclose(torch.nn.functional.silu(x),x*x.sigmoid())",
+        "edge": "Gated blokta SiLU gate projeksiyonuna uygulanır.",
+        "alternatives": "GELU FFN’de tek geniş projeksiyon yeterlidir.",
+        "url": "https://docs.pytorch.org/docs/stable/generated/torch.nn.functional.silu.html",
+        "depth": "D1–D4"
+      }
+    ],
+    "questions": [
+      {
+        "phase": "intuition",
+        "level": "E1",
+        "type": "single",
+        "prompt": "Pre-norm nerede?",
+        "answer": "1",
+        "explain": "x+F(Norm(x)).",
+        "options": [
+          "Residual toplamından sonra",
+          "Alt katmanın girdisinde",
+          "Loss’ta"
+        ]
+      },
+      {
+        "phase": "guided",
+        "level": "E2",
+        "type": "single",
+        "prompt": "SwiGLU’da gate hangi nonlinearity?",
+        "answer": "1",
+        "explain": "Gate silu(g) ile değer dalını çarpar.",
+        "options": [
+          "ReLU zorunlu",
+          "SiLU",
+          "Softmax"
+        ]
+      },
+      {
+        "phase": "independent",
+        "level": "E3",
+        "type": "single",
+        "prompt": "Aynı Dff ile gated FFN ağırlıkları?",
+        "answer": "1",
+        "explain": "Üç projeksiyon; klasik FFN iki.",
+        "options": [
+          "Tam eşit",
+          "Daha fazla",
+          "Yalnız bias farkı"
+        ]
+      },
+      {
+        "phase": "debug",
+        "level": "E3",
+        "type": "single",
+        "prompt": "Pre-norm modelde norm(x+F(x)) var. Nedir?",
+        "answer": "1",
+        "explain": "Norm en sonda.",
+        "options": [
+          "Pre-norm doğru",
+          "Post-norm denklemidir",
+          "RMS ile eşdeğer"
+        ]
+      },
+      {
+        "phase": "mastery",
+        "level": "E4",
+        "type": "single",
+        "prompt": "Norm karşılaştırmasında hangisini sabit tut?",
+        "answer": "1",
+        "explain": "Değişiklik izole edilmeli.",
+        "options": [
+          "Hiçbiri",
+          "Derinlik ve eğitim ayarları",
+          "Sonuç metrikleri"
+        ]
+      }
+    ],
+    "exercises": [
+      {
+        "phase": "micro",
+        "level": "E1",
+        "engine": "python",
+        "title": "Boyut ve indeks alıştırması",
+        "prompt": "Bias hariç FFN parametre sayısını say.",
+        "starter": "def ffn_weights(d,h,gated):\n    raise NotImplementedError\n",
+        "solution": "def ffn_weights(d,h,gated):\n    return d*h*(3 if gated else 2)\n",
+        "tests": "assert ffn_weights(8,32,False)==512\nassert ffn_weights(8,32,True)==768\n",
+        "hints": [
+          "Gated yapıda iki up projection, bir down projection bulunur."
+        ]
+      },
+      {
+        "phase": "independent",
+        "level": "E3",
+        "engine": "torch",
+        "title": "Pre-norm SwiGLU residual",
+        "prompt": "x ile norm, value_proj, gate_proj, down modülleri verilir. Pre-norm SwiGLU ve residual döndür.",
+        "starter": "import torch\ndef swiglu_block(x,norm,value_proj,gate_proj,down):\n    raise NotImplementedError\n",
+        "solution": "import torch\ndef swiglu_block(x,norm,value_proj,gate_proj,down):\n    z=norm(x)\n    gate=torch.nn.functional.silu(gate_proj(z))\n    return x+down(value_proj(z)*gate)\n",
+        "tests": "x=torch.randn(2,5,4,requires_grad=True)\nn=torch.nn.LayerNorm(4)\nv=torch.nn.Linear(4,7)\ng=torch.nn.Linear(4,7)\nd=torch.nn.Linear(7,4)\ny=swiglu_block(x,n,v,g,d)\nassert torch.allclose(y,x+d(v(n(x))*torch.nn.functional.silu(g(n(x)))))\ny.square().sum().backward()\nassert torch.isfinite(x.grad).all()\n",
+        "hints": [
+          "Nereye norm uygulandığı blokun residual denkleminden okunur."
+        ]
+      },
+      {
+        "phase": "debug",
+        "level": "E3",
+        "engine": "torch",
+        "title": "Hata ayıklama · Pre-norm SwiGLU residual",
+        "prompt": "Post-norm yazılmış bloğu pre-norm sözleşmesine getir.",
+        "starter": "import torch\ndef swiglu_block(x,norm,value_proj,gate_proj,down):\n    return norm(x+down(value_proj(x)*torch.nn.functional.silu(gate_proj(x))))\n",
+        "solution": "import torch\ndef swiglu_block(x,norm,value_proj,gate_proj,down):\n    z=norm(x)\n    gate=torch.nn.functional.silu(gate_proj(z))\n    return x+down(value_proj(z)*gate)\n",
+        "tests": "x=torch.randn(2,5,4,requires_grad=True)\nn=torch.nn.LayerNorm(4)\nv=torch.nn.Linear(4,7)\ng=torch.nn.Linear(4,7)\nd=torch.nn.Linear(7,4)\ny=swiglu_block(x,n,v,g,d)\nassert torch.allclose(y,x+d(v(n(x))*torch.nn.functional.silu(g(n(x)))))\ny.square().sum().backward()\nassert torch.isfinite(x.grad).all()\n",
+        "hints": [
+          "Nereye norm uygulandığı blokun residual denkleminden okunur."
+        ]
+      }
+    ],
+    "project": "Derinlik ve norm ablation",
+    "tasks": [
+      "Pre/post norm bloklarını aynı initialization dağılımıyla kur.",
+      "GELU ve SwiGLU için parametre sayısını yakınlaştır.",
+      "İlk ve son blok gradient normları ile validasyon loss’u kaydet."
+    ],
+    "engineering": [
+      "Model mode ve dropout aynı koşullarda karşılaştırılır.",
+      "Final norm kullanımını checkpoint config’ine yaz."
+    ],
+    "takeaways": [
+      "Norm yeri residual yolun türevini değiştirir.",
+      "Gated FFN ayrı değer ve gate projeksiyonları kurar."
+    ],
+    "references": [
+      {
+        "title": "Transformer orijinal blok",
+        "url": "https://arxiv.org/abs/1706.03762"
+      },
+      {
+        "title": "Pre/Post LayerNorm analizi",
+        "url": "https://arxiv.org/abs/2002.04745"
+      },
+      {
+        "title": "GLU varyantları",
+        "url": "https://arxiv.org/abs/2002.05202"
+      }
+    ],
+    "review": "Uygulamayı yardım almadan tekrar yaz. Elle hesapladığın küçük örneği, referans çıktıyı ve bir sınır durumu sınamasını birlikte kaydet."
+  },
+  "23.4": {
+    "title": "Vision Transformer, patch embeddings ve classification tokens",
+    "lead": "Görüntüyü düzenli patch tokenlarına çevir. Boyut değiştiğinde patch sayısı, positional tablo ve attention belleği üzerindeki etkiyi ölç.",
+    "goals": [
+      "Patchify, projection ve CLS token arayüzünü yaz.",
+      "Conv2d stride=P ve unfold tabanlı projection paritesini sına.",
+      "Çözünürlük değişiminin bellek ve konum etkisini hesapla."
+    ],
+    "prior": [
+      "19.2",
+      "22.4",
+      "23.2"
+    ],
+    "refresh": "8×8=64 patch, CLS ile 65 token.",
+    "scenario": "Görüntüyü düzenli patch tokenlarına çevir. Boyut değiştiğinde patch sayısı, positional tablo ve attention belleği üzerindeki etkiyi ölç.",
+    "intuition": [
+      [
+        "32×32, patch 4",
+        "8×8=64 patch, CLS ile 65 token."
+      ],
+      [
+        "Patch 4→2",
+        "Her uzamsal yönde iki kat token, toplam yaklaşık dört kat."
+      ]
+    ],
+    "sections": [
+      [
+        "Patch embedding",
+        "C giriş kanalı ve P×P patch için düzleştirilmiş vektör C·P². Linear(E) ile [B,N,E]. Kernel P ve stride P Conv2d eşdeğer ağırlıkla aynı projection yapar."
+      ],
+      [
+        "Dizi",
+        "[B,E,Hp,Wp] → flatten uzamsal → [B,Hp×Wp,E]. Öğrenilebilir CLS [1,1,E] batch boyunca genişletilir. Positional tablo giriş dizi uzunluğuna eşleşir."
+      ],
+      [
+        "Çözünürlük",
+        "Patch’e bölünemeyen görüntüyü explicit crop/pad ile ele al. Positional ağı yeniden kullanırken CLS ayrılır, patch konumları 2B grid’de interpolate edilir."
+      ],
+      [
+        "Eğitim",
+        "ViT düşük veri rejiminde augmentation ve regularization’a hassas olabilir. CIFAR-10 için küçük patch, derinlik ve d_model seç. Eğitim bütçesini CNN baseline ile raporla."
+      ]
+    ],
+    "api": [
+      {
+        "name": "torch.nn.Conv2d patch projection",
+        "signature": "Conv2d(C,E,kernel_size=P,stride=P)",
+        "contract": "Örtüşmeyen patch’leri aynı lineer haritadan geçirir.",
+        "example": "import torch\nx=torch.zeros(2,3,16,24)\ny=torch.nn.Conv2d(3,8,4,stride=4)(x)\nassert y.flatten(2).transpose(1,2).shape==(2,24,8)",
+        "edge": "Bölünemeyen kenarlar default valid davranışta kesilir.",
+        "alternatives": "F.unfold ve nn.Linear ile ağırlık eşleştir.",
+        "url": "https://docs.pytorch.org/docs/stable/generated/torch.nn.Conv2d.html",
+        "depth": "D1–D4"
+      }
+    ],
+    "questions": [
+      {
+        "phase": "intuition",
+        "level": "E1",
+        "type": "single",
+        "prompt": "Patch sayısı H=W=32,P=4 için?",
+        "answer": "1",
+        "explain": "8×8 grid.",
+        "options": [
+          "8",
+          "64",
+          "256"
+        ]
+      },
+      {
+        "phase": "guided",
+        "level": "E2",
+        "type": "single",
+        "prompt": "CLS dahil dizi boyu?",
+        "answer": "1",
+        "explain": "Bir öğrenilebilir token eklenir.",
+        "options": [
+          "64",
+          "65",
+          "66"
+        ]
+      },
+      {
+        "phase": "independent",
+        "level": "E3",
+        "type": "single",
+        "prompt": "Patch conv stride kaç?",
+        "answer": "1",
+        "explain": "Örtüşmeyen patch ayrımı.",
+        "options": [
+          "1",
+          "P",
+          "Dmodel"
+        ]
+      },
+      {
+        "phase": "debug",
+        "level": "E3",
+        "type": "single",
+        "prompt": "Farklı çözünürlükte pos tablo uyuşmuyor. Ne ayrılır?",
+        "answer": "1",
+        "explain": "CLS ayrı, grid 2B işlenir.",
+        "options": [
+          "RGB kanal",
+          "CLS ve patch grid pozisyonları",
+          "Batch norm"
+        ]
+      },
+      {
+        "phase": "mastery",
+        "level": "E4",
+        "type": "single",
+        "prompt": "Patch boyutu yarıya inerse naif attention score alanı yaklaşık?",
+        "answer": "1",
+        "explain": "Token sayısı yaklaşık 4×, karesi 16×.",
+        "options": [
+          "4×",
+          "16×",
+          "2×"
+        ]
+      }
+    ],
+    "exercises": [
+      {
+        "phase": "micro",
+        "level": "E1",
+        "engine": "python",
+        "title": "Boyut ve indeks alıştırması",
+        "prompt": "Bölünebilir girişte patch ve CLS token sayısını hesapla.",
+        "starter": "def token_count(h,w,p,cls):\n    raise NotImplementedError\n",
+        "solution": "def token_count(h,w,p,cls):\n    if h%p or w%p:\n        raise ValueError(\"non-divisible shape\")\n    return (h//p)*(w//p)+int(cls)\n",
+        "tests": "assert token_count(32,32,4,True)==65\nassert token_count(16,24,4,False)==24\n",
+        "hints": [
+          "Kare olmayan H,W değerlerini ayrı çarp."
+        ]
+      },
+      {
+        "phase": "independent",
+        "level": "E3",
+        "engine": "torch",
+        "title": "Patch projection paritesi",
+        "prompt": "x NCHW, Conv2d proj P×P kernel/stride P, cls [1,1,E]. F.unfold+linear ile [B,1+N,E] üret.",
+        "starter": "import torch\ndef vit_tokens(x,proj,cls):\n    raise NotImplementedError\n",
+        "solution": "import torch\ndef vit_tokens(x,proj,cls):\n    p=proj.kernel_size[0]\n    patches=torch.nn.functional.unfold(x,kernel_size=p,stride=p).transpose(1,2)\n    tokens=torch.nn.functional.linear(patches,proj.weight.flatten(1),proj.bias)\n    return torch.cat((cls.expand(x.shape[0],-1,-1),tokens),dim=1)\n",
+        "tests": "x=torch.randn(2,3,8,12)\np=torch.nn.Conv2d(3,7,4,stride=4)\ncls=torch.randn(1,1,7)\ny=vit_tokens(x,p,cls)\nassert y.shape==(2,7,7)\nassert torch.allclose(y[:,1:],p(x).flatten(2).transpose(1,2),atol=1e-6)\nassert torch.equal(y[:,:1],cls.expand(2,-1,-1))\n",
+        "hints": [
+          "Unfold varsayılan stride 1’dir; patch tokenları için stride P."
+        ]
+      },
+      {
+        "phase": "debug",
+        "level": "E3",
+        "engine": "torch",
+        "title": "Hata ayıklama · Patch projection paritesi",
+        "prompt": "Patch pencerelerinin örtüşmesi token sayısını artırıyor. Stride eşlemesini düzelt.",
+        "starter": "import torch\ndef vit_tokens(x,proj,cls):\n    p=proj.kernel_size[0]\n    patches=torch.nn.functional.unfold(x,kernel_size=p).transpose(1,2)\n    tokens=torch.nn.functional.linear(patches,proj.weight.flatten(1),proj.bias)\n    return torch.cat((cls.expand(x.shape[0],-1,-1),tokens),dim=1)\n",
+        "solution": "import torch\ndef vit_tokens(x,proj,cls):\n    p=proj.kernel_size[0]\n    patches=torch.nn.functional.unfold(x,kernel_size=p,stride=p).transpose(1,2)\n    tokens=torch.nn.functional.linear(patches,proj.weight.flatten(1),proj.bias)\n    return torch.cat((cls.expand(x.shape[0],-1,-1),tokens),dim=1)\n",
+        "tests": "x=torch.randn(2,3,8,12)\np=torch.nn.Conv2d(3,7,4,stride=4)\ncls=torch.randn(1,1,7)\ny=vit_tokens(x,p,cls)\nassert y.shape==(2,7,7)\nassert torch.allclose(y[:,1:],p(x).flatten(2).transpose(1,2),atol=1e-6)\nassert torch.equal(y[:,:1],cls.expand(2,-1,-1))\n",
+        "hints": [
+          "Unfold varsayılan stride 1’dir; patch tokenları için stride P."
+        ]
+      }
+    ],
+    "project": "Mini ViT",
+    "tasks": [
+      "Patch conv ile unfold+linear paritesini doğrula.",
+      "CIFAR-10 için CLS, iki encoder blok ve classifier kur.",
+      "Patch 4 ve 8 için token, parametre, validation ve bellek tablosu hazırla."
+    ],
+    "engineering": [
+      "Checkpoint konum grid’ini Hpatch,Wpatch olarak sakla.",
+      "Train augment ve validation preprocessing’i ayrı tanımla."
+    ],
+    "takeaways": [
+      "Patch embedding bir uzamsal tokenization adımıdır.",
+      "Çözünürlük ve patch boyutu attention maliyetini birlikte belirler."
+    ],
+    "references": [
+      {
+        "title": "Vision Transformer",
+        "url": "https://arxiv.org/abs/2010.11929"
+      },
+      {
+        "title": "CIFAR-10",
+        "url": "https://www.cs.toronto.edu/~kriz/cifar.html"
+      }
+    ],
+    "review": "Uygulamayı yardım almadan tekrar yaz. Elle hesapladığın küçük örneği, referans çıktıyı ve bir sınır durumu sınamasını birlikte kaydet."
+  },
+  "23.5": {
+    "title": "Transformer generation, KV cache ve efficient decoding",
+    "lead": "TinyStories benzeri küçük bir dil modelinde aynı prompt’un tam yeniden hesaplama ve KV cache ile decode çıktısını karşılaştır.",
+    "goals": [
+      "Prefill ve decode adımlarını ayır.",
+      "KV cache koşullu attention ile tam prefix paritesi doğrula.",
+      "Greedy, temperature, top-k ve top-p seçeneklerini tanımla."
+    ],
+    "prior": [
+      "22.3",
+      "22.4",
+      "23.1",
+      "23.2"
+    ],
+    "refresh": "Prefill tüm prefix K/V’yi oluşturur.",
+    "scenario": "TinyStories benzeri küçük bir dil modelinde aynı prompt’un tam yeniden hesaplama ve KV cache ile decode çıktısını karşılaştır.",
+    "intuition": [
+      [
+        "Prompt L token",
+        "Prefill tüm prefix K/V’yi oluşturur."
+      ],
+      [
+        "Yeni tek token",
+        "Yalnız yeni Q,K,V projekte edilir, Q tüm geçmiş ve kendi KV’sine bakabilir."
+      ]
+    ],
+    "sections": [
+      [
+        "Cache",
+        "Her decoder katmanında K,V [B,Hkv,L,Dh] saklanır. Decode bir yeni token veya chunk ekler, pozisyon rotasyonunu mutlak uzaklığa göre uygular. Tam prefix ile logits eşleşmesi deterministik kontrol sağlar."
+      ],
+      [
+        "Maske",
+        "Tek yeni query ve yalnız geçmiş+mevcut K/V varken tüm cache konumları izinlidir, padding varsa ayrıca uygulanır. Çok token chunk için j≤past+i. SDPA is_causal=True’in non-square hizalamasını varsayma."
+      ],
+      [
+        "Sampling",
+        "Temperature>0 ile logits/T. Greedy argmax. Top-k en yüksek k aday, top-p sıralı birikimli olasılığı p’yi geçen ilk tokenı da kapsayan en küçük prefix. EOS veya max_new_tokens ile dur."
+      ],
+      [
+        "Performans",
+        "KV cache K/V projeksiyonlarını tekrarlamaz. Her adımda torch.cat referans olarak basit, uzun dizide gereksiz kopya yaratabilir; önceden ayrılmış cache ile valid length kullanmak daha düşük maliyetlidir."
+      ]
+    ],
+    "api": [
+      {
+        "name": "torch.topk",
+        "signature": "torch.topk(input,k,dim=-1,largest=True,sorted=True)",
+        "contract": "En yüksek k skor ve orijinal indeksleri.",
+        "example": "import torch\nv,i=torch.topk(torch.tensor([2.,7.,1.]),2)\nassert v.tolist()==[7.,2.] and i.tolist()==[1,0]",
+        "edge": "Eşit skorların indeks sırası istikrarlı olmayabilir.",
+        "alternatives": "Top-p için sıralama ve olasılık cumsum kullan.",
+        "url": "https://docs.pytorch.org/docs/stable/generated/torch.topk.html",
+        "depth": "D1–D4"
+      }
+    ],
+    "questions": [
+      {
+        "phase": "intuition",
+        "level": "E1",
+        "type": "single",
+        "prompt": "Prefill ne üretir?",
+        "answer": "1",
+        "explain": "Sonraki adımlar KV cache’i kullanır.",
+        "options": [
+          "Yalnız bir scalar",
+          "Prompt’un K,V cache’ini",
+          "Gerçek hedef tokenları"
+        ]
+      },
+      {
+        "phase": "guided",
+        "level": "E2",
+        "type": "single",
+        "prompt": "Past=5, chunk içi i=1 maksimum key j?",
+        "answer": "1",
+        "explain": "j≤past+i.",
+        "options": [
+          "1",
+          "6",
+          "7"
+        ]
+      },
+      {
+        "phase": "independent",
+        "level": "E3",
+        "type": "single",
+        "prompt": "Temperature↓ pozitif kalınca ne olur?",
+        "answer": "1",
+        "explain": "Logit farkları daha büyük ölçek alır.",
+        "options": [
+          "Dağılım düzleşir",
+          "Yüksek skorlar daha baskın",
+          "Vocab büyür"
+        ]
+      },
+      {
+        "phase": "debug",
+        "level": "E3",
+        "type": "single",
+        "prompt": "Cache’li ilk token logits farkı var. İlk test?",
+        "answer": "1",
+        "explain": "Farkı sampling öncesinde izole et.",
+        "options": [
+          "Daha yüksek sampling sıcaklığı",
+          "Greedy olmadan aynı logits ve pos offset karşılaştır",
+          "Max token değiştir"
+        ]
+      },
+      {
+        "phase": "mastery",
+        "level": "E4",
+        "type": "single",
+        "prompt": "Top-p seçim sınırı?",
+        "answer": "1",
+        "explain": "Kalan olasılıklar yeniden normalize edilir.",
+        "options": [
+          "Daima en yüksek 1",
+          "Cumsum p’yi geçen tokenı içeren prefix",
+          "Tüm tokenlar zorunlu"
+        ]
+      }
+    ],
+    "exercises": [
+      {
+        "phase": "micro",
+        "level": "E1",
+        "engine": "python",
+        "title": "Boyut ve indeks alıştırması",
+        "prompt": "Chunk query’leri için absolute-offset causal izin matrisi üret.",
+        "starter": "def cache_permissions(past,chunk):\n    raise NotImplementedError\n",
+        "solution": "def cache_permissions(past,chunk):\n    return [[j<=past+i for j in range(past+chunk)] for i in range(chunk)]\n",
+        "tests": "assert cache_permissions(2,2)==[[True,True,True,False],[True,True,True,True]]\n",
+        "hints": [
+          "İlk query geçmişin tamamı ve kendi key’ine bakar."
+        ]
+      },
+      {
+        "phase": "independent",
+        "level": "E3",
+        "engine": "torch",
+        "title": "Cache ile chunk decode",
+        "prompt": "q,knew,vnew [B,H,T,D], eski k,v [B,H,P,D]. Birleştir ve causal SDPA ile y,k,v döndür. Padding yok.",
+        "starter": "import torch\ndef cached(q,knew,vnew,kold,vold):\n    raise NotImplementedError\n",
+        "solution": "import torch\ndef cached(q,knew,vnew,kold,vold):\n    p=kold.shape[-2]\n    k=torch.cat((kold,knew),dim=-2)\n    v=torch.cat((vold,vnew),dim=-2)\n    qi=torch.arange(q.shape[-2],device=q.device)+p\n    ki=torch.arange(k.shape[-2],device=q.device)\n    mask=ki[None,:]<=qi[:,None]\n    y=torch.nn.functional.scaled_dot_product_attention(q,k,v,attn_mask=mask,dropout_p=0.0)\n    return y,k,v\n",
+        "tests": "g=torch.Generator().manual_seed(1)\nq,k,v=(torch.randn(1,2,7,4,generator=g) for _ in range(3))\nref=torch.nn.functional.scaled_dot_product_attention(q,k,v,is_causal=True)\nfor t in (1,3):\n    a,kc,vc=cached(q[:,:,-t:],k[:,:,-t:],v[:,:,-t:],k[:,:,:-t],v[:,:,:-t])\n    assert torch.allclose(a,ref[:,:,-t:],atol=1e-6)\n    assert torch.equal(kc,k) and torch.equal(vc,v)\n",
+        "hints": [
+          "Lq=1 ile test et, geçmiş birden fazla key içersin."
+        ]
+      },
+      {
+        "phase": "debug",
+        "level": "E3",
+        "engine": "torch",
+        "title": "Hata ayıklama · Cache ile chunk decode",
+        "prompt": "Sol üst hizalı causal maskeyi absolute query offset’iyle düzelt.",
+        "starter": "import torch\ndef cached(q,knew,vnew,kold,vold):\n    k=torch.cat((kold,knew),dim=-2)\n    v=torch.cat((vold,vnew),dim=-2)\n    y=torch.nn.functional.scaled_dot_product_attention(q,k,v,is_causal=True)\n    return y,k,v\n",
+        "solution": "import torch\ndef cached(q,knew,vnew,kold,vold):\n    p=kold.shape[-2]\n    k=torch.cat((kold,knew),dim=-2)\n    v=torch.cat((vold,vnew),dim=-2)\n    qi=torch.arange(q.shape[-2],device=q.device)+p\n    ki=torch.arange(k.shape[-2],device=q.device)\n    mask=ki[None,:]<=qi[:,None]\n    y=torch.nn.functional.scaled_dot_product_attention(q,k,v,attn_mask=mask,dropout_p=0.0)\n    return y,k,v\n",
+        "tests": "g=torch.Generator().manual_seed(1)\nq,k,v=(torch.randn(1,2,7,4,generator=g) for _ in range(3))\nref=torch.nn.functional.scaled_dot_product_attention(q,k,v,is_causal=True)\nfor t in (1,3):\n    a,kc,vc=cached(q[:,:,-t:],k[:,:,-t:],v[:,:,-t:],k[:,:,:-t],v[:,:,:-t])\n    assert torch.allclose(a,ref[:,:,-t:],atol=1e-6)\n    assert torch.equal(kc,k) and torch.equal(vc,v)\n",
+        "hints": [
+          "Lq=1 ile test et, geçmiş birden fazla key içersin."
+        ]
+      }
+    ],
+    "project": "TinyStories decoder",
+    "tasks": [
+      "MHA, RoPE ve pre-norm kullanan küçük decoder kur.",
+      "Past=0, tek token ve çok token cache testlerini ekle.",
+      "Prefill ve decode tokens/s, cache bytes, greedy/top-k/top-p örneklerini raporla."
+    ],
+    "engineering": [
+      "Cache paritesinde model.eval ve dropout=0 kullan.",
+      "EOS, pad ve context limit davranışlarını test et."
+    ],
+    "takeaways": [
+      "Cache yeni hesaplamayı azaltır, maske offset’i doğruluk için kritiktir.",
+      "Decode ölçümünü prefill süresinden ayır."
+    ],
+    "references": [
+      {
+        "title": "TinyStories veri kümesi",
+        "url": "https://huggingface.co/datasets/roneneldan/TinyStories"
+      },
+      {
+        "title": "SDPA",
+        "url": "https://docs.pytorch.org/docs/stable/generated/torch.nn.functional.scaled_dot_product_attention.html"
+      },
+      {
+        "title": "KV cache arayüzü",
+        "url": "https://huggingface.co/docs/transformers/kv_cache"
+      }
+    ],
+    "review": "Uygulamayı yardım almadan tekrar yaz. Elle hesapladığın küçük örneği, referans çıktıyı ve bir sınır durumu sınamasını birlikte kaydet."
+  },
+  "24.1": {
+    "title": "State space formulation, discretization ve recurrent computation",
+    "lead": "Sürekli zamanlı bir sensör filtresini örnekleme adımına göre ayrıklaştır. Küçük bir durum uzayı modelinde impulse response ve recurrence sonuçlarını karşılaştır.",
+    "goals": [
+      "Sürekli SSM denklemi ve ayrık ZOH parametrelerini açıkla.",
+      "Diyagonal sisteme kararlı discretization uygula.",
+      "Impulse ve sabit giriş altında recurrence doğrula."
+    ],
+    "prior": [
+      "8.3",
+      "21.2",
+      "21.5"
+    ],
+    "refresh": "Ayrık a=e^(ΔA) değeri 0 ile 1 arasındadır.",
+    "scenario": "Sürekli zamanlı bir sensör filtresini örnekleme adımına göre ayrıklaştır. Küçük bir durum uzayı modelinde impulse response ve recurrence sonuçlarını karşılaştır.",
+    "intuition": [
+      [
+        "A<0 ve Δ>0",
+        "Ayrık a=e^(ΔA) değeri 0 ile 1 arasındadır."
+      ],
+      [
+        "A=0",
+        "State integratördür; b=ΔB limitini kullan."
+      ]
+    ],
+    "sections": [
+      [
+        "Sürekli denklem",
+        "dh/dt=A h+B u, y=C h+D u. h gizli durumdur. A geçmişin evrimini, B giriş enjeksiyonunu, C durum okumasını ve D doğrudan geçişi belirler."
+      ],
+      [
+        "ZOH",
+        "Her örnekleme aralığında u’yu sabit varsay. A_bar=exp(ΔA), B_bar=∫₀^Δ exp(τA) B dτ. Diyagonal A için B_bar=(expm1(ΔA)/A)⊙B, A=0’da ΔB."
+      ],
+      [
+        "Ayrık recurrence",
+        "h_t=A_bar h_{t−1}+B_bar u_t; y_t=C h_t+D u_t. Sabit A,B,C ile aynı lineer zaman değişmez sistemin impulse yanıtı çekirdek olarak kullanılabilir. Başlangıç h0 sıfır yoksa homojen katkı eklenir."
+      ],
+      [
+        "Stabilite",
+        "Diyagonal gerçek A için negatif parametrizasyon (−exp veya −softplus) ve pozitif Δ sönüm sunar. Sönüm hızı, sampling aralığı ve numerik hassaslık birlikte incelenir."
+      ]
+    ],
+    "api": [
+      {
+        "name": "torch.expm1",
+        "signature": "torch.expm1(input)",
+        "contract": "exp(x)−1 değerini küçük x çevresinde daha hassas hesaplar.",
+        "example": "import torch\nx=torch.tensor([1e-9],dtype=torch.float32)\nassert x.expm1().item()>0 and (x.exp()-1).item()==0",
+        "edge": "Sıfıra bölmeyi quotienti üretmeden güvenli yap.",
+        "alternatives": "Yoğun matris için torch.linalg.matrix_exp ve blok üstel yöntem.",
+        "url": "https://docs.pytorch.org/docs/stable/generated/torch.expm1.html",
+        "depth": "D1–D4"
+      }
+    ],
+    "questions": [
+      {
+        "phase": "intuition",
+        "level": "E1",
+        "type": "single",
+        "prompt": "Negatif A ve pozitif Δ’da a_bar?",
+        "answer": "1",
+        "explain": "exp(negatif) pozitif ve 1’den küçüktür.",
+        "options": [
+          "1’den büyük",
+          "0 ile 1 arasında",
+          "Negatif"
+        ]
+      },
+      {
+        "phase": "guided",
+        "level": "E2",
+        "type": "single",
+        "prompt": "A=0 durumunda B_bar?",
+        "answer": "1",
+        "explain": "İntegral boyunca exp(0)=1.",
+        "options": [
+          "0",
+          "ΔB",
+          "1/B"
+        ]
+      },
+      {
+        "phase": "independent",
+        "level": "E3",
+        "type": "single",
+        "prompt": "D u_t terimi neyi yapar?",
+        "answer": "1",
+        "explain": "Giriş h’ye uğramadan y’ye eklenir.",
+        "options": [
+          "State decay",
+          "Doğrudan giriş-çıkış geçişi",
+          "Sadece bias"
+        ]
+      },
+      {
+        "phase": "debug",
+        "level": "E3",
+        "type": "single",
+        "prompt": "Küçük ΔA için exp(ΔA)−1 sıfırlanıyor. Çözüm?",
+        "answer": "1",
+        "explain": "Küçük fark doğrudan hesaplanır.",
+        "options": [
+          "Daha büyük vocab",
+          "expm1",
+          "argmax"
+        ]
+      },
+      {
+        "phase": "mastery",
+        "level": "E4",
+        "type": "single",
+        "prompt": "Sabit sistem için convolution eşdeğeri hangi koşula dayanır?",
+        "answer": "1",
+        "explain": "Aynı impulse çekirdeği tüm zamanlar için kaydırılır.",
+        "options": [
+          "A her token değişir",
+          "Zaman değişmez lineer dinamik ve uygun başlangıç",
+          "Grid sample"
+        ]
+      }
+    ],
+    "exercises": [
+      {
+        "phase": "micro",
+        "level": "E1",
+        "engine": "python",
+        "title": "Boyut ve indeks alıştırması",
+        "prompt": "Diyagonal ZOH B çarpanını skaler olarak bul.",
+        "starter": "def diagonal_gain(a,dt):\n    raise NotImplementedError\n",
+        "solution": "def diagonal_gain(a,dt):\n    import math\n    return dt if a==0 else math.expm1(dt*a)/a\n",
+        "tests": "assert diagonal_gain(0,.2)==.2\nassert .19 < diagonal_gain(-.1,.2)<.2\n",
+        "hints": [
+          "a=0 limitini ayır."
+        ]
+      },
+      {
+        "phase": "independent",
+        "level": "E3",
+        "engine": "torch",
+        "title": "Diyagonal zero-order hold",
+        "prompt": "A ve B elementwise uyumlu. dt pozitif skaler. a_bar ve b_bar döndür, A=0’da limit kullan.",
+        "starter": "import torch\ndef zoh(a,b,dt):\n    raise NotImplementedError\n",
+        "solution": "import torch\ndef zoh(a,b,dt):\n    nonzero=a!=0\n    safe_a=torch.where(nonzero,a,torch.ones_like(a))\n    ratio=torch.expm1(dt*a)/safe_a\n    ratio=torch.where(nonzero,ratio,dt*(1+0.5*dt*a))\n    return torch.exp(dt*a),ratio*b\n",
+        "tests": "a=torch.tensor([-2.,0.,-1e-9],dtype=torch.double,requires_grad=True)\nb=torch.tensor([1.,2.,3.],dtype=torch.double)\nf,g=zoh(a,b,.2)\nassert torch.allclose(f,torch.exp(.2*a))\nassert torch.allclose(g,torch.tensor([(1-torch.exp(torch.tensor(-.4,dtype=torch.double)))/2,.4,.6],dtype=torch.double))\ng.sum().backward()\nassert torch.isfinite(a.grad).all() and torch.allclose(a.grad[1],torch.tensor(.04,dtype=torch.double))\n",
+        "hints": [
+          "Sıfır noktasındaki türev için ilk Taylor terimini kullan."
+        ]
+      },
+      {
+        "phase": "debug",
+        "level": "E3",
+        "engine": "torch",
+        "title": "Hata ayıklama · Diyagonal zero-order hold",
+        "prompt": "Sıfır A’da NaN ve küçük A’da hassaslık kaybını gider.",
+        "starter": "import torch\ndef zoh(a,b,dt):\n    return torch.exp(dt*a),(torch.exp(dt*a)-1)/a*b\n",
+        "solution": "import torch\ndef zoh(a,b,dt):\n    nonzero=a!=0\n    safe_a=torch.where(nonzero,a,torch.ones_like(a))\n    ratio=torch.expm1(dt*a)/safe_a\n    ratio=torch.where(nonzero,ratio,dt*(1+0.5*dt*a))\n    return torch.exp(dt*a),ratio*b\n",
+        "tests": "a=torch.tensor([-2.,0.,-1e-9],dtype=torch.double,requires_grad=True)\nb=torch.tensor([1.,2.,3.],dtype=torch.double)\nf,g=zoh(a,b,.2)\nassert torch.allclose(f,torch.exp(.2*a))\nassert torch.allclose(g,torch.tensor([(1-torch.exp(torch.tensor(-.4,dtype=torch.double)))/2,.4,.6],dtype=torch.double))\ng.sum().backward()\nassert torch.isfinite(a.grad).all() and torch.allclose(a.grad[1],torch.tensor(.04,dtype=torch.double))\n",
+        "hints": [
+          "Sıfır noktasındaki türev için ilk Taylor terimini kullan."
+        ]
+      }
+    ],
+    "project": "SSM sensör filtresi",
+    "tasks": [
+      "Bir hızlı ve bir yavaş diyagonal modül seç.",
+      "Impulse, basamak ve sinüs girdilerinde h ve y grafiği çıkar.",
+      "Δ değerini değiştirip örnekleme ve sönüm farkını ölç."
+    ],
+    "engineering": [
+      "Maskeli timestep’lerde seçilen state davranışını belirle.",
+      "A=0 ve küçük ΔA etrafında forward/gradient test et."
+    ],
+    "takeaways": [
+      "ZOH ayrık güncellemesi sampling aralığına bağlıdır.",
+      "Diyagonal modlar farklı zaman ölçekleri taşır."
+    ],
+    "references": [
+      {
+        "title": "S4 ve SSM arkaplanı",
+        "url": "https://arxiv.org/abs/2111.00396"
+      },
+      {
+        "title": "Mamba giriş bölümü",
+        "url": "https://arxiv.org/abs/2312.00752"
+      }
+    ],
+    "review": "Uygulamayı yardım almadan tekrar yaz. Elle hesapladığın küçük örneği, referans çıktıyı ve bir sınır durumu sınamasını birlikte kaydet."
+  },
+  "24.2": {
+    "title": "Parallel scan, associative operations ve efficient recurrence",
+    "lead": "Affine recurrence’ı seri döngü, prefix scan ve vektör kullanan referansla karşılaştır. Çarpım sırasını küçük örnekte kanıtla.",
+    "goals": [
+      "Affine dönüşümler için associative bileşimi türet.",
+      "Paralel prefix için doubling mantığını uygula.",
+      "İş, span, bellek ve round-off farkını raporla."
+    ],
+    "prior": [
+      "6.2",
+      "8.3",
+      "24.1"
+    ],
+    "refresh": "F_R∘F_L=(a_R·a_L, b_R+a_R·b_L).",
+    "scenario": "Affine recurrence’ı seri döngü, prefix scan ve vektör kullanan referansla karşılaştır. Çarpım sırasını küçük örnekte kanıtla.",
+    "intuition": [
+      [
+        "F_t(h)=a_t h+b_t",
+        "F_R∘F_L=(a_R·a_L, b_R+a_R·b_L)."
+      ],
+      [
+        "Associativity",
+        "Parantez taşınabilir, zaman sırası sabit kalır."
+      ]
+    ],
+    "sections": [
+      [
+        "Affine monoid",
+        "Eş eleman (1,0). İki dönüşümü zaman sırasıyla bileştir. Genel matris A’da A_R A_L çarpım sırası kritiktir. Diyagonal a tensorunda eleman bazlı çarpım kullanılır."
+      ],
+      [
+        "Prefix scan",
+        "Her t için F_t∘…∘F_0 bulunur. Doubling adımında uzaklığı 1,2,4,… artırarak eski snapshot’lardan birleşim al. İlk d eleman o adımda değişmez."
+      ],
+      [
+        "Karmaşıklık",
+        "Doubling O(T log T) eleman işi ve O(log T) bağımlılık derinliği taşıyabilir. Work-efficient scan O(T) iş hedefler. PyTorch eğitim referansı kernel sayısı ve ara tensörler nedeniyle Python seriden her shape’te hızlı olmayabilir."
+      ],
+      [
+        "Hassaslık",
+        "Parantez sırası floating-point round-off değiştirir. Double’da parite, float32/düşük hassaslıkta tolerans ve drift ölç. a≈0 iken cumprod’a bölerek state bulmak kararsız olabilir."
+      ]
+    ],
+    "api": [
+      {
+        "name": "torch.cumprod",
+        "signature": "cumprod(input,dim,dtype=None)",
+        "contract": "Sabit scalars veya girişsiz recurrence için kümülatif çarpım.",
+        "example": "import torch\na=torch.tensor([.5,.8,.2])\nassert torch.allclose(a.cumprod(0),torch.tensor([.5,.4,.08]))",
+        "edge": "Affine b katkıları için yalnız a.cumprod yeterli değildir.",
+        "alternatives": "Düzenli affine çiftleri ayrı scan ile birleştir.",
+        "url": "https://docs.pytorch.org/docs/stable/generated/torch.cumprod.html",
+        "depth": "D1–D4"
+      }
+    ],
+    "questions": [
+      {
+        "phase": "intuition",
+        "level": "E1",
+        "type": "single",
+        "prompt": "F_R∘F_L’de b katkısı?",
+        "answer": "1",
+        "explain": "Sağ dönüşüm soldan gelen değeri ölçekler.",
+        "options": [
+          "b_L+b_R",
+          "b_R+a_R b_L",
+          "b_L+a_L b_R"
+        ]
+      },
+      {
+        "phase": "guided",
+        "level": "E2",
+        "type": "single",
+        "prompt": "Associative neyi serbest bırakır?",
+        "answer": "1",
+        "explain": "Operand sırası korunur.",
+        "options": [
+          "Zaman sırasını değiştirme",
+          "Parantezleme",
+          "A ve B yer değişimi"
+        ]
+      },
+      {
+        "phase": "independent",
+        "level": "E3",
+        "type": "single",
+        "prompt": "Doubling span T’ye göre?",
+        "answer": "1",
+        "explain": "Mesafe her tur ikiye katlanır.",
+        "options": [
+          "O(T²)",
+          "O(log T)",
+          "O(1)"
+        ]
+      },
+      {
+        "phase": "debug",
+        "level": "E3",
+        "type": "single",
+        "prompt": "İlk üç token doğru, daha uzun farklı. Neyi kontrol et?",
+        "answer": "1",
+        "explain": "Turda güncellenen değeri erken kullanmak bağımlılığı bozar.",
+        "options": [
+          "Etiket sayısı",
+          "Her turda eski snapshot kullanımı",
+          "Train split"
+        ]
+      },
+      {
+        "phase": "mastery",
+        "level": "E4",
+        "type": "single",
+        "prompt": "Seri ve scan float32 sonuçları bit eşit mi olmalı?",
+        "answer": "1",
+        "explain": "İşlem gruplaması round-off farkı oluşturabilir.",
+        "options": [
+          "Her zaman",
+          "Toleranslı karşılaştırılır",
+          "Hiçbir test gerekmez"
+        ]
+      }
+    ],
+    "exercises": [
+      {
+        "phase": "micro",
+        "level": "E1",
+        "engine": "python",
+        "title": "Boyut ve indeks alıştırması",
+        "prompt": "Önce left, sonra right affine dönüşümünü birleştir.",
+        "starter": "def compose(left,right):\n    raise NotImplementedError\n",
+        "solution": "def compose(left,right):\n    a,b=left\n    c,d=right\n    return c*a,c*b+d\n",
+        "tests": "assert compose((2,3),(5,7))==(10,22)\nassert compose((5,7),(2,3))==(10,17)\n",
+        "hints": [
+          "Sağ a, soldan gelen b’yi çarpar."
+        ]
+      },
+      {
+        "phase": "independent",
+        "level": "E3",
+        "engine": "torch",
+        "title": "Diyagonal associative scan",
+        "prompt": "a,b [B,T,D] ve h0 [B,D], T≥1. Doubling ile tüm h_t; her tur eski a,b’yi kullan.",
+        "starter": "import torch\ndef scan(a,b,h0):\n    raise NotImplementedError\n",
+        "solution": "import torch\ndef scan(a,b,h0):\n    d=1\n    while d<a.shape[1]:\n        a_next=torch.cat((a[:,:d],a[:,d:]*a[:,:-d]),dim=1)\n        b_next=torch.cat((b[:,:d],b[:,d:]+a[:,d:]*b[:,:-d]),dim=1)\n        a,b=a_next,b_next\n        d*=2\n    return a*h0[:,None]+b\n",
+        "tests": "torch.manual_seed(4)\na=torch.rand(2,7,3,dtype=torch.double,requires_grad=True)\nb=torch.randn_like(a,requires_grad=True)\nh0=torch.randn(2,3,dtype=torch.double)\nh=h0\nout=[]\nfor t in range(a.shape[1]):\n    h=a[:,t]*h+b[:,t]\n    out.append(h)\nr=torch.stack(out,1)\ny=scan(a,b,h0)\nassert torch.allclose(y,r,atol=1e-10)\nassert all(torch.allclose(x,z,atol=1e-10) for x,z in zip(torch.autograd.grad(y.sum(),(a,b)),torch.autograd.grad(r.sum(),(a,b))))\n",
+        "hints": [
+          "Sağ dönüşümün eski a değeri eski sol b’yi çarpar."
+        ]
+      },
+      {
+        "phase": "debug",
+        "level": "E3",
+        "engine": "torch",
+        "title": "Hata ayıklama · Diyagonal associative scan",
+        "prompt": "Çarpımın değişmeli olmasına aldanıp b katkılarını ters birleştiren formülü düzelt.",
+        "starter": "import torch\ndef scan(a,b,h0):\n    d=1\n    while d<a.shape[1]:\n        a_next=torch.cat((a[:,:d],a[:,d:]*a[:,:-d]),dim=1)\n        b_next=torch.cat((b[:,:d],b[:,:-d]+a[:,:-d]*b[:,d:]),dim=1)\n        a,b=a_next,b_next\n        d*=2\n    return a*h0[:,None]+b\n",
+        "solution": "import torch\ndef scan(a,b,h0):\n    d=1\n    while d<a.shape[1]:\n        a_next=torch.cat((a[:,:d],a[:,d:]*a[:,:-d]),dim=1)\n        b_next=torch.cat((b[:,:d],b[:,d:]+a[:,d:]*b[:,:-d]),dim=1)\n        a,b=a_next,b_next\n        d*=2\n    return a*h0[:,None]+b\n",
+        "tests": "torch.manual_seed(4)\na=torch.rand(2,7,3,dtype=torch.double,requires_grad=True)\nb=torch.randn_like(a,requires_grad=True)\nh0=torch.randn(2,3,dtype=torch.double)\nh=h0\nout=[]\nfor t in range(a.shape[1]):\n    h=a[:,t]*h+b[:,t]\n    out.append(h)\nr=torch.stack(out,1)\ny=scan(a,b,h0)\nassert torch.allclose(y,r,atol=1e-10)\nassert all(torch.allclose(x,z,atol=1e-10) for x,z in zip(torch.autograd.grad(y.sum(),(a,b)),torch.autograd.grad(r.sum(),(a,b))))\n",
+        "hints": [
+          "Sağ dönüşümün eski a değeri eski sol b’yi çarpar."
+        ]
+      }
+    ],
+    "project": "Scan ve seri recurrence kıyası",
+    "tasks": [
+      "T=1,3,7,16 ve 64 case’leri içeren parity paketi kur.",
+      "Double çıktı ve gradient testinden sonra float32 hata profili çıkar.",
+      "T arttıkça latency, bellek ve span tablosu hazırla."
+    ],
+    "engineering": [
+      "Dönüşüm sırası reverse testleriyle belirlenir.",
+      "Zamanlama için T ile birlikte D, batch ve thread sayısını kaydet."
+    ],
+    "takeaways": [
+      "Prefix scan state’lerin her zamandaki bileşimini verir.",
+      "Span ve toplam iş farklı maliyetlerdir."
+    ],
+    "references": [
+      {
+        "title": "Parallel Prefix Computation",
+        "url": "https://www.cs.cmu.edu/~guyb/papers/Ble93.pdf"
+      },
+      {
+        "title": "Mamba selective scan",
+        "url": "https://arxiv.org/abs/2312.00752"
+      }
+    ],
+    "review": "Uygulamayı yardım almadan tekrar yaz. Elle hesapladığın küçük örneği, referans çıktıyı ve bir sınır durumu sınamasını birlikte kaydet."
+  },
+  "24.3": {
+    "title": "Selective state space models ve Mamba block",
+    "lead": "Bir selective copy görevinde bazı tokenları hatırlayıp diğerlerini geçiren küçük bir selective SSM çekirdeği uygula. Launcher veya özel kernel gerektirmeyen PyTorch referansı ile başla.",
+    "goals": [
+      "Girdi bağımlı Δ,B,C’nin recurrence üzerindeki rolünü açıkla.",
+      "Diyagonal selective çekirdeği seri referansla kur.",
+      "Mamba blok bileşenlerinin ve baz çizgisinin kapsamını belgeleyerek karşılaştır."
+    ],
+    "prior": [
+      "22.5",
+      "24.1",
+      "24.2"
+    ],
+    "refresh": "a_bar≈1 ve giriş güncellemesi küçük olabilir.",
+    "scenario": "Bir selective copy görevinde bazı tokenları hatırlayıp diğerlerini geçiren küçük bir selective SSM çekirdeği uygula. Launcher veya özel kernel gerektirmeyen PyTorch referansı ile başla.",
+    "intuition": [
+      [
+        "Δ küçük",
+        "a_bar≈1 ve giriş güncellemesi küçük olabilir."
+      ],
+      [
+        "Input değişince C_t",
+        "Okuma vektörü aynı state’ten farklı çıktı çıkarabilir."
+      ]
+    ],
+    "sections": [
+      [
+        "Seçicilik",
+        "S4 benzeri zaman değişmez modelde parametreler tüm tokenlar için ortak. Selective SSM Δ_t, B_t ve C_t değerlerini girdiden üretir. A çoğunlukla paylaşılan negatif diyagonal parametreler taşır."
+      ],
+      [
+        "Eğitim referansı",
+        "u [B,T,D], h [B,D,N], A [D,N]. Yaygın referans formu h←exp(Δ_t A)⊙h+(Δ_t u_t)⊗B_t, y_t=Σ_N C_t⊙h+D_skip⊙u_t. Bu giriş güncellemesi tam ZOH B_bar yerine yaygın sadeleştirmeyi kullanır."
+      ],
+      [
+        "Blok",
+        "Input projection, kısa causal depthwise conv, SiLU, selective parameter projection, SSM, ayrı gating ve output projection. Mamba makalesi ve resmi uygulama farklı paket/kernels özellikleri içerebilir."
+      ],
+      [
+        "Ölçüm",
+        "Küçük seri referans ile scan uzantısı ve chunk parity yap. Cache, her katman SSM ve yerel conv state’ini tutabilir. Token uzunluğu ve görev zorluğuna göre RNN/attention ile karşılaştır."
+      ]
+    ],
+    "api": [
+      {
+        "name": "torch.nn.functional.softplus",
+        "signature": "softplus(input,beta=1,threshold=20)",
+        "contract": "Pozitif Δ parametrelemek için pürüzsüz aktivasyon.",
+        "example": "import torch\nx=torch.tensor([-5.,0.,5.])\nassert (torch.nn.functional.softplus(x)>0).all()",
+        "edge": "Düşük hassaslıkta çok negatif değerler sıfıra yuvarlanabilir.",
+        "alternatives": "Deneyde açık Δ aralığı ve dtype kontrolü ekle.",
+        "url": "https://docs.pytorch.org/docs/stable/generated/torch.nn.functional.softplus.html",
+        "depth": "D1–D4"
+      }
+    ],
+    "questions": [
+      {
+        "phase": "intuition",
+        "level": "E1",
+        "type": "single",
+        "prompt": "Selective SSM’de C_t neyi kontrol eder?",
+        "answer": "1",
+        "explain": "C_t state bileşenlerini y’ye projekte eder.",
+        "options": [
+          "Model toplam katman sayısını",
+          "O token adımında state okumasını",
+          "Vocab id’yi"
+        ]
+      },
+      {
+        "phase": "guided",
+        "level": "E2",
+        "type": "single",
+        "prompt": "Δ pozitifliği için hangi aktivasyon?",
+        "answer": "1",
+        "explain": "Pozitif adım sağlar.",
+        "options": [
+          "Softmax zorunlu",
+          "Softplus",
+          "Argmax"
+        ]
+      },
+      {
+        "phase": "independent",
+        "level": "E3",
+        "type": "single",
+        "prompt": "A matrisi bu örnekte hangi yapı?",
+        "answer": "1",
+        "explain": "Her kanal kendi N state bileşeniyle örneklenir.",
+        "options": [
+          "Tam dense",
+          "Diyagonal modlar",
+          "Tüm sıfır zorunlu"
+        ]
+      },
+      {
+        "phase": "debug",
+        "level": "E3",
+        "type": "single",
+        "prompt": "Chunk geçişinde çıktı sapıyor. İlk kontrol?",
+        "answer": "1",
+        "explain": "Recurrence geçmişi h taşır.",
+        "options": [
+          "Veriyi değiştir",
+          "h final state’inin sonraki chunk’a aktarımı",
+          "Maskeyi sök"
+        ]
+      },
+      {
+        "phase": "mastery",
+        "level": "E4",
+        "type": "single",
+        "prompt": "Input-dependent parametreler LTI convolution eşdeğerliğini nasıl etkiler?",
+        "answer": "1",
+        "explain": "Sistem dinamiği token’a göre değişir.",
+        "options": [
+          "Her zaman korur",
+          "Genel sabit impulse çekirdeğini bozar",
+          "Cihaz dışında etkilemez"
+        ]
+      }
+    ],
+    "exercises": [
+      {
+        "phase": "micro",
+        "level": "E1",
+        "engine": "python",
+        "title": "Boyut ve indeks alıştırması",
+        "prompt": "Sadeleştirilmiş skaler selective update yap.",
+        "starter": "def step(h,u,a,delta,b):\n    raise NotImplementedError\n",
+        "solution": "def step(h,u,a,delta,b):\n    import math\n    return math.exp(delta*a)*h+delta*u*b\n",
+        "tests": "assert step(2,4,-1,0,3)==2\nassert step(2,4,0,.5,3)==8\n",
+        "hints": [
+          "Δ her zaman adımında değişebilir."
+        ]
+      },
+      {
+        "phase": "independent",
+        "level": "E3",
+        "engine": "torch",
+        "title": "Selective SSM çekirdeği",
+        "prompt": "u,delta [B,T,D], A [D,N], b,c [B,T,N], skip [D], h0 [B,D,N], T≥1. Sadeleştirilmiş ΔB güncellemesiyle (y,h) döndür.",
+        "starter": "import torch\ndef selective(u,delta,A,b,c,skip,h):\n    raise NotImplementedError\n",
+        "solution": "import torch\ndef selective(u,delta,A,b,c,skip,h):\n    ys=[]\n    for t in range(u.shape[1]):\n        decay=torch.exp(delta[:,t,:,None]*A)\n        h=decay*h+(delta[:,t]*u[:,t])[:,:,None]*b[:,t,None,:]\n        y=(h*c[:,t,None,:]).sum(-1)+skip*u[:,t]\n        ys.append(y)\n    return torch.stack(ys,1),h\n",
+        "tests": "u=torch.tensor([[[1.],[4.],[2.]]],requires_grad=True)\ndt=torch.tensor([[[1.],[0.],[.5]]])\na=torch.zeros(1,1)\nb=torch.ones(1,3,1)\nc=torch.tensor([[[1.],[3.],[2.]]])\ns=torch.zeros(1)\nh=torch.zeros(1,1,1)\ny,z=selective(u,dt,a,b,c,s,h)\nassert y.squeeze().tolist()==[1.,3.,4.] and z.item()==2.\ny0,h0=selective(u[:,:1],dt[:,:1],a,b[:,:1],c[:,:1],s,h)\ny1,h1=selective(u[:,1:],dt[:,1:],a,b[:,1:],c[:,1:],s,h0)\nassert torch.equal(torch.cat((y0,y1),1),y) and torch.equal(h1,z)\ny.sum().backward()\nassert torch.isfinite(u.grad).all()\n",
+        "hints": [
+          "Parametrelerin zaman ekseninde t’den okunması selectivity’nin parçasıdır."
+        ]
+      },
+      {
+        "phase": "debug",
+        "level": "E3",
+        "engine": "torch",
+        "title": "Hata ayıklama · Selective SSM çekirdeği",
+        "prompt": "C sabitlenmiş, dinamik okuma değerleri yanlış. Zaman indeksini düzelt.",
+        "starter": "import torch\ndef selective(u,delta,A,b,c,skip,h):\n    ys=[]\n    for t in range(u.shape[1]):\n        decay=torch.exp(delta[:,t,:,None]*A)\n        h=decay*h+(delta[:,t]*u[:,t])[:,:,None]*b[:,t,None,:]\n        y=(h*c[:,0,None,:]).sum(-1)+skip*u[:,t]\n        ys.append(y)\n    return torch.stack(ys,1),h\n",
+        "solution": "import torch\ndef selective(u,delta,A,b,c,skip,h):\n    ys=[]\n    for t in range(u.shape[1]):\n        decay=torch.exp(delta[:,t,:,None]*A)\n        h=decay*h+(delta[:,t]*u[:,t])[:,:,None]*b[:,t,None,:]\n        y=(h*c[:,t,None,:]).sum(-1)+skip*u[:,t]\n        ys.append(y)\n    return torch.stack(ys,1),h\n",
+        "tests": "u=torch.tensor([[[1.],[4.],[2.]]],requires_grad=True)\ndt=torch.tensor([[[1.],[0.],[.5]]])\na=torch.zeros(1,1)\nb=torch.ones(1,3,1)\nc=torch.tensor([[[1.],[3.],[2.]]])\ns=torch.zeros(1)\nh=torch.zeros(1,1,1)\ny,z=selective(u,dt,a,b,c,s,h)\nassert y.squeeze().tolist()==[1.,3.,4.] and z.item()==2.\ny0,h0=selective(u[:,:1],dt[:,:1],a,b[:,:1],c[:,:1],s,h)\ny1,h1=selective(u[:,1:],dt[:,1:],a,b[:,1:],c[:,1:],s,h0)\nassert torch.equal(torch.cat((y0,y1),1),y) and torch.equal(h1,z)\ny.sum().backward()\nassert torch.isfinite(u.grad).all()\n",
+        "hints": [
+          "Parametrelerin zaman ekseninde t’den okunması selectivity’nin parçasıdır."
+        ]
+      }
+    ],
+    "project": "Selective copy deneyi",
+    "tasks": [
+      "Başta ve ortada işaretli payload tokenları olan sentetik diziler üret.",
+      "Selective SSM, vanilla RNN ve causal attention kıyasla.",
+      "Uzunluk artarken başarı, state byte ve throughput kaydet."
+    ],
+    "engineering": [
+      "Pedagojik seri çekirdek ile resmi fused uygulama ölçümlerini ayrı tut.",
+      "Δ ve A parametre dtype’ını deneyde kaydet."
+    ],
+    "takeaways": [
+      "B,C ve Δ seçiciliği state yazma ve okuma dinamiğini değiştirir.",
+      "Cache sınaması tam dizi ve chunk çıktısını eşler."
+    ],
+    "references": [
+      {
+        "title": "Mamba makalesi",
+        "url": "https://arxiv.org/abs/2312.00752"
+      },
+      {
+        "title": "Resmî Mamba uygulaması",
+        "url": "https://github.com/state-spaces/mamba"
+      }
+    ],
+    "review": "Uygulamayı yardım almadan tekrar yaz. Elle hesapladığın küçük örneği, referans çıktıyı ve bir sınır durumu sınamasını birlikte kaydet."
+  },
+  "24.4": {
+    "title": "Graph representation, message passing ve scatter operations",
+    "lead": "Bir komşuluk listesinden düğüm mesajlarını topla. Düğüm sırası değişince çıktıların aynı permütasyona uyduğunu doğrula.",
+    "goals": [
+      "edge_index için kaynak ve hedef sözleşmesi kur.",
+      "Gather→message→aggregate→update akışını yaz.",
+      "İzole düğüm, tekrarlı kenar ve permutation equivariance test et."
+    ],
+    "prior": [
+      "4.3",
+      "5.4",
+      "24.2"
+    ],
+    "refresh": "Toplama, 0 ve 2’nin mesajlarını 1’e taşır.",
+    "scenario": "Bir komşuluk listesinden düğüm mesajlarını topla. Düğüm sırası değişince çıktıların aynı permütasyona uyduğunu doğrula.",
+    "intuition": [
+      [
+        "0→1 ve 2→1 kenarları",
+        "Toplama, 0 ve 2’nin mesajlarını 1’e taşır."
+      ],
+      [
+        "Düğüm 3’e kenar yok",
+        "Agregasyon sıfır olabilir; self loop veya ayrı state dalı eklenebilir."
+      ]
+    ],
+    "sections": [
+      [
+        "Temsil",
+        "x [N,D], edge_index [2,E]. src=edge_index[0], dst=edge_index[1]. Yönsüz grafı adjacency list’te iki yönle temsil etmek gerekir."
+      ],
+      [
+        "Message passing",
+        "m_{u→v}=φ(x_u,x_v,e_uv), agg_v=⊕_{u∈N(v)} m_uv, x_v'=ψ(x_v,agg_v). sum, mean ve max kenar sırasına duyarsızdır; izole düğüm için başlangıç ve derece kuralını seç."
+      ],
+      [
+        "Scatter",
+        "x[src] mesajlarını al. zeros(N,D).index_add(0,dst,msg) topla. Mean için dereceyi ayrı topla ve sıfır bölmeyi engelle. Duplicate edge tekrar katkı verebilir."
+      ],
+      [
+        "Equivariance",
+        "Düğüm id’lerini permüte et, edge index’i aynı haritayla yeniden yaz. Node output aynı permütasyona uymalı. Graph-level pooling tüm düğüm sırasına invariant olabilir."
+      ]
+    ],
+    "api": [
+      {
+        "name": "torch.index_add",
+        "signature": "torch.index_add(input,dim,index,source)",
+        "contract": "Tekrarlı hedef indekslerde katkıları toplar.",
+        "example": "import torch\nv=torch.index_add(torch.zeros(3),0,torch.tensor([1,1]),torch.tensor([2.,5.]))\nassert v.tolist()==[0.,7.,0.]",
+        "edge": "index dtype long ve source uzunluğu E. CUDA’da determinism kısıtları olabilir.",
+        "alternatives": "scatter_add veya segment_reduce ile alternatif.",
+        "url": "https://docs.pytorch.org/docs/stable/generated/torch.index_add.html",
+        "depth": "D1–D4"
+      }
+    ],
+    "questions": [
+      {
+        "phase": "intuition",
+        "level": "E1",
+        "type": "single",
+        "prompt": "0→1 kenarında mesaj değeri hangi düğümden?",
+        "answer": "1",
+        "explain": "Kaynak src=0.",
+        "options": [
+          "1",
+          "0",
+          "N"
+        ]
+      },
+      {
+        "phase": "guided",
+        "level": "E2",
+        "type": "single",
+        "prompt": "Hedefte iki mesaj var; mean için payda?",
+        "answer": "1",
+        "explain": "Kaynak sayısı değil gelen mesaj sayısı.",
+        "options": [
+          "Toplam düğüm sayısı",
+          "Gelen derece 2",
+          "D"
+        ]
+      },
+      {
+        "phase": "independent",
+        "level": "E3",
+        "type": "single",
+        "prompt": "Permutation equivariance hangi eşitlik?",
+        "answer": "1",
+        "explain": "Node output düğümle beraber hareket eder.",
+        "options": [
+          "Çıktı her sıra aynı indeksle",
+          "Çıktı aynı permütasyonu izler",
+          "Kenar sayısı değişir"
+        ]
+      },
+      {
+        "phase": "debug",
+        "level": "E3",
+        "type": "single",
+        "prompt": "Tekrarlanan dst’de tek mesaj kalıyor. Hangi işlemi seçersin?",
+        "answer": "1",
+        "explain": "Tüm katkıları toplar.",
+        "options": [
+          "index assignment",
+          "index_add",
+          "argmax"
+        ]
+      },
+      {
+        "phase": "mastery",
+        "level": "E4",
+        "type": "single",
+        "prompt": "İzole düğüm mean agregasyonu nasıl ele alınır?",
+        "answer": "1",
+        "explain": "Örnekte izole düğüm sıfırdır.",
+        "options": [
+          "0’a böl",
+          "Paydayı güvenli yap ve politikayı test et",
+          "Edge index sil"
+        ]
+      }
+    ],
+    "exercises": [
+      {
+        "phase": "micro",
+        "level": "E1",
+        "engine": "python",
+        "title": "Boyut ve indeks alıştırması",
+        "prompt": "Yönlü kenar listesinden hedef başına skaler toplam döndür.",
+        "starter": "def aggregate(n,edges,x):\n    raise NotImplementedError\n",
+        "solution": "def aggregate(n,edges,x):\n    out=[0]*n\n    for src,dst in edges:\n        out[dst]+=x[src]\n    return out\n",
+        "tests": "assert aggregate(4,[(0,1),(2,1)],[2,0,5,3])==[0,7,0,0]\n",
+        "hints": [
+          "Mesajı source’dan oku ve destination’a yaz."
+        ]
+      },
+      {
+        "phase": "independent",
+        "level": "E3",
+        "engine": "torch",
+        "title": "Mean message passing",
+        "prompt": "x [N,D] ve edge_index [2,E] ile hedef düğümler için komşu ortalaması. İzole düğüm 0.",
+        "starter": "import torch\ndef mean_messages(x,edge_index):\n    raise NotImplementedError\n",
+        "solution": "import torch\ndef mean_messages(x,edge_index):\n    src,dst=edge_index\n    total=torch.index_add(torch.zeros_like(x),0,dst,x[src])\n    degree=torch.index_add(x.new_zeros(x.shape[0]),0,dst,x.new_ones(dst.shape[0]))\n    return total/degree.clamp_min(1)[:,None]\n",
+        "tests": "x=torch.tensor([[2.],[0.],[6.],[9.]],requires_grad=True)\ne=torch.tensor([[0,2,0],[1,1,3]])\ny=mean_messages(x,e)\nassert y.squeeze().tolist()==[0.,4.,0.,2.]\nperm=torch.tensor([2,0,3,1])\ninv=perm.argsort()\nassert torch.equal(mean_messages(x[perm],inv[e]),y[perm])\ny.sum().backward()\nassert torch.isfinite(x.grad).all()\n",
+        "hints": [
+          "Derece her dst için gelen kenar sayısıdır."
+        ]
+      },
+      {
+        "phase": "debug",
+        "level": "E3",
+        "engine": "torch",
+        "title": "Hata ayıklama · Mean message passing",
+        "prompt": "Yönü ters kurulmuş source/destination agregasyonunu düzelt.",
+        "starter": "import torch\ndef mean_messages(x,edge_index):\n    src,dst=edge_index\n    total=torch.index_add(torch.zeros_like(x),0,src,x[dst])\n    degree=torch.index_add(x.new_zeros(x.shape[0]),0,src,x.new_ones(src.shape[0]))\n    return total/degree.clamp_min(1)[:,None]\n",
+        "solution": "import torch\ndef mean_messages(x,edge_index):\n    src,dst=edge_index\n    total=torch.index_add(torch.zeros_like(x),0,dst,x[src])\n    degree=torch.index_add(x.new_zeros(x.shape[0]),0,dst,x.new_ones(dst.shape[0]))\n    return total/degree.clamp_min(1)[:,None]\n",
+        "tests": "x=torch.tensor([[2.],[0.],[6.],[9.]],requires_grad=True)\ne=torch.tensor([[0,2,0],[1,1,3]])\ny=mean_messages(x,e)\nassert y.squeeze().tolist()==[0.,4.,0.,2.]\nperm=torch.tensor([2,0,3,1])\ninv=perm.argsort()\nassert torch.equal(mean_messages(x[perm],inv[e]),y[perm])\ny.sum().backward()\nassert torch.isfinite(x.grad).all()\n",
+        "hints": [
+          "Derece her dst için gelen kenar sayısıdır."
+        ]
+      }
+    ],
+    "project": "Message passing laboratuvarı",
+    "tasks": [
+      "Yönlü, tek kenarsız ve duplicate edge içeren küçük graf kur.",
+      "Python döngüsü ile scatter implementasyonunu karşılaştır.",
+      "Düğüm ve kenar sırasını değiştirerek equivariance test et."
+    ],
+    "engineering": [
+      "Veri okurken edge yönü ve self loop politikasını belirt.",
+      "Gradient ve dtype kontrolünü izole düğüm örneğinde çalıştır."
+    ],
+    "takeaways": [
+      "Mesajları src’den al, dst’ye topla.",
+      "Düğüm permütasyonu kenar id’leriyle birlikte değiştirilir."
+    ],
+    "references": [
+      {
+        "title": "Neural Message Passing",
+        "url": "https://arxiv.org/abs/1704.01212"
+      },
+      {
+        "title": "Index add",
+        "url": "https://docs.pytorch.org/docs/stable/generated/torch.index_add.html"
+      }
+    ],
+    "review": "Uygulamayı yardım almadan tekrar yaz. Elle hesapladığın küçük örneği, referans çıktıyı ve bir sınır durumu sınamasını birlikte kaydet."
+  },
+  "24.5": {
+    "title": "GCN, GAT ve graph batching from scratch",
+    "lead": "Cora düğüm sınıflandırmasına küçük GCN ve GAT kur. Ayrık grafik batch’inde düğüm ofsetlerinin mesaj sızıntısını engellediğini doğrula.",
+    "goals": [
+      "GCN simetrik degree normalization ve self loop ekle.",
+      "GAT edge softmax’ı hedef bazında kur.",
+      "Ayrık graf batching ve Cora split kurallarını uygula."
+    ],
+    "prior": [
+      "12.3",
+      "24.4"
+    ],
+    "refresh": "İkinci grafın düğüm indeksleri birincinin N değeri kadar kaydırılır.",
+    "scenario": "Cora düğüm sınıflandırmasına küçük GCN ve GAT kur. Ayrık grafik batch’inde düğüm ofsetlerinin mesaj sızıntısını engellediğini doğrula.",
+    "intuition": [
+      [
+        "İki küçük graf batch’i",
+        "İkinci grafın düğüm indeksleri birincinin N değeri kadar kaydırılır."
+      ],
+      [
+        "GAT softmax",
+        "Tek hedefe giren kenarlar kendi aralarında normalize edilir."
+      ]
+    ],
+    "sections": [
+      [
+        "GCN",
+        "Ã=A+I, D̃ derece ve H_out=D̃^(−1/2) Ã D̃^(−1/2) XW. Yönsüz örnekte edge u→v katsayısı 1/√(d_u d_v). Self loop yalnız bir kez eklenir."
+      ],
+      [
+        "GAT",
+        "z_i=W x_i. e_uv=LeakyReLU(a_src·z_u+a_dst·z_v). Her v’nin giriş kenarları üzerinden stabil softmax al. α_uv z_u değerlerini dst’ye topla. Çok başlı sürüm ara bloklarda concat, çıkışta mean kullanabilir."
+      ],
+      [
+        "Ayrık batch",
+        "Her grafın edge_index değerine daha önceki toplam N kadar offset ekle. batch_id [N] graph pooling’i yönetir. Edge’lerin iki ucunun aynı batch_id’de kaldığını assert et."
+      ],
+      [
+        "Cora protokolü",
+        "Transductive kurulumda tüm graf yapısı görülebilir, loss yalnız train_mask düğümlerinde. Validation ve test ayrı tutulur. Inductive kurulum paternini raporda özellikle belirt."
+      ]
+    ],
+    "api": [
+      {
+        "name": "torch.Tensor.scatter_reduce",
+        "signature": "scatter_reduce(dim,index,src,reduce,include_self=True)",
+        "contract": "Hedefe göre maksimum veya toplam gibi segment indirgeme.",
+        "example": "import torch\nx=torch.full((3,),float(\"-inf\"))\ny=x.scatter_reduce(0,torch.tensor([1,1,2]),torch.tensor([9.,2.,4.]),reduce=\"amax\")\nassert y[1:].tolist()==[9.,4.]",
+        "edge": "GAT stabil softmax’ta max başlangıcı −inf olmalı. Boş dst’ye hiç indekslenmez.",
+        "alternatives": "Küçük referansta her dst için Python loop.",
+        "url": "https://docs.pytorch.org/docs/stable/generated/torch.Tensor.scatter_reduce.html",
+        "depth": "D1–D4"
+      }
+    ],
+    "questions": [
+      {
+        "phase": "intuition",
+        "level": "E1",
+        "type": "single",
+        "prompt": "GCN self loop’un amacı?",
+        "answer": "1",
+        "explain": "Her düğüm kendi özelliklerini de taşır.",
+        "options": [
+          "Token causal maske",
+          "Düğümün kendisini agregasyona katmak",
+          "Graph id silmek"
+        ]
+      },
+      {
+        "phase": "guided",
+        "level": "E2",
+        "type": "single",
+        "prompt": "GAT softmax hangi grupta?",
+        "answer": "1",
+        "explain": "Her düğüm komşu mesajlarını normalize eder.",
+        "options": [
+          "Tüm graf",
+          "Aynı dst’ye gelen kenarlar",
+          "Aynı src’nin tüm çıkışları"
+        ]
+      },
+      {
+        "phase": "independent",
+        "level": "E3",
+        "type": "single",
+        "prompt": "İlk graf N=8, ikincinin yerel node id 2. Batch id’si?",
+        "answer": "1",
+        "explain": "Offset 8 ekle.",
+        "options": [
+          "2",
+          "10",
+          "16"
+        ]
+      },
+      {
+        "phase": "debug",
+        "level": "E3",
+        "type": "single",
+        "prompt": "Ayrık grafikler mesajlaşıyor. İlk kontrol?",
+        "answer": "1",
+        "explain": "Yanlış offset bağımsız grafı bağlar.",
+        "options": [
+          "Dtype değiştir",
+          "edge offset ve batch_id uçları",
+          "Epoch sayısı"
+        ]
+      },
+      {
+        "phase": "mastery",
+        "level": "E4",
+        "type": "single",
+        "prompt": "Cora transductive training loss nerede?",
+        "answer": "1",
+        "explain": "Tüm edge yapısı kullanılabilir, etiket erişimi split ile sınırlıdır.",
+        "options": [
+          "Her node label",
+          "Yalnız train_mask",
+          "Yalnız graph pooling"
+        ]
+      }
+    ],
+    "exercises": [
+      {
+        "phase": "micro",
+        "level": "E1",
+        "engine": "python",
+        "title": "Boyut ve indeks alıştırması",
+        "prompt": "Her grafın yerel kenar id’lerine birikimli node offset ekle.",
+        "starter": "def batch_edges(graphs):\n    raise NotImplementedError\n",
+        "solution": "def batch_edges(graphs):\n    offset=0\n    out=[]\n    for n,edges in graphs:\n        out.extend((u+offset,v+offset) for u,v in edges)\n        offset+=n\n    return out\n",
+        "tests": "assert batch_edges([(2,[(0,1)]),(3,[(1,2)])])==[(0,1),(3,4)]\n",
+        "hints": [
+          "Kenar sayısını değil düğüm sayısını biriktir."
+        ]
+      },
+      {
+        "phase": "independent",
+        "level": "E3",
+        "engine": "torch",
+        "title": "GCN normalize agregasyon",
+        "prompt": "x [N,D] projekte edilmiş özellikler. edge_index simetrik, duplicate olmayan ve self-loop içermeyen yönsüz edge list. Self-loop ekle ve normalize topla.",
+        "starter": "import torch\ndef gcn_norm(x,edge_index):\n    raise NotImplementedError\n",
+        "solution": "import torch\ndef gcn_norm(x,edge_index):\n    ids=torch.arange(x.shape[0],device=x.device)\n    src=torch.cat((edge_index[0],ids))\n    dst=torch.cat((edge_index[1],ids))\n    deg=torch.index_add(x.new_zeros(x.shape[0]),0,dst,x.new_ones(dst.shape[0]))\n    weight=deg[src].rsqrt()*deg[dst].rsqrt()\n    return torch.index_add(torch.zeros_like(x),0,dst,x[src]*weight[:,None])\n",
+        "tests": "x=torch.arange(6,dtype=torch.double).reshape(3,2).requires_grad_()\ne=torch.tensor([[0,1,1,2],[1,0,2,1]])\na=torch.tensor([[1,1,0],[1,1,1],[0,1,1]],dtype=x.dtype)\nd=a.sum(1).rsqrt()\nr=(d[:,None]*a*d[None,:])@x\ny=gcn_norm(x,e)\nassert torch.allclose(y,r)\nassert torch.allclose(torch.autograd.grad(y.square().sum(),x)[0],torch.autograd.grad(r.square().sum(),x)[0])\n",
+        "hints": [
+          "İki uç için dereceyi al; self loop derecelere dahildir."
+        ]
+      },
+      {
+        "phase": "debug",
+        "level": "E3",
+        "engine": "torch",
+        "title": "Hata ayıklama · GCN normalize agregasyon",
+        "prompt": "Mean pooling kullanan ağırlığı simetrik GCN normalizasyonuna getir.",
+        "starter": "import torch\ndef gcn_norm(x,edge_index):\n    ids=torch.arange(x.shape[0],device=x.device)\n    src=torch.cat((edge_index[0],ids))\n    dst=torch.cat((edge_index[1],ids))\n    deg=torch.index_add(x.new_zeros(x.shape[0]),0,dst,x.new_ones(dst.shape[0]))\n    weight=deg[dst].reciprocal()\n    return torch.index_add(torch.zeros_like(x),0,dst,x[src]*weight[:,None])\n",
+        "solution": "import torch\ndef gcn_norm(x,edge_index):\n    ids=torch.arange(x.shape[0],device=x.device)\n    src=torch.cat((edge_index[0],ids))\n    dst=torch.cat((edge_index[1],ids))\n    deg=torch.index_add(x.new_zeros(x.shape[0]),0,dst,x.new_ones(dst.shape[0]))\n    weight=deg[src].rsqrt()*deg[dst].rsqrt()\n    return torch.index_add(torch.zeros_like(x),0,dst,x[src]*weight[:,None])\n",
+        "tests": "x=torch.arange(6,dtype=torch.double).reshape(3,2).requires_grad_()\ne=torch.tensor([[0,1,1,2],[1,0,2,1]])\na=torch.tensor([[1,1,0],[1,1,1],[0,1,1]],dtype=x.dtype)\nd=a.sum(1).rsqrt()\nr=(d[:,None]*a*d[None,:])@x\ny=gcn_norm(x,e)\nassert torch.allclose(y,r)\nassert torch.allclose(torch.autograd.grad(y.square().sum(),x)[0],torch.autograd.grad(r.square().sum(),x)[0])\n",
+        "hints": [
+          "İki uç için dereceyi al; self loop derecelere dahildir."
+        ]
+      },
+      {
+        "phase": "guided",
+        "level": "E2",
+        "engine": "torch",
+        "title": "GAT segment softmax",
+        "prompt": "logits [E], dst [E] long ve n düğüm sayısı verilmiş. Hedef başına stabil softmax döndür.",
+        "starter": "import torch\ndef edge_softmax(logits,dst,n):\n    raise NotImplementedError\n",
+        "solution": "import torch\ndef edge_softmax(logits,dst,n):\n    maximum=logits.new_full((n,),float(\"-inf\")).scatter_reduce(0,dst,logits,reduce=\"amax\")\n    numer=(logits-maximum[dst]).exp()\n    denom=torch.index_add(logits.new_zeros(n),0,dst,numer)\n    return numer/denom[dst]\n",
+        "tests": "x=torch.tensor([1000.,1000.,-1000.],requires_grad=True)\nd=torch.tensor([1,1,2])\ny=edge_softmax(x,d,4)\nassert y.tolist()==[.5,.5,1.]\ny.square().sum().backward()\nassert torch.isfinite(x.grad).all()\n",
+        "hints": [
+          "Her edge’in hedef düğüm max ve sum değerini gather et."
+        ]
+      }
+    ],
+    "project": "Cora GCN ve GAT",
+    "tasks": [
+      "Edge list ve üç split maskesi hazırla.",
+      "GCN için dense referans, GAT için dst başına naive softmax test et.",
+      "İki grafla disjoint batching ve graph mean pooling doğrula.",
+      "Cora’da validasyon ve test accuracy ile parametre sayısını raporla."
+    ],
+    "engineering": [
+      "Dense adjacency’yi sadece küçük doğrulama örneğinde kur.",
+      "Train/validation/test maskelerinin kesişiminin boş olduğunu kontrol et."
+    ],
+    "takeaways": [
+      "GCN degree katsayısı iki uçtan, GAT ağırlığı hedef başına skor normalizasyonundan gelir.",
+      "Graph batch offset’i düğüm sayısıyla birikir."
+    ],
+    "references": [
+      {
+        "title": "GCN makalesi",
+        "url": "https://arxiv.org/abs/1609.02907"
+      },
+      {
+        "title": "GAT makalesi",
+        "url": "https://arxiv.org/abs/1710.10903"
+      },
+      {
+        "title": "Planetoid verileri",
+        "url": "https://github.com/kimiyoung/planetoid"
+      }
+    ],
+    "review": "Uygulamayı yardım almadan tekrar yaz. Elle hesapladığın küçük örneği, referans çıktıyı ve bir sınır durumu sınamasını birlikte kaydet."
   }
 }
