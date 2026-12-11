@@ -9768,5 +9768,993 @@
       }
     ],
     "review": "Bir hook, saved-tensor hook ve gradient penalty için birbirinden farklı üç doğrulama testi yaz."
+  },
+  "9.1": {
+    "title": "nn.Module, forward ve modül yaşam döngüsü",
+    "lead": "İlk modülü primitive tensor işlemleriyle oluştur. Training ve eval modunda farklı davranışa sahip küçük bir bileşeni parametre ve hook’larıyla test et.",
+    "goals": [
+      "Bir modülün constructor ve forward sorumluluklarını ayır.",
+      "Modülü model(x) ile çağır.",
+      "Training flag’ini gradient modundan ayır."
+    ],
+    "prior": [
+      "1.3",
+      "5.3",
+      "7.5"
+    ],
+    "refresh": "Python callable nesnenin __call__ protokolünü hatırla. Ağırlıkla girişin çarpımını [N,D]→[N,H] sözleşmesiyle çiz.",
+    "scenario": "İlk modülü primitive tensor işlemleriyle oluştur. Training ve eval modunda farklı davranışa sahip küçük bir bileşeni parametre ve hook’larıyla test et.",
+    "intuition": [
+      [
+        "model(x)",
+        "Modül çağrı altyapısı forward ve kayıtlı hook’ları işler."
+      ],
+      [
+        "model.forward(x)",
+        "Gövde doğrudan çalışır. Çağrı hook’larının normal yürütümü devre dışı kalır."
+      ],
+      [
+        "model.eval()",
+        "Training flag’i False olur. Türev izleme otomatik kapanmaz."
+      ]
+    ],
+    "sections": [
+      [
+        "Module kapsayıcısı",
+        "nn.Module, alt modülleri ve kayıtlı state’i yönetir. __init__ içinde super().__init__ çağırmadan alt modül veya parameter ekleme. Katmanları burada oluştur, forward çağrısında yalnız veriyi işle."
+      ],
+      [
+        "Forward çağrısı",
+        "model(x) __call__ altyapısı üzerinden forward’u ve hook’ları yürütür. Forward doğrudan çağrılırsa bazı çerçeve davranışları atlanır. Aynı input shape ve dtype için forward sonucunu test et."
+      ],
+      [
+        "Mod geçişi",
+        "train(mode=True) training bayrağını alt modüllere özyinelemeli aktarır. eval() train(False) ile eşdeğer amaç taşır. Bazı katmanlar bu flag’e bağlı, Lineer katman gibi bazıları değildir. Eval gradient izlemeyi kapatmaz."
+      ],
+      [
+        "Yerel yaşam döngüsü",
+        "Parametreleri oluştur, doğru aygıta taşı, sonra optimizer kur. Değerlendirme sırasında uygun mod ve gerekiyorsa no_grad/inference_mode seç. Eğitim aşamasına dönünce train çağır."
+      ]
+    ],
+    "api": [
+      {
+        "name": "torch.nn.Module",
+        "signature": "nn.Module.__init__()\nmodel(*args, **kwargs)\nmodel.train(mode=True) · model.eval()",
+        "contract": "Çağrı forward ile kayıtlı hook’ları işletir. train/eval modül davranışı için flag taşır.",
+        "example": "import torch\nm=torch.nn.Linear(3,2)\nx=torch.zeros(4,3)\nassert m(x).shape==(4,2)\nm.eval()\nassert not m.training and m(x).requires_grad",
+        "edge": "Alt sınıf önce super().__init__ çağırır. Eval, inference_mode yerine geçmez.",
+        "alternatives": "Stateless dönüşüm için fonksiyon yeterli. Trainable state için Module.",
+        "url": "https://docs.pytorch.org/docs/stable/generated/torch.nn.Module.html",
+        "depth": "D1–D4"
+      }
+    ],
+    "questions": [
+      {
+        "phase": "intuition",
+        "level": "E1",
+        "type": "Şekil tahmini",
+        "prompt": "X[4,3] ve weight[2,3] affine çıktı shape?",
+        "answer": "(4,2)",
+        "explain": "W transpozu [3,2]."
+      },
+      {
+        "phase": "micro",
+        "level": "E0",
+        "type": "Boşluk doldurma",
+        "prompt": "nn.Module alt sınıfı çağrıda hesap gövdesini hangi metotta tanımlar?",
+        "answer": "forward",
+        "explain": "__call__ altyapısını yeniden yazmana gerek yok."
+      },
+      {
+        "phase": "micro",
+        "level": "E1",
+        "type": "Doğru/Yanlış",
+        "prompt": "model.eval() kendi başına gradient kaydını kapatır.",
+        "answer": "1",
+        "explain": "Bayrak ve grad modu ayrı.",
+        "options": [
+          "Doğru",
+          "Yanlış"
+        ]
+      },
+      {
+        "phase": "micro",
+        "level": "E2",
+        "type": "Kavramsal soru",
+        "prompt": "Model hook’larıyla birlikte doğru çağrı biçimi hangisi?",
+        "answer": "1",
+        "explain": "Module çağrı altyapısı gerekir.",
+        "options": [
+          "model.forward(x)",
+          "model(x)",
+          "model.__init__(x)"
+        ]
+      },
+      {
+        "phase": "debug",
+        "level": "E2",
+        "type": "Hata ayıklama",
+        "prompt": "Alt Module atanırken constructor hatası. İlk kontrol?",
+        "answer": "0",
+        "explain": "Kayıt altyapısı önce kurulmalı.",
+        "options": [
+          "super().__init__ sırası",
+          "Input id’leri",
+          "Yalnız loss"
+        ]
+      },
+      {
+        "phase": "mastery",
+        "level": "E3",
+        "type": "Deney tasarımı",
+        "prompt": "Geçici eval işlevini nasıl sınarsın?",
+        "answer": "0",
+        "explain": "Çıktı ve durum sözleşmesi ayrı.",
+        "options": [
+          "Sonucun grad’siz, önceki flag’in geri geldiğini doğrula",
+          "Yalnız bir skor yazdır",
+          "Yalnız optimizer parametre sayısı"
+        ]
+      }
+    ],
+    "exercises": [
+      {
+        "phase": "micro",
+        "level": "E1",
+        "engine": "torch",
+        "title": "Training durumunu sorgula",
+        "prompt": "Module ve bütün alt modüllerin training flag’lerini sıra ile listele.",
+        "starter": "import torch\n\ndef modes(module):\n    raise NotImplementedError\n",
+        "solution": "import torch\n\ndef modes(module):\n    return [m.training for m in module.modules()]\n",
+        "tests": "m=torch.nn.Sequential(torch.nn.Linear(2,2),torch.nn.ReLU())\nassert modes(m)==[True,True,True]\nm.eval()\nassert modes(m)==[False,False,False]\n",
+        "hints": [
+          "modules() ana modülü de döndürür."
+        ]
+      },
+      {
+        "phase": "guided",
+        "level": "E2",
+        "engine": "torch",
+        "title": "Primitive affine modülü",
+        "prompt": "Weight[H,D] ve bias[H] ile X[N,D] → XWᵀ+b. Constructor’da trainable parametreleri kaydet.",
+        "starter": "import torch\nclass MiniLinear(torch.nn.Module):\n    def __init__(self,w,b):\n        super().__init__()\n        self.weight=torch.nn.Parameter(w.clone())\n        self.bias=torch.nn.Parameter(b.clone())\n    def forward(self,x):\n        raise NotImplementedError\n",
+        "solution": "import torch\nclass MiniLinear(torch.nn.Module):\n    def __init__(self,w,b):\n        super().__init__()\n        self.weight=torch.nn.Parameter(w.clone())\n        self.bias=torch.nn.Parameter(b.clone())\n    def forward(self,x):\n        return x@self.weight.T+self.bias\n",
+        "tests": "m=MiniLinear(torch.tensor([[1.,2.],[3.,0.]]),torch.tensor([1.,-2.]))\nx=torch.tensor([[2.,3.]])\nassert m(x).tolist()==[[9.,4.]]\nm(x).sum().backward()\nassert m.weight.grad.tolist()==[[2.,3.],[2.,3.]]\n",
+        "hints": [
+          "Weight’in son ekseni giriş D boyutuyla eş."
+        ]
+      },
+      {
+        "phase": "debug",
+        "level": "E2",
+        "engine": "torch",
+        "title": "Çağrı altyapısını koru",
+        "prompt": "run(model,x) forward hook tetikleyerek skor döndürsün.",
+        "starter": "import torch\ndef run(model,x):\n    return model.forward(x)\n",
+        "solution": "import torch\ndef run(model,x):\n    return model(x)\n",
+        "tests": "m=torch.nn.Identity()\nseen=[]\nh=m.register_forward_hook(lambda *_: seen.append(True))\nassert run(m,torch.tensor(7)).item()==7\nassert seen==[True]\nh.remove()\n",
+        "hints": [
+          "Modül nesnesini çağır."
+        ]
+      },
+      {
+        "phase": "independent",
+        "level": "E3",
+        "engine": "torch",
+        "title": "Değerlendirme modunu geri yükle",
+        "prompt": "model’i geçici eval ve no_grad ile çağır, önceki training durumunu istisna durumunda da onar.",
+        "starter": "import torch\n\ndef evaluate(model,x):\n    raise NotImplementedError\n",
+        "solution": "import torch\n\ndef evaluate(model,x):\n    was_training=model.training\n    model.eval()\n    try:\n        with torch.no_grad():\n            return model(x)\n    finally:\n        model.train(was_training)\n",
+        "tests": "m=torch.nn.Linear(2,1)\ny=evaluate(m,torch.ones(1,2))\nassert not y.requires_grad and m.training\nm.eval()\nevaluate(m,torch.ones(1,2))\nassert not m.training\n",
+        "hints": [
+          "Training flag kaydet, finally ile geri yükle."
+        ]
+      }
+    ],
+    "project": "Eğitilebilir küçük affine modül yaz. Aynı ağırlık ve bias ile nn.Linear kopyası kurup forward ve backward eşleştir.",
+    "tasks": [
+      "Constructor’da parametre shape’ini doğrula.",
+      "N=1 ve N>1 verisiyle dene.",
+      "Eval ve grad modu davranışını ayrı gözlemle."
+    ],
+    "engineering": [
+      "Forward içinde yeni parametre oluşturmaktan kaçın.",
+      "Forward’u doğrudan çağırmak yerine modül çağrısını kullan."
+    ],
+    "takeaways": [
+      "Module kayıtlı state ve çağrı altyapısı taşır.",
+      "Forward veri hesabıdır.",
+      "Training ve grad modu ayrıdır."
+    ],
+    "references": [
+      {
+        "title": "PyTorch · Module",
+        "url": "https://docs.pytorch.org/docs/stable/generated/torch.nn.Module.html"
+      },
+      {
+        "title": "Türkçe PyTorch · Sinir ağı",
+        "url": "./sources/pytorch-basics-tr.html#sinir-agi"
+      }
+    ],
+    "review": "Bir forward hook hem model(x) hem de model.forward(x) çağrısında nasıl davranır?"
+  },
+  "9.2": {
+    "title": "Parameter, buffer ve state kaydı",
+    "lead": "Ölçek ve ofset öğrenen bir katmanda değişmeyen normalizasyon istatistiklerini buffer olarak sakla. Model taşınırken bütün state’in doğru aygıta ve dtype’a gittiğini doğrula.",
+    "goals": [
+      "Parameter ile sıradan tensor alanını ayır.",
+      "Persistent ve non-persistent buffer seç.",
+      "Parameters ve state_dict kapsamını kontrol et."
+    ],
+    "prior": [
+      "7.2",
+      "9.1"
+    ],
+    "refresh": "Bir leaf tensor requires_grad=True olabilir. Bir modelde bu tensor’un optimizer’a otomatik sunulması için ayrıca kayıt gerekir.",
+    "scenario": "Ölçek ve ofset öğrenen bir katmanda değişmeyen normalizasyon istatistiklerini buffer olarak sakla. Model taşınırken bütün state’in doğru aygıta ve dtype’a gittiğini doğrula.",
+    "intuition": [
+      [
+        "self.w=nn.Parameter(...)",
+        "Parameter kaydı oluşur ve parameters() iterasyonuna girer."
+      ],
+      [
+        "register_buffer('mean',...)",
+        "Optimizer parametresi olmaz. Modül aygıtına taşınır ve persistent ise state_dict’e girer."
+      ],
+      [
+        "self.mean=torch.zeros(...)",
+        "Sıradan alan. Modül .to çağrısında otomatik taşınmaz."
+      ]
+    ],
+    "sections": [
+      [
+        "Kayıt ve grad farkı",
+        "Parameter özel Tensor alt sınıfıdır. Module alanına atandığında kayıt edilir. Sıradan tensor require_grad taşısa bile parameters() görünmez. requires_grad=False Parameter ise kayıtlı kalır."
+      ],
+      [
+        "Buffer ve state",
+        "Buffer sabit veya algoritmayla güncellenen non-parameter state. register_buffer ile model .to yoluna girer. persistent=False ise state_dict’e yazılmaz. Örneğin yeniden üretilebilir bir indeks arabelleği non-persistent olabilir."
+      ],
+      [
+        "Device/dtype geçişi",
+        "Modules.to parametre ve buffer aktarımını özyinelemeli yapar. Kayan nokta ve complex dtype değişebilir, integral buffer değerleri aygıta geçse de dtype korunur. Sıradan Python alanları bu mekanizmayı izlemez."
+      ],
+      [
+        "Model state envanteri",
+        "named_parameters ve named_buffers ile ayrı listeler çıkar. Optimizer yalnız kendisine verilen parametrelere bakar. Prepare süreci sonrasında hem kaynak hem hedef aygıtı ve state_dict anahtarlarını kontrol et."
+      ]
+    ],
+    "api": [
+      {
+        "name": "nn.Parameter ve Module.register_buffer",
+        "signature": "nn.Parameter(data=None, requires_grad=True)\nmodule.register_buffer(name, tensor, persistent=True)",
+        "contract": "Parameter kayıtlı öğrenilebilir state. Buffer aygıt ve state yönetiminde bulunabilir ama optimizer parametresi değildir.",
+        "example": "import torch\nm=torch.nn.Module()\nm.weight=torch.nn.Parameter(torch.ones(2))\nm.register_buffer(\"scale\",torch.ones(2))\nassert set(dict(m.named_parameters()))=={\"weight\"}\nassert set(m.state_dict())=={\"weight\",\"scale\"}",
+        "edge": "Sıradan tensor alanı kaydedilmez. Non-persistent buffer checkpoint’e dahil değil.",
+        "alternatives": "stateless sabit matematik için bazı değerleri forward’da yaratmak uygun olabilir.",
+        "url": "https://docs.pytorch.org/docs/stable/generated/torch.nn.parameter.Parameter.html",
+        "depth": "D1–D4"
+      }
+    ],
+    "questions": [
+      {
+        "phase": "intuition",
+        "level": "E0",
+        "type": "Kavramsal soru",
+        "prompt": "Plain Tensor requires_grad=True ise named_parameters içinde otomatik görünür mü?",
+        "answer": "1",
+        "explain": "Module kaydı ayrı.",
+        "options": [
+          "Evet",
+          "Hayır"
+        ]
+      },
+      {
+        "phase": "micro",
+        "level": "E1",
+        "type": "Boşluk doldurma",
+        "prompt": "State’i optimizer parametresi yapmadan kaydeden metot?",
+        "answer": "register_buffer",
+        "explain": "Persistent ise state_dict’e girer."
+      },
+      {
+        "phase": "micro",
+        "level": "E1",
+        "type": "Doğru/Yanlış",
+        "prompt": "persistent=False buffer aygıta taşınabilir.",
+        "answer": "0",
+        "explain": "Persistence checkpoint politikasını değiştirir.",
+        "options": [
+          "Doğru",
+          "Yanlış"
+        ]
+      },
+      {
+        "phase": "debug",
+        "level": "E2",
+        "type": "Hata ayıklama",
+        "prompt": "Model CUDA, tensor alanı CPU kaldı. Non-parameter state için çözüm?",
+        "answer": "0",
+        "explain": "Modül taşınmasında buffer taşınır.",
+        "options": [
+          "Buffer olarak kaydet",
+          "Requires_grad açmak tek başına",
+          "Listede sakla"
+        ]
+      },
+      {
+        "phase": "mastery",
+        "level": "E2",
+        "type": "Kavramsal soru",
+        "prompt": "Non-persistent mask’in state_dict’teki durumu?",
+        "answer": "0",
+        "explain": "Yeniden oluşturulabilir state ayrı tutulur.",
+        "options": [
+          "Yer almaz",
+          "Parametre olarak girer",
+          "Mutlaka dtype anahtarı olur"
+        ]
+      },
+      {
+        "phase": "mastery",
+        "level": "E3",
+        "type": "Deney tasarımı",
+        "prompt": "Trainable scale ve sabit mean’i nasıl sınarsın?",
+        "answer": "0",
+        "explain": "Üç ayrı sözleşme vardır.",
+        "options": [
+          "Named kayıtlar + gradient + state_dict anahtarları",
+          "Yalnız skoru yazdır",
+          "Yalnız y şekli"
+        ]
+      }
+    ],
+    "exercises": [
+      {
+        "phase": "micro",
+        "level": "E1",
+        "engine": "torch",
+        "title": "Kayıtlı state envanteri",
+        "prompt": "Parametre ve buffer isimlerini iki liste olarak döndür.",
+        "starter": "import torch\n\ndef inspect_state(m):\n    raise NotImplementedError\n",
+        "solution": "import torch\n\ndef inspect_state(m):\n    return list(dict(m.named_parameters())),list(dict(m.named_buffers()))\n",
+        "tests": "m=torch.nn.Module()\nm.w=torch.nn.Parameter(torch.ones(2))\nm.register_buffer(\"mask\",torch.ones(2,dtype=torch.bool),persistent=False)\nassert inspect_state(m)==([\"w\"],[\"mask\"])\n",
+        "hints": [
+          "named kayıtları ayrı gez."
+        ]
+      },
+      {
+        "phase": "debug",
+        "level": "E2",
+        "engine": "torch",
+        "title": "Öğrenilen tensora kayıt ekle",
+        "prompt": "w optimizer parametre listesinde görünmeli.",
+        "starter": "import torch\nclass Scale(torch.nn.Module):\n    def __init__(self):\n        super().__init__()\n        self.w=torch.tensor(2.,requires_grad=True)\n    def forward(self,x):\n        return x*self.w\n",
+        "solution": "import torch\nclass Scale(torch.nn.Module):\n    def __init__(self):\n        super().__init__()\n        self.w=torch.nn.Parameter(torch.tensor(2.))\n    def forward(self,x):\n        return x*self.w\n",
+        "tests": "m=Scale()\nassert list(dict(m.named_parameters()))==[\"w\"]\nm(torch.tensor(3.)).backward()\nassert m.w.grad.item()==3.\n",
+        "hints": [
+          "Tensor’u nn.Parameter ile sar."
+        ]
+      },
+      {
+        "phase": "independent",
+        "level": "E3",
+        "engine": "torch",
+        "title": "Kayıtlı normalizasyon katmanı",
+        "prompt": "mean persistent buffer, mask non-persistent bool buffer, scale Parameter. forward (x-mean)*scale.",
+        "starter": "import torch\nclass Normalize(torch.nn.Module):\n    def __init__(self,mean,mask):\n        super().__init__()\n        raise NotImplementedError\n    def forward(self,x):\n        raise NotImplementedError\n",
+        "solution": "import torch\nclass Normalize(torch.nn.Module):\n    def __init__(self,mean,mask):\n        super().__init__()\n        self.register_buffer(\"mean\",mean.clone())\n        self.register_buffer(\"mask\",mask.clone(),persistent=False)\n        self.scale=torch.nn.Parameter(torch.ones_like(mean))\n    def forward(self,x):\n        return (x-self.mean)*self.scale\n",
+        "tests": "m=Normalize(torch.tensor([1.,2.]),torch.tensor([True,False])).to(torch.float64)\nassert set(m.state_dict())=={\"mean\",\"scale\"}\nassert m.mean.dtype==m.scale.dtype==torch.float64 and m.mask.dtype==torch.bool\ny=m(torch.tensor([[3.,5.]],dtype=torch.float64))\nassert y.tolist()==[[2.,3.]]\ny.sum().backward()\nassert m.scale.grad.tolist()==[2.,3.]\n",
+        "hints": [
+          "Aygıt/state ile optimizasyonu ayrı düşün."
+        ]
+      }
+    ],
+    "project": "Öğrenilebilir scale ve sabit özellik ortalamasıyla normalize eden bir katman oluştur. Kaydetmeden önce kayıt türlerini yönet ve .to ile dtype geçişini test et.",
+    "tasks": [
+      "Maskeyi non-persistent tut.",
+      "Optimizer’a yalnız scale’i ver.",
+      "Kayıt isimleri ve grad alanlarını doğrula."
+    ],
+    "engineering": [
+      "Parametreyi optimizer kurulmadan önce oluştur.",
+      "Reproducibility için kalıcı olmayan buffer nasıl oluşuyor belgeye ekle."
+    ],
+    "takeaways": [
+      "Parameter kayıtlı öğrenilebilir state.",
+      "Buffer taşınır fakat parameters() içinde yoktur.",
+      "Persistence state_dict kapsamını belirler."
+    ],
+    "references": [
+      {
+        "title": "PyTorch · Parameter",
+        "url": "https://docs.pytorch.org/docs/stable/generated/torch.nn.parameter.Parameter.html"
+      },
+      {
+        "title": "PyTorch · Module",
+        "url": "https://docs.pytorch.org/docs/stable/generated/torch.nn.Module.html"
+      }
+    ],
+    "review": "Parameter, persistent buffer ve plain tensor için optimizasyon, kayıt, taşıma tablosu çiz."
+  },
+  "9.3": {
+    "title": "Sequential, ModuleList, ModuleDict ve parametre container’ları",
+    "lead": "Konfigürasyondan büyüyebilen bir MLP ve göreve göre farklı çıkış başlıkları oluştur. Her katmanın optimizere girdiğini ve modül flag’ini aldığını test et.",
+    "goals": [
+      "Sequential otomatik akış, ModuleList/Dict kayıt sözleşmesini ayır.",
+      "ParameterList/Dict kullanımını tanı.",
+      "Dinamik seçimde alt modüllerin tümünü kaydet."
+    ],
+    "prior": [
+      "1.3",
+      "9.1",
+      "9.2"
+    ],
+    "refresh": "Kayıtlı alt modül ve sıradan Python listesi arasındaki farkı düşün. İki katman elemanlarına named_parameters ile erişeceğiz.",
+    "scenario": "Konfigürasyondan büyüyebilen bir MLP ve göreve göre farklı çıkış başlıkları oluştur. Her katmanın optimizere girdiğini ve modül flag’ini aldığını test et.",
+    "intuition": [
+      [
+        "Sequential",
+        "Girdiyi sırayla modüllerden geçirir."
+      ],
+      [
+        "ModuleList",
+        "Alt modülleri kaydeder. Forward döngüsünü sen yazarsın."
+      ],
+      [
+        "ModuleDict",
+        "İsimle seçim yapar ve seçilmeyen head de kayıtlı kalır."
+      ]
+    ],
+    "sections": [
+      [
+        "Sequential",
+        "Ardışık aynı çağrı protokolüne uyan modüllerin çıkışını sonraki modüle verir. Ara skip veya branch gerektiğinde özel forward yaz. Yalın listeyi Sequential’a *layers ile aç."
+      ],
+      [
+        "ModuleList ve ModuleDict",
+        "Liste ve sözlük davranışıyla alt modülleri kaydeder. Forward yürütme politikasını belirlemez. Göreve göre ModuleDict head’i seçebilirsin. Plain list/dict içinde module tutmak kayıt sistemiyle otomatik bağ kurmaz."
+      ],
+      [
+        "ParameterList ve ParameterDict",
+        "Bağımsız öğrenilebilir tensor’ları kayıtlı container’da taşı. Shape sözleşmelerinin her entry için anlamını ayır. İsim ve sıra checkpoint uyumluluğunu etkiler."
+      ],
+      [
+        "Dinamik mimari",
+        "Katmanları constructor’da config ile kur. Forward içinde yeni module üretirsen parametre yeniden başlatılır ve kayıt, optimizer veya device sözleşmesi bozulabilir. Input’a göre kayıtlı branch seçebilirsin."
+      ]
+    ],
+    "api": [
+      {
+        "name": "Sequential · ModuleList · ModuleDict · ParameterList",
+        "signature": "nn.Sequential(*layers)\nnn.ModuleList(layers)\nnn.ModuleDict(mapping)\nnn.ParameterList(values)",
+        "contract": "Container içeriğini kaydeder. Sequential otomatik ardışık yürütme sunar.",
+        "example": "import torch\nm=torch.nn.ModuleList([torch.nn.Linear(2,3),torch.nn.Linear(3,1)])\nassert len(list(m.parameters()))==4",
+        "edge": "ModuleList(x) biçiminde bir forward sözleşmesi yok. Plain list parametreleri görünmez.",
+        "alternatives": "Düz akışta Sequential, branch/skip için ModuleList/Dict.",
+        "url": "https://docs.pytorch.org/docs/stable/generated/torch.nn.ModuleList.html",
+        "depth": "D1–D4"
+      }
+    ],
+    "questions": [
+      {
+        "phase": "intuition",
+        "level": "E1",
+        "type": "Kavramsal soru",
+        "prompt": "Otomatik zincir çalıştıran container?",
+        "answer": "Sequential",
+        "explain": "Forward çıktısını sonraki modüle verir."
+      },
+      {
+        "phase": "micro",
+        "level": "E1",
+        "type": "Boşluk doldurma",
+        "prompt": "Liste davranışıyla alt modül kaydeden container?",
+        "answer": "ModuleList",
+        "explain": "Yürütmeyi sen yönetirsin."
+      },
+      {
+        "phase": "micro",
+        "level": "E1",
+        "type": "Boşluk doldurma",
+        "prompt": "İsimle head seçen modül container’ı?",
+        "answer": "ModuleDict",
+        "explain": "Key üzerinden lookup."
+      },
+      {
+        "phase": "debug",
+        "level": "E2",
+        "type": "Hata ayıklama",
+        "prompt": "Plain list içindeki katmanlar optimizer’da görünmüyor. Ne değişir?",
+        "answer": "0",
+        "explain": "Alt modüller kayıt edilmelidir.",
+        "options": [
+          "ModuleList kullan",
+          "Tüm tensora detach yap",
+          "Seed artır"
+        ]
+      },
+      {
+        "phase": "mastery",
+        "level": "E2",
+        "type": "Doğru/Yanlış",
+        "prompt": "Seçilmemiş ModuleDict head optimizere kayıtlı olabilir ama o adımda grad almaz.",
+        "answer": "0",
+        "explain": "Kayıt ve aktif graf farklı.",
+        "options": [
+          "Doğru",
+          "Yanlış"
+        ]
+      },
+      {
+        "phase": "mastery",
+        "level": "E3",
+        "type": "Deney tasarımı",
+        "prompt": "Bir model factory’yi nasıl sınarsın?",
+        "answer": "0",
+        "explain": "Container kayıt ve yürütme değişiklikleri var.",
+        "options": [
+          "İki config için shape, parametre sayısı ve aygıt",
+          "Tek forward",
+          "Sadece class adı"
+        ]
+      }
+    ],
+    "exercises": [
+      {
+        "phase": "micro",
+        "level": "E1",
+        "engine": "torch",
+        "title": "Konfigürasyondan Sequential kur",
+        "prompt": "widths dizisi en az iki boyut. Her komşu ikili için Linear içeren Sequential üret.",
+        "starter": "import torch\n\ndef build(widths):\n    raise NotImplementedError\n",
+        "solution": "import torch\n\ndef build(widths):\n    return torch.nn.Sequential(*(torch.nn.Linear(a,b) for a,b in zip(widths,widths[1:])))\n",
+        "tests": "m=build([2,3,1])\nassert m(torch.ones(4,2)).shape==(4,1)\nassert len(list(m.parameters()))==4\n",
+        "hints": [
+          "Diziyi adjacent pair’lere böl."
+        ]
+      },
+      {
+        "phase": "debug",
+        "level": "E2",
+        "engine": "torch",
+        "title": "Kayıt dışı katmanları düzelt",
+        "prompt": "İki katman kayıtlı olmalı ve forward mevcut sırayı korumalı.",
+        "starter": "import torch\nclass Chain(torch.nn.Module):\n    def __init__(self):\n        super().__init__()\n        self.layers=[torch.nn.Linear(2,3),torch.nn.Linear(3,1)]\n    def forward(self,x):\n        for layer in self.layers:\n            x=layer(x)\n        return x\n",
+        "solution": "import torch\nclass Chain(torch.nn.Module):\n    def __init__(self):\n        super().__init__()\n        self.layers=torch.nn.ModuleList([torch.nn.Linear(2,3),torch.nn.Linear(3,1)])\n    def forward(self,x):\n        for layer in self.layers:\n            x=layer(x)\n        return x\n",
+        "tests": "m=Chain()\nassert len(list(m.parameters()))==4\nm.eval()\nassert all(not layer.training for layer in m.layers)\nassert m(torch.ones(2,2)).shape==(2,1)\n",
+        "hints": [
+          "Plain list yerine ModuleList kullan."
+        ]
+      },
+      {
+        "phase": "independent",
+        "level": "E3",
+        "engine": "torch",
+        "title": "Görev başlıkları seç",
+        "prompt": "common: Linear(2,4), heads classification: Linear(4,3), regression: Linear(4,1). Head adını forward argümanıyla seç.",
+        "starter": "import torch\nclass MultiHead(torch.nn.Module):\n    def __init__(self):\n        super().__init__()\n        raise NotImplementedError\n    def forward(self,x,task):\n        raise NotImplementedError\n",
+        "solution": "import torch\nclass MultiHead(torch.nn.Module):\n    def __init__(self):\n        super().__init__()\n        self.common=torch.nn.Linear(2,4)\n        self.heads=torch.nn.ModuleDict({\"classification\":torch.nn.Linear(4,3),\"regression\":torch.nn.Linear(4,1)})\n    def forward(self,x,task):\n        return self.heads[task](self.common(x))\n",
+        "tests": "m=MultiHead()\nx=torch.ones(5,2)\nassert m(x,\"classification\").shape==(5,3)\nm(x,\"regression\").sum().backward()\nassert m.heads[\"regression\"].weight.grad is not None\nassert m.heads[\"classification\"].weight.grad is None\nassert len(list(m.parameters()))==6\n",
+        "hints": [
+          "İsimli branch için ModuleDict."
+        ]
+      }
+    ],
+    "project": "İki farklı width konfigürasyonundan MLP kur ve iki seçilebilir head ekle. Tüm kayıtlı parametreleri ve yalnız aktif head’deki gradient’i raporla.",
+    "tasks": [
+      "Düz Sequential ve özel branch forward ile iki model kur.",
+      "Eval propagation’ı alt modüllerde test et.",
+      "İsim ve checkpoint key’lerini kaydet."
+    ],
+    "engineering": [
+      "Container isimlerini değiştirmek checkpoint anahtarını etkiler.",
+      "Forward’da katman oluşturmak yerine kayıtlı branch seç."
+    ],
+    "takeaways": [
+      "Sequential yürütür.",
+      "ModuleList ve ModuleDict kaydeder.",
+      "ParameterList tensor kayıtları içindir."
+    ],
+    "references": [
+      {
+        "title": "PyTorch · Sequential",
+        "url": "https://docs.pytorch.org/docs/stable/generated/torch.nn.Sequential.html"
+      },
+      {
+        "title": "PyTorch · ModuleDict",
+        "url": "https://docs.pytorch.org/docs/stable/generated/torch.nn.ModuleDict.html"
+      },
+      {
+        "title": "PyTorch · ParameterList",
+        "url": "https://docs.pytorch.org/docs/stable/generated/torch.nn.ParameterList.html"
+      }
+    ],
+    "review": "Sıradan list, ModuleList ve Sequential için kayıt ve forward davranışını karşılaştır."
+  },
+  "9.4": {
+    "title": "State dict, recursive modüller ve weight tying",
+    "lead": "Bir paylaşımlı encoder’ın checkpoint’ini al, daha sonra aynı yapıyı kurup yükle. Model değiştikten sonra eski snapshot’ın bozulmadığını ve ağırlık paylaşımının gradient biriktirdiğini doğrula.",
+    "goals": [
+      "İç içe modüllerde state anahtarlarını yorumla.",
+      "Bağımsız snapshot üret.",
+      "Weight tying ile kopya parametre ayrımını test et."
+    ],
+    "prior": [
+      "3.4",
+      "9.2",
+      "9.3"
+    ],
+    "refresh": "Parameter ve persistent buffer state_dict’te yer alır. İki katman aynı parametre nesnesine bakıyorsa kopya ve ortak güncelleme davranışını tahmin et.",
+    "scenario": "Bir paylaşımlı encoder’ın checkpoint’ini al, daha sonra aynı yapıyı kurup yükle. Model değiştikten sonra eski snapshot’ın bozulmadığını ve ağırlık paylaşımının gradient biriktirdiğini doğrula.",
+    "intuition": [
+      [
+        "encoder.layer.weight",
+        "Alt modüllerin isimleri state_dict anahtarında önek olur."
+      ],
+      [
+        "state_dict() snapshot mı?",
+        "State değerleri model storage’ını paylaşabilir. Bağımsız snapshot için kopyala."
+      ],
+      [
+        "Shared module",
+        "Aynı ağırlık iki çağrıda kullanılır. İki gradient katkısı tek parametreye birikir."
+      ]
+    ],
+    "sections": [
+      [
+        "Recursive state",
+        "state_dict kayıtlı parametre ve persistent buffer’a anahtar-değer eşlemesi verir. İç modüller noktalı adlarla görünür. Modelin sınıf yapısını veya forward kodunu saklamaz. Önce doğru mimariyi kur, sonra state’i yükle."
+      ],
+      [
+        "Snapshot sahipliliği",
+        "state_dict dönen sözlük shallow olabilir. Eğitim aynı arabelleği güncellerken eski checkpoint gibi saklanan state değişebilir. In-memory snapshot için deepcopy, dosyada kaydetme için state sözlüğünü serileştir."
+      ],
+      [
+        "Load ve mimari eşliği",
+        "Strict=True eksik veya beklenmeyen anahtarları reddeder. Strict=False yalnız key uyumsuzluklarını tolere eder, her shape uyuşmazlığını çözmez. Optimizer state ayrıca kaydedilir ve model checkpoint’ine kendiliğinden eklenmez."
+      ],
+      [
+        "Weight tying",
+        "Aynı Parameter veya Module’ü yeniden kullanmak storage ve gradient’i paylaşır. Değerleri birbirine kopyalamak iki ayrı parametre üretir. Yükleme sırasında tying’in mimaride aynı şekilde kurulmasını sağla."
+      ]
+    ],
+    "api": [
+      {
+        "name": "Module.state_dict ve load_state_dict",
+        "signature": "m.state_dict(*, destination=None, prefix='', keep_vars=False)\nm.load_state_dict(state_dict, strict=True, assign=False)",
+        "contract": "Parametre/buffer eşlemesini döndürür, uyumlu mimariye yükler.",
+        "example": "import torch\nfrom copy import deepcopy\nm=torch.nn.Linear(2,1)\nsnapshot=deepcopy(m.state_dict())\nother=torch.nn.Linear(2,1)\nother.load_state_dict(snapshot)\ntorch.testing.assert_close(m(torch.ones(1,2)),other(torch.ones(1,2)))",
+        "edge": "Shallow state eğitimle değişebilir. Shape ve key uyumunu ayrı kontrol et.",
+        "alternatives": "Yalnız state_dict kaydetmek mimari kodunu ayrıca tutmanı gerektirir.",
+        "url": "https://docs.pytorch.org/docs/stable/generated/torch.nn.Module.html",
+        "depth": "D1–D4"
+      }
+    ],
+    "questions": [
+      {
+        "phase": "intuition",
+        "level": "E1",
+        "type": "Kavramsal soru",
+        "prompt": "State checkpoint’i forward sınıf kodunu içerir mi?",
+        "answer": "1",
+        "explain": "Aynı mimari ayrıca kurulmalıdır.",
+        "options": [
+          "Evet",
+          "Hayır"
+        ]
+      },
+      {
+        "phase": "micro",
+        "level": "E1",
+        "type": "Boşluk doldurma",
+        "prompt": "Anahtar uyumsuzluğunu yüksek sesle bildiren load_state_dict argümanı?",
+        "answer": "strict",
+        "explain": "Varsayılan True."
+      },
+      {
+        "phase": "micro",
+        "level": "E2",
+        "type": "Doğru/Yanlış",
+        "prompt": "state_dict çağrısının saklanan sonucu model güncellemesiyle değişebilir.",
+        "answer": "0",
+        "explain": "Değerler storage paylaşabilir.",
+        "options": [
+          "Doğru",
+          "Yanlış"
+        ]
+      },
+      {
+        "phase": "debug",
+        "level": "E2",
+        "type": "Hata ayıklama",
+        "prompt": "strict=False ile aynı key’de shape uyuşmazlığı tamamen çözülür mü?",
+        "answer": "1",
+        "explain": "Shape’i ayrı uyumlu yap.",
+        "options": [
+          "Evet",
+          "Hayır"
+        ]
+      },
+      {
+        "phase": "mastery",
+        "level": "E2",
+        "type": "Gradient tahmini",
+        "prompt": "Tek paylaşılan ağırlıkla iki kol katkısı 2 ve 5. Toplam gradient?",
+        "answer": "7",
+        "explain": "Katkılar tek parametreye eklenir."
+      },
+      {
+        "phase": "mastery",
+        "level": "E3",
+        "type": "Deney tasarımı",
+        "prompt": "Weight tying’i aynı değerlerden nasıl ayırırsın?",
+        "answer": "0",
+        "explain": "Eşit değer ortak parametre garantilemez.",
+        "options": [
+          "Nesne paylaşımı ve gradient toplamını test et",
+          "Yalnız değerleri karşılaştır",
+          "Yalnız checkpoint boyutu"
+        ]
+      }
+    ],
+    "exercises": [
+      {
+        "phase": "micro",
+        "level": "E1",
+        "engine": "torch",
+        "title": "İç içe state anahtarları",
+        "prompt": "state_dict anahtarlarını sıralanmış liste olarak dön.",
+        "starter": "import torch\n\ndef keys(m):\n    raise NotImplementedError\n",
+        "solution": "import torch\n\ndef keys(m):\n    return sorted(m.state_dict())\n",
+        "tests": "m=torch.nn.Sequential(torch.nn.Sequential(torch.nn.Linear(2,1)))\nassert keys(m)==[\"0.0.bias\",\"0.0.weight\"]\n",
+        "hints": [
+          "Dot ayrımı recursive isim sırasını verir."
+        ]
+      },
+      {
+        "phase": "debug",
+        "level": "E2",
+        "engine": "torch",
+        "title": "Shallow snapshot hatasını düzelt",
+        "prompt": "Model sonradan değişse dahi state snapshot aynı kalmalı.",
+        "starter": "import torch\ndef capture(m):\n    return m.state_dict()\n",
+        "solution": "import torch\nfrom copy import deepcopy\ndef capture(m):\n    return deepcopy(m.state_dict())\n",
+        "tests": "m=torch.nn.Linear(2,1,bias=False)\nsaved=capture(m)\nexpected=saved[\"weight\"].clone()\nwith torch.no_grad():\n    m.weight.add_(10)\ntorch.testing.assert_close(saved[\"weight\"],expected)\n",
+        "hints": [
+          "Sözlükteki tensor verisini de bağımsızlaştır."
+        ]
+      },
+      {
+        "phase": "independent",
+        "level": "E3",
+        "engine": "torch",
+        "title": "Ağırlığı iki kolda paylaş",
+        "prompt": "Bir Linear kullan. İki girişin projeksiyonlarını topla. Parametre sayısı iki Linear kadar büyümesin.",
+        "starter": "import torch\nclass Shared(torch.nn.Module):\n    def __init__(self):\n        super().__init__()\n        self.proj=torch.nn.Linear(2,1,bias=False)\n    def forward(self,a,b):\n        raise NotImplementedError\n",
+        "solution": "import torch\nclass Shared(torch.nn.Module):\n    def __init__(self):\n        super().__init__()\n        self.proj=torch.nn.Linear(2,1,bias=False)\n    def forward(self,a,b):\n        return self.proj(a)+self.proj(b)\n",
+        "tests": "m=Shared()\na,b=torch.tensor([[1.,2.]]),torch.tensor([[3.,5.]])\nm(a,b).sum().backward()\nassert len(list(m.parameters()))==1 and m.proj.weight.grad.tolist()==[[4.,7.]]\n",
+        "hints": [
+          "İki ayrı katman kurma, aynı nesneyi iki kez çağır."
+        ]
+      }
+    ],
+    "project": "Paylaşımlı encoder için state snapshot al, bir eğitim benzeri güncelleme yap ve eski snapshot ile ikinci modeli yükle. İki bağımsız çıktı ve ağırlık akışını karşılaştır.",
+    "tasks": [
+      "Snapshot sonrası model değişsin ama snapshot bağımsız kalsın.",
+      "Strict key hatasına bir örnek ekle.",
+      "Paylaşılan parametrenin gradient toplamını doğrula."
+    ],
+    "engineering": [
+      "State yüklemeden önce mimari ve dtype sözleşmesini yaz.",
+      "Ağırlık paylaşımını config ve testte sakla."
+    ],
+    "takeaways": [
+      "State_dict parametre ve buffer eşlemesidir.",
+      "Shallow snapshot ayrı depolama sağlamaz.",
+      "Tying nesneyi paylaşır."
+    ],
+    "references": [
+      {
+        "title": "PyTorch · Model kaydetme ve yükleme",
+        "url": "./sources/pytorch-basics-tr.html#kaydetme"
+      },
+      {
+        "title": "PyTorch · Module",
+        "url": "https://docs.pytorch.org/docs/stable/generated/torch.nn.Module.html"
+      }
+    ],
+    "review": "State snapshot’ı alıp bir in-place güncelleme sonrasında eski durumu hangi kopyalama ile koruyacağını göster."
+  },
+  "9.5": {
+    "title": "Modül hook’ları, parametrization ve dinamik akış",
+    "lead": "Bir modelden ara aktivasyon kaydet, kapsam sonunda hook’u kaldır ve doğrusal katmanın ağırlığına differentiable bir kısıt uygula.",
+    "goals": [
+      "Forward ve backward modül hook’larını ayır.",
+      "Parametrization ile etkili ağırlığı dönüştür.",
+      "Dinamik branch seçimini kayıtlı modüllerle yap."
+    ],
+    "prior": [
+      "8.5",
+      "9.3",
+      "9.4"
+    ],
+    "refresh": "Tensor hook’ının gradient’e, forward hook’un modül çağrısına bağlı olduğunu hatırla. Bir modülü iki kez çağırınca hook kaç kez çalışır?",
+    "scenario": "Bir modelden ara aktivasyon kaydet, kapsam sonunda hook’u kaldır ve doğrusal katmanın ağırlığına differentiable bir kısıt uygula.",
+    "intuition": [
+      [
+        "Forward hook",
+        "module, input tuple ve output alır. Gözlemci None döndürür."
+      ],
+      [
+        "Full backward hook",
+        "grad_input ve grad_output tuple alır. Gradyan sözleşmesi forward’dan farklı."
+      ],
+      [
+        "Parametrization",
+        "m.weight okuması dönüştürülmüş değer verir. Eğitilen original parametre ayrı kaydedilir."
+      ]
+    ],
+    "sections": [
+      [
+        "Forward ve backward hook kapsamı",
+        "register_forward_hook modül çıktısından sonra çalışır. register_full_backward_hook input veya output üzerinden geri geçişi gözler. Grad tuple’larında None bulunabilir. Her bağlamda handle.remove ile yaşam döngüsünü sınırla."
+      ],
+      [
+        "Aktivasyon kaydı",
+        "Sadece analiz istiyorsan output.detach() veya özet istatistik sakla, aksi halde graph tutulabilir. Ortak bir modül çağırıldıkça hook birden fazla defa çalışabilir. Call count ve çağrı sırası testi ayrı tut."
+      ],
+      [
+        "Parametrization",
+        "register_parametrization(module,'weight',transform) weight görünümünü bir Module dönüşümüyle hesaplar. Original parametre module.parametrizations.weight.original altında saklanır. Optimizer’ı parametrization kurduktan sonra bağlamak ve checkpoint’te aynı kayıt düzenini kullanmak faydalı bir protokol."
+      ],
+      [
+        "Dinamik branch",
+        "Forward içinde Python koşulu ile kayıtlı bir head seçebilirsin. Üretim ve derleme aşamalarında data-dependent akış ek koşullar yaratır. Burada giriş şekli ve görev adı sözleşmesini doğrula."
+      ]
+    ],
+    "api": [
+      {
+        "name": "Module.register_forward_hook · register_full_backward_hook · parametrize",
+        "signature": "handle=m.register_forward_hook(hook)\nhandle=m.register_full_backward_hook(hook)\nregister_parametrization(module,tensor_name,parametrization)",
+        "contract": "Hook çağrı sırasında gözlem veya müdahale yapar. Parametrization tensor erişimini dönüştürür.",
+        "example": "import torch\nfrom torch.nn.utils import parametrize\nclass Positive(torch.nn.Module):\n    def forward(self,x):\n        return x.abs()\nm=torch.nn.Linear(2,1)\nparametrize.register_parametrization(m,\"weight\",Positive())\nassert (m.weight >= 0).all()",
+        "edge": "Hook input tensor’unu in-place değiştirme. Checkpoint yüklerken parametrization düzenini kur.",
+        "alternatives": "Forward içindeki explicit dönüşüm ile hidden state ve hook yaşam döngüsünü sade tutabilirsin.",
+        "url": "https://docs.pytorch.org/docs/stable/generated/torch.nn.utils.parametrize.register_parametrization.html",
+        "depth": "D1–D4"
+      }
+    ],
+    "questions": [
+      {
+        "phase": "intuition",
+        "level": "E1",
+        "type": "Çıktı tahmini",
+        "prompt": "Aynı modüle kayıtlı forward hook varken modül iki kez çağrılırsa kaç callback?",
+        "answer": "2",
+        "explain": "Her çağrı gözlenir."
+      },
+      {
+        "phase": "micro",
+        "level": "E0",
+        "type": "Boşluk doldurma",
+        "prompt": "Hook handle’ı hangi metotla kaldırılır?",
+        "answer": "remove",
+        "explain": "Kapsam sonunda."
+      },
+      {
+        "phase": "micro",
+        "level": "E2",
+        "type": "Doğru/Yanlış",
+        "prompt": "Forward hook observe için None döndürebilir.",
+        "answer": "0",
+        "explain": "Çıktı değişmeden kalır.",
+        "options": [
+          "Doğru",
+          "Yanlış"
+        ]
+      },
+      {
+        "phase": "debug",
+        "level": "E2",
+        "type": "Hata ayıklama",
+        "prompt": "Aktivasyon kayıtları graf ve belleği tutuyor. Yalnız gözlem için?",
+        "answer": "0",
+        "explain": "İzlenen bağı saklama.",
+        "options": [
+          "detach veya scalar özet sakla",
+          "Yeni tensor’ı trainable yap",
+          "retain_graph kullan"
+        ]
+      },
+      {
+        "phase": "mastery",
+        "level": "E2",
+        "type": "Gradient tahmini",
+        "prompt": "abs(original), original=−2. Türev kaç?",
+        "answer": "-1",
+        "explain": "Negatif bölgede abs eğimi −1."
+      },
+      {
+        "phase": "mastery",
+        "level": "E3",
+        "type": "Deney tasarımı",
+        "prompt": "Parametrization checkpoint için hangi bilgi gerekli?",
+        "answer": "0",
+        "explain": "Load mimarisi aynı olmalı.",
+        "options": [
+          "Kayıt düzeni ve original anahtarı",
+          "Yalnız araç sürüm adı",
+          "Yalnız model output shape"
+        ]
+      }
+    ],
+    "exercises": [
+      {
+        "phase": "micro",
+        "level": "E1",
+        "engine": "torch",
+        "title": "Bir aktivasyon ortalaması kaydet",
+        "prompt": "Tek forward çalıştır, çıkışın ortalamasını float liste olarak dön. Hook’u kaldır.",
+        "starter": "import torch\n\ndef record(m,x):\n    raise NotImplementedError\n",
+        "solution": "import torch\n\ndef record(m,x):\n    observations=[]\n    h=m.register_forward_hook(lambda _,args,out: observations.append(out.detach().mean().item()))\n    try:\n        m(x)\n        return observations\n    finally:\n        h.remove()\n",
+        "tests": "m=torch.nn.Identity()\nassert record(m,torch.tensor([2.,4.]))==[3.]\nassert record(m,torch.tensor([4.,6.]))==[5.]\n",
+        "hints": [
+          "Listeye scalar eklemek gözlem yapar ve None döndürür."
+        ]
+      },
+      {
+        "phase": "debug",
+        "level": "E2",
+        "engine": "torch",
+        "title": "Aktivasyon hook’unu temizle",
+        "prompt": "Hook ayrı çağrılarda birikmesin. Sonraki model çağrısı dönen gözlem listesini değiştirmesin.",
+        "starter": "import torch\ndef capture(m,x):\n    seen=[]\n    m.register_forward_hook(lambda _,args,out:seen.append(tuple(out.shape)))\n    m(x)\n    return seen\n",
+        "solution": "import torch\ndef capture(m,x):\n    seen=[]\n    h=m.register_forward_hook(lambda _,args,out:seen.append(tuple(out.shape)))\n    try:\n        m(x)\n        return seen\n    finally:\n        h.remove()\n",
+        "tests": "m=torch.nn.Identity()\nold=capture(m,torch.ones(2,3))\nm(torch.ones(6,7))\nassert old==[(2,3)]\n",
+        "hints": [
+          "Scope sonunda hook handle’ını kaldır."
+        ]
+      },
+      {
+        "phase": "independent",
+        "level": "E3",
+        "engine": "torch",
+        "title": "Pozitif etkili ağırlık",
+        "prompt": "m.weight için abs parametrization kaydet ve m döndür.",
+        "starter": "import torch\nfrom torch.nn.utils import parametrize\nclass Positive(torch.nn.Module):\n    def forward(self,w):\n        raise NotImplementedError\ndef constrain(m):\n    raise NotImplementedError\n",
+        "solution": "import torch\nfrom torch.nn.utils import parametrize\nclass Positive(torch.nn.Module):\n    def forward(self,w):\n        return w.abs()\ndef constrain(m):\n    return parametrize.register_parametrization(m,\"weight\",Positive())\n",
+        "tests": "m=torch.nn.Linear(2,1,bias=False)\nwith torch.no_grad():\n    m.weight.copy_(torch.tensor([[-2.,3.]]))\nm=constrain(m)\nassert m.weight.tolist()==[[2.,3.]]\nm(torch.ones(1,2)).sum().backward()\nassert m.parametrizations.weight.original.grad.tolist()==[[-1.,1.]]\n",
+        "hints": [
+          "Etkin ağırlık ve trainable original ayrıdır."
+        ]
+      }
+    ],
+    "project": "İki kayıtlı head arasından seçim yapan modelde ortak encoder’ın aktivasyon ortalamasını gözlemle ve bir head ağırlığını parametrization ile sınırla.",
+    "tasks": [
+      "Hook’un iki kez kullanılmadığını doğrula.",
+      "Parametrized ağırlık ve original gradient’i karşılaştır.",
+      "Tüm head’lerin kayıt olduğu halde hangisinin çağrıldığını test et."
+    ],
+    "engineering": [
+      "Hook’lar eğitim ve derleme yolunu etkileyebilir.",
+      "Model yürütmesine geçici müdahaleyi kapsamla sınırla."
+    ],
+    "takeaways": [
+      "Forward hook çıktıyı gözler.",
+      "Original ve etkili weight farklı.",
+      "Handle yaşam döngüsü test edilmeli."
+    ],
+    "references": [
+      {
+        "title": "PyTorch · Module hooks",
+        "url": "https://docs.pytorch.org/docs/stable/generated/torch.nn.Module.html"
+      },
+      {
+        "title": "PyTorch · Parametrizations tutorial",
+        "url": "https://docs.pytorch.org/tutorials/intermediate/parametrizations.html"
+      }
+    ],
+    "review": "Pozitif ağırlık ve aktivasyon recorder’ı iki ayrı testle doğrula."
   }
 }

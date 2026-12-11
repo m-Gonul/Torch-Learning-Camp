@@ -231,5 +231,32 @@
         "url": "https://docs.pytorch.org/vision/stable/generated/torchvision.datasets.FashionMNIST.html"
       }
     ]
+  },
+  "9": {
+    "data": "Modular Neural Network Library’yi native PyTorch ile geliştir. Fashion-MNIST veri seti ve küçük bir CPU/GPU deney ortamı kullan.",
+    "steps": [
+      "Primitive Tensor ile Linear, normalization ve residual block bileşenlerini tanımla.",
+      "Cfg ile genişlik, derinlik, aktivasyon ve residual seçen bir factory yaz.",
+      "Model kaydını, tekrar yüklemeyi ve aynı girdiyle tahmin paritesini göster."
+    ],
+    "criteria": [
+      "Her config’te named_parameters ve forward shape beklenen yapıyı verir.",
+      "Paylaşımlı ağırlık yalnız bir parametre olarak güncellenir ve gradient toplamı doğrulanır.",
+      "Train/eval davranışı ve state snapshot bağımsızlığı test edilir."
+    ],
+    "report": [
+      "Fashion-MNIST split ve preprocessing koşullarını yaz. Başlangıç ve eğitim sonrası metrikleri kaydet.",
+      "İki mimari için parametre sayısı, forward/backward süreleri ve cihazı raporla."
+    ],
+    "links": [
+      {
+        "title": "PyTorch · nn.Module",
+        "url": "https://docs.pytorch.org/docs/stable/generated/torch.nn.Module.html"
+      },
+      {
+        "title": "TorchVision · FashionMNIST",
+        "url": "https://docs.pytorch.org/vision/stable/generated/torchvision.datasets.FashionMNIST.html"
+      }
+    ]
   }
 }
