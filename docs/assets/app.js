@@ -10,7 +10,7 @@ const start = "#/ders/1.1";
 const repo = "https://github.com/m-Gonul/Torch-Learning-Camp";
 const mode = { python: "Python · tarayıcı", numpy: "NumPy · tarayıcı", torch: "PyTorch · yerel veya Colab" };
 const steps = ["Elle tahmin", "Python döngüsü", "NumPy", "PyTorch", "Vektörizasyon"];
-let curriculum, sources, research, lessons, projects, datasets, worker, timer, activeCancel;
+let curriculum, sources, research, lessons, projects, datasets, walkthroughs, worker, timer, activeCancel;
 
 const escapeHTML = (value) => String(value).replace(/[&<>"']/g, (character) =>
   ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[character]));
@@ -166,13 +166,15 @@ function checkedScript(code, tests) {
   return `${code.trimEnd()}\n\nstudent_source = ${JSON.stringify(code)}\n\n# Otomatik kontroller\n${tests.trimEnd()}\nprint("Tüm kontroller geçti.")\n`;
 }
 
-function setupEditor(exercise, key) {
+function setupEditor(exercise, key, persist = true) {
   const panel = main.querySelector(`[data-editor="${key}"]`);
   const area = panel.querySelector("textarea");
   const output = panel.querySelector(".result");
   const run = panel.querySelector('[data-act="run"]');
   const stop = panel.querySelector('[data-act="stop"]');
-  const update = () => save("code", key, area.value);
+  const update = () => {
+    if (persist) save("code", key, area.value);
+  };
   area.addEventListener("input",update);
   panel.addEventListener("click",({target}) => {
     const file = `torch-camp-${key}`;
@@ -293,7 +295,111 @@ function apiCard(item) {
     <a href="${escapeHTML(item.url)}">API dokümantasyonu ↗</a></article>`;
 }
 
+const traceNumber = new Intl.NumberFormat("tr-TR", { maximumSignificantDigits: 6 });
+const traceValue = value => typeof value === "number" ? traceNumber.format(value) :
+  typeof value === "boolean" ? String(value) : value === null ? "—" : value;
+
+function traceResult(value) {
+  if (Array.isArray(value) && value.length && value.length <= 12 && value.every(item => typeof item === "number")) {
+    const extent = Math.max(...value.map(Math.abs), Number.MIN_VALUE);
+    return `<div class="trace-bars" aria-label="Değer çubukları">${value.map((entry, index) => {
+      const span = Math.abs(entry) / extent * 50;
+      const start = entry < 0 ? 50 - span : 50;
+      return `<div class="trace-bar"><span>[${index}]</span><div class="trace-track" aria-hidden="true"><i style="--start:${start}%;--span:${span}%"></i></div><code>${traceValue(entry)}</code></div>`;
+    }).join("")}</div>`;
+  }
+  if (Array.isArray(value) && value.length && value.every(row =>
+    Array.isArray(row) && row.every(item => item === null || ["number", "string", "boolean"].includes(typeof item)))) {
+    const columns = Math.max(...value.map(row => row.length));
+    if (columns && columns <= 12 && value.every(row => row.length === columns)) {
+      const headers = Array.from({ length: columns }, (_, i) => `<th scope="col">[${i}]</th>`).join("");
+      const rows = value.map((row, i) => `<tr><th scope="row">[${i}]</th>${row.map(item =>
+        `<td>${escapeHTML(traceValue(item))}</td>`).join("")}</tr>`).join("");
+      return `<div class="table-wrap"><table aria-label="Ara sonuç tablosu"><thead><tr><th scope="col">Satır</th>${headers}</tr></thead><tbody>${rows}</tbody></table></div>`;
+    }
+  }
+  if (value && typeof value === "object" && !Array.isArray(value)) {
+    return `<dl class="trace-fields">${Object.entries(value).map(([key, field]) =>
+      `<div><dt>${escapeHTML(key)}</dt><dd><code>${escapeHTML(typeof field === "object" && field !== null ? JSON.stringify(field) : traceValue(field))}</code></dd></div>`).join("")}</dl>`;
+  }
+  return `<p class="trace-value"><code>${escapeHTML(Array.isArray(value) ? JSON.stringify(value) : traceValue(value))}</code></p>`;
+}
+
+function walkthroughCode(walk, selections) {
+  return walk.controls.map((control, index) => `${control.name} = ${control.options[selections[index]].python}`)
+    .join("\n") + "\n\n" + walk.script;
+}
+
+function walkthroughExercise(walk, script) {
+  return {
+    engine: walk.engine,
+    title: "Örneğin çalıştırılabilir kodu",
+    prompt: "Üstteki seçimleri aktarabilir veya ilk satırlardaki değerleri kendin değiştirebilirsin.",
+    starter: 'def step(title, explanation, value):\n    print(title, value)\n\n' + script + '\n',
+    tests: "",
+  };
+}
+
+function lessonWalkthrough(walk, id) {
+  const script = walkthroughCode(walk, walk.controls.map(() => 0));
+  return `<section class="lesson-walk" id="anlatim" tabindex="-1" aria-labelledby="walk-title">
+    <h2 id="walk-title">Adım adım ders anlatımı</h2>
+    <h3>${inline(walk.title)}</h3>${prose(walk.intro)}
+    <div class="card">
+      <h3>Parametreleri değiştir</h3>
+      <div class="trace-controls">${walk.controls.map((control, index) =>
+        `<div><label for="walk-param-${index}"><code>${escapeHTML(control.name)}</code></label>
+        <select id="walk-param-${index}" aria-describedby="walk-help-${index}">
+          ${control.options.map((option, i) => `<option value="${i}">${escapeHTML(option.label)}</option>`).join("")}
+        </select><p id="walk-help-${index}">${inline(control.description)}</p></div>`).join("")}</div>
+      <ol class="walk-trace" aria-label="Hesap adımları"></ol>
+      <p class="sr-only" data-walk-status role="status"></p>
+      <h3>Kodda karşılığı</h3><pre><code data-walk-code></code></pre>
+      ${prose(walk.insight)}
+      <p><strong>Sık yapılan hata</strong> ${inline(walk.pitfall)}</p>
+    </div>
+    <details class="walk-run"><summary>Kodu çalıştır veya değiştir</summary>
+      <div class="actions"><button class="button" type="button" data-walk-copy>Seçili parametreleri editöre aktar</button></div>
+      ${editor(walkthroughExercise(walk, script), `anlatim-${id}`)}
+    </details>
+    ${(walk.reading ?? []).map(({heading, body}) => `<h3>${inline(heading)}</h3>${prose(body)}`).join("")}
+    ${(walk.examples ?? []).map(example => `<article class="card walk-example"><h3>${inline(example.title)}</h3>
+      <pre><code>${escapeHTML(example.code)}</code></pre><h4>Çıktı</h4><pre>${escapeHTML(example.output)}</pre>
+      ${prose(example.explanation)}</article>`).join("")}
+  </section>`;
+}
+
+function setupWalkthrough(walk, id) {
+  const panel = main.querySelector("#anlatim");
+  const choices = [...panel.querySelectorAll(".trace-controls select")];
+  const trace = panel.querySelector(".walk-trace");
+  const code = panel.querySelector("[data-walk-code]");
+  const status = panel.querySelector("[data-walk-status]");
+  const key = `anlatim-${id}`;
+  const editing = walkthroughExercise(walk, "");
+  const area = panel.querySelector("textarea");
+  function update() {
+    const selections = choices.map(input => Number(input.value));
+    const example = walk.cases[selections.join("/")];
+    const script = walkthroughCode(walk, selections);
+    trace.innerHTML = example.map(step => `<li><h4>${inline(step.title)}</h4>${prose(step.explain)}${traceResult(step.value)}</li>`).join("");
+    status.textContent = `Hesap adımları güncellendi. ${choices.map(input => input.selectedOptions[0].textContent).join(", ")}.`;
+    code.textContent = script;
+    editing.starter = walkthroughExercise(walk, script).starter;
+  }
+  choices.forEach(choice => choice.addEventListener("change", update));
+  panel.querySelector("[data-walk-copy]").addEventListener("click", () => {
+    area.value = editing.starter;
+    area.focus();
+  });
+  update();
+  setupEditor(editing, key, false);
+}
+
 function detailedLesson(lesson, id) {
+  const walk = walkthroughs[id];
+  const navigation = [["temel","Temel kavramlar"],["mikro","API ve uygulama"],["proje","Mini proje"],["sinama","Kendini sına"]];
+  if (walk) navigation.unshift(["anlatim","Adım adım anlatım"]);
   const exercises = activities(lesson, id);
   const checks = questions(lesson, id);
   const renderChecks = phase => checks.filter(item => item.phase === phase).map(questionCard).join("");
@@ -304,7 +410,7 @@ function detailedLesson(lesson, id) {
     <p id="lesson-example-result" role="status"></p></div>` : "";
   return `
     <nav class="lesson-nav" aria-label="Ders bölümleri">
-      ${[["temel","Temel kavramlar"],["mikro","API ve uygulama"],["proje","Mini proje"],["sinama","Kendini sına"]].map(([slug, label]) =>
+      ${navigation.map(([slug, label]) =>
         `<a class="button" href="#/ders/${id}/${slug}">${label}</a>`).join("")}
     </nav>
     <h2>Ön koşul tekrarı</h2>
@@ -312,6 +418,7 @@ function detailedLesson(lesson, id) {
       `<a href="#/ders/${previous}">${previous} · ${inline(lessons[previous]?.title || "Önceki konu")}${state.done[previous] ? " ✓" : ""}</a>`).join("")}</div>` : ""}
     ${prose(lesson.refresh)}
     <h2>Problem ve kazanımlar</h2>${prose(lesson.scenario)}${bullets(lesson.goals)}
+    ${walk ? lessonWalkthrough(walk, id) : ""}
     <h2>Sezgi ve tahmin</h2>
     ${id === "4.3" ? gather() : ""}${id === "5.1" ? broadcasting() : ""}
     ${["3.1","3.5"].includes(id) ? strideLab() : ""}
@@ -371,6 +478,7 @@ function lessonPage(id) {
   save("last", null, id);
   const note = main.querySelector("#mistake");
   note.addEventListener("input", () => save("notes", id, note.value));
+  if (walkthroughs[id]) setupWalkthrough(walkthroughs[id], id);
   if (id === "4.3") setupGather();
   if (id === "5.1") setupBroadcasting();
   if (main.querySelector("#stride-lab")) setupStrideLab();
@@ -1144,9 +1252,9 @@ function focusRoute() {
 addEventListener("hashchange", () => { render(); focusRoute(); });
 
 try {
-  [curriculum,lessons,sources,research,projects,datasets] = await Promise.all([
+  [curriculum,lessons,sources,research,projects,datasets,walkthroughs] = await Promise.all([
     json("../data/curriculum.json"),json("../data/lessons.json"),json("../data/sources.json"),json("../data/research.json"),
-    json("../data/projects.json"),json("../data/datasets.json"),restore(),
+    json("../data/projects.json"),json("../data/datasets.json"),json("../data/walkthroughs.json"),restore(),
   ]);
   render();
   focusRoute();

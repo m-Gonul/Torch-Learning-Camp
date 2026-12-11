@@ -109,6 +109,29 @@ details > summary + * { margin-top:12px; }
 .article ul,.article ol { padding-left:24px; }
 .article [tabindex="-1"] { scroll-margin-top:86px; }
 .lesson-nav { display:flex; flex-wrap:wrap; gap:8px; }
+.lesson-walk { scroll-margin-top:90px; }
+.trace-controls { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr)); gap:12px; margin:16px 0; }
+.trace-controls > div { min-width:0; border:1px solid var(--edge); border-radius:8px; padding:10px; }
+.trace-controls label { display:block; margin-bottom:6px; }
+.trace-controls select { width:100%; min-width:0; }
+.trace-controls p { font-size:.9rem; margin-top:7px; }
+.walk-trace { padding-inline-start:1.6rem; }
+.walk-trace > li { padding:10px 0 14px; border-bottom:1px solid var(--edge); }
+.walk-trace > li::marker { color:var(--orange-text); font-weight:700; }
+.walk-trace h4 { margin:3px 0; }
+.walk-trace p { margin:5px 0 9px; }
+.trace-fields { margin:8px 0; }
+.trace-fields > div { display:flex; flex-wrap:wrap; gap:5px 14px; padding:4px 0; }
+.trace-fields dt { color:var(--muted); }
+.trace-fields dd { margin:0; overflow-wrap:anywhere; }
+.trace-value code { overflow-wrap:anywhere; }
+.trace-bars { max-width:500px; }
+.trace-bar { display:grid; grid-template-columns:2.5ch minmax(0,1fr) minmax(6ch,max-content); align-items:center; gap:6px; margin:4px 0; }
+.trace-bar span { color:var(--muted); font-size:.82rem; }
+.trace-track { position:relative; height:.6rem; border-radius:4px; background:linear-gradient(to right,#272735 49.6%,#908399 50%,#272735 50.4%); }
+.trace-track i { position:absolute; left:var(--start); width:var(--span); height:100%; background:var(--orange); border-radius:3px; }
+.walk-run { margin-top:12px; }
+.sr-only { position:absolute; width:1px; height:1px; padding:0; margin:-1px!important; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
 .lesson-demo p { margin-top:12px; }
 .lesson-demo select { max-width:100%; }
 .article .card + .card { margin-top:10px; }
