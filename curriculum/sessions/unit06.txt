@@ -1,0 +1,64 @@
+@ 6.1 numeric tensor
+# Float gösterimi neden ölçeğe bağımlı?
+Bir float işaret, üs ve kesir alanı taşır. Üs aralığı hangi büyüklüklere erişilebildiğini, kesir biti aynı ölçek içinde kaç komşu sayı ayrıştırılabildiğini belirler. FP16 ve BF16 aynı byte sayısını kullanır ama bu bit dağılımları farklıdır. finfo.max sonlu üst sınır, tiny en küçük pozitif normal ve eps 1 yakınındaki bir sonraki temsil aralığıdır.
+# Sonlu olmak doğruluk değildir
+10000+1 aynı temsil edilen sayıya yuvarlanabilir. Çok büyük çarpım infinity, çok küçük çarpım subnormal veya sıfır, inf−inf NaN üretebilir. isfinite değerlerin sonlu olduğunu söyler ama küçük terimin kaybolmasını yakalamaz. Uydurulmuş ortalama yerine float64 küçük referans oluştur; hata ölçeğini bağımsız ölç.
+? 70000 FP16, BF16 ve FP32’ye çevir. Hangisinde eleman sonlu olabilir? Daha sonra float64’e dönüş overflow’u düzeltebilir mi?
+> FP16 max 65504 olduğu için overflow. BF16 geniş üs aralığıyla sonlu yuvarlanır, FP32 de sonlu. FP16 infinity’yi float64’e taşırsan yine infinity olur.
+* 1, 256, 10000, 70000 yakınında x+1−x farkını ölç. Bellek maliyeti ve finite oranını kaydet.
+* Üç dtype için min/max, eps ve tiny ile overflow/underflow örnekleri üret.
+* Bir sonraki dersin softmax’ına taşınacak büyük logit fixture’ı ve beklenen stabil finite sonucu kaydet.
+= Aralık, kesir hassasiyeti ve finite flag grafiği aynı anlamla yorumlanmamalı.
+^ eps=0.001 olduğunda bütün sayılara +0.001 yapmak gözlenebilir mi?
+
+@ 6.2 modular classification numeric
+# Girdi kayması olasılığı değiştirmez
+Softmax(x)ᵢ=exp(xᵢ)/Σexp(xⱼ). Ortak c çıkarılırsa pay ve payda exp(−c) ile çarpılır ve oran aynı kalır. c=max(x) seçildiğinde en büyük üstel 1, diğerleri ≤1. Bu yöntem exp(1000)’den kaçınır. logsumexp(x)=m+log(Σexp(x−m)). Log-softmax kararlı biçimde x−logsumexp hesaplar. Bu çıktı negatif log-olasılık seçimiyle loss’a dönüşür.
+# Eksen ve maskeli satır
+Model classification [B,C] üzerinde dim=1, attention [B,H,Lq,Lk] üzerinde son eksen. Sıcaklık pozitif ve logits’e bölünen ölçektir. Tüm x değerleri −∞ olduğunda max çıkarma tanımsız, bu satır için açık politika gerekir. CrossEntropy ham logits bekler, yeniden softmax ekleme. Log-probability gerektiğinde exp, ardından log kullanmak underflow’u tetikleyebilir.
+? x=[1000,1000,999] için stabil probability vektörünü elle yaklaşık hesapla.
+> m=1000. Kuvvetler [1,1,exp(−1)]≈[1,1,0.3679], payda 2.3679. Olasılıklar yaklaşık [0.4223,0.4223,0.1554]. Ortak offset kaldırılır.
+* Naif, float64 referans ve native softmax’i aynı iki batch satırında kıyasla. +1000, −1000 ve temperature rotalarını dene.
+* Logsumexp’den log_softmax türet, native değer ve gradient paritesini doğrula.
+* Geçerli key olmayan attention satırı için çıktı kuralı belirle ve finite kontrolü ekle.
+= Her geçerli satır toplamı ≈1 ve offset invariance tolerans içinde.
+^ Kaydırma olasılığı korurken temperature değişikliği niçin korumaz?
+
+@ 6.3 tensor sampling
+# Değer ile konum ayrı sonuçtur
+sort tüm değerleri bir sıra ile, topk yalnız seçilmiş en büyük veya en küçük k taneyi döndürür. İndeks orijinal input koordinatıdır. Stable sort eşit değerler için ilk sırayı korumayı sağlayabilir. topk tie sırası garanti edilmez. Histogram sayıyı aralıklara koyar, bincount negatif olmayan tamsayıları kimliğe göre sayar.
+# Quantile ara sıra değerini bulur
+Sıralı n elemanda q indeks fikri q×(n−1). Varsayılan linear kesirli kısmı iki komşu değer arasında interpolate eder. nearest veya lower gibi seçenekler ayrık eşik kararlarını değiştirir. Histogram bin kenarları, eşit aralık boyu ve son ucun dahil oluşunu açıkla. Dizilerde feature bazlı ve global quantile farklı anlam taşır.
+? [9,1,4,4,7] için top2 indices ve linear q=.75?
+> Top2 [9,7], orijinal id [0,4]. Sıralı [1,4,4,7,9], q*(5−1)=3, q=7.
+* Topk k=1,k=2 ve eşit skorlar seçerek mantıksal sıra ile dönen indeksleri ayır.
+* Quantile için linear/lower davranışını ayıran q=.6 seç ve elle hesapla.
+* Bir aralık sınırına denk gelen değerlerle histogram ve sınıf sayımını bincount ile ayrı kur.
+= Hem indeks hem değer kontrolü, tie politikası ve bin kenarı yer almalı.
+^ Histogram yaklaşık quantile hesabında hangi bilgiyi kaybeder?
+
+@ 6.4 prob sampling casebatch
+# Her rastgele değişkenin parametre ve olay şekli
+Normal(loc,scale) konum ve pozitif standart sapma alır. Parametreler broadcast edilen batch shape üretir. sample(sample_shape) örnek eksenlerini öne ekler. Independent bir veya daha fazla sağ batch eksenini olayın parçası kabul eder ve log olasılıklarını birleştirir. Continuous log_prob, belirli noktadaki yoğunluğun log’udur, nokta olayının olasılığı değildir.
+# Parametreye türevli örnek
+Standart normal ε çek, x=µ+σε yaz. Sabit ε altında dx/dµ=1 ve dx/dσ=ε. rsample bu yolla türev verir. sample tipik olarak graph oluşturmaz. Yayılım ölçeği negatif olamaz; öğrenilen raw parametreyi softplus ile pozitif aralığa götür. Aynı seed gürültü akışını ayrı kontrol ettiğinde alternatif µ ve σ arasındaki farkı daha net görürsün.
+? ε=[−1,0,1], µ=2, σ=0.5 ile x ve sum(x) gradyanları?
+> x=[1.5,2,2.5]. µ için 1+1+1=3, σ için −1+0+1=0. Sonucun sıfır olması bu seçilen simetrik gürültüden.
+* Normal parametrelerini [B,D] kur, sample((S,)) ile shape ve log_prob sırasını çıkar.
+* Independent(...,1) kullan ve son feature ekseninde toplam ile eşleştir.
+* rsample ve manuel fixed noise yolu gradient testini kur. σ varyantını değiştirip sample() çıktısında hangi grafın bulunmadığını göster.
+= Parametre, sample, batch ve event boyutlarını yaz; pozitif scale doğrulansın.
+^ Independent log_prob yönünü yanlış eksende toplarsan batch kaybı nasıl etkilenir?
+
+@ 6.5 profiling ndarray sampling
+# Vektörizasyon bellek tablosu ister
+Naif pairwise fark X[N,D]−Y[M,D] üç eksenli [N,M,D] ara tensor yaratabilir. float32 ile byte hesabı 4NMD. Nihai distance matrisi [N,M] çok daha küçük olabilir. Birden çok küçük bloğa ayırarak peak belleği düşürürken daha fazla komut çağrısı yaparsın. cdist veya matmul formülünün kernel maliyeti input shape ve cihazla değişir.
+# Monte Carlo’da kümeleri adetlerle birleştir
+P tahmini, toplam başarı/toplam örnek. Batch’lerin ortalamasını eşit ağırlıkla almak yalnız aynı boyutta doğru. Chunk boyunu değiştirirken deneyin çektiği random örneklerin aynı olduğunu kontrol et. Bu, performans karşılaştırmasının istatistiksel farktan ayrılmasını sağlar. Düşük hata için variance ve örnek sayısı ile belirsizlik raporlanabilir, ancak kısa deneyin ortalaması kesin değildir.
+? Parça boyutları 4,4,2 ve başarılı örnekler 1,3,2. Doğru oran ile ortalama batch oranı?
+> (1+3+2)/10=.6. Batch ortalaması (.25+.75+1)/3=2/3. Başarılar aynı, payda ağırlığı farklı.
+* Çember tahmini için seed sabitken 3 chunk boyu dene. Ham başarı ve N eşleşsin.
+* Pairwise distance’ı loop, vektörize ve parça bazlı yaz. [N,M,D] tahmini byte hesabı ve sonuç eşitliğini kaydet.
+* Warm-up ve en az beş tekrar, aynı dtype ve cihaz. Ara bellek ve latency’yi ayrı çıkar.
+= Deney farkı yalnız chunk ayarı olmalı. Eşit olmayan son parçayı test et.
+^ Önceden üretilmiş girdi ile her chunk içinde RNG çağrısı arasındaki deney kontrolü farkı nedir?

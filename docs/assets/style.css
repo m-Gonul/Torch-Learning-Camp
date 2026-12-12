@@ -109,6 +109,15 @@ details > summary + * { margin-top:12px; }
 .article ul,.article ol { padding-left:24px; }
 .article [tabindex="-1"] { scroll-margin-top:86px; }
 .lesson-nav { display:flex; flex-wrap:wrap; gap:8px; }
+.article .session-plan { display:flex; flex-wrap:wrap; gap:8px; list-style:none; padding:0; }
+.session-plan li { flex:1 1 136px; }
+.session-plan a { display:block; height:100%; padding:9px 11px; text-decoration:none; border:1px solid var(--edge); border-radius:8px; }
+.session-plan span { display:block; color:var(--orange-text); font:12px/1.5 var(--mono); }
+.session-answer { margin-top:12px; }
+.session-readings li { margin-bottom:12px; }
+.session-readings p { margin:4px 0; }
+.session-lab { margin:18px 0; }
+.session-lab li + li { margin-top:8px; }
 .lesson-walk { scroll-margin-top:90px; }
 .article { overflow-wrap:anywhere; }
 .trace-controls { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr)); gap:12px; margin:16px 0; }

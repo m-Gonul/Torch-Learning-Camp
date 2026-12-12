@@ -1,0 +1,64 @@
+@ 5.1 npvision ndarray autograd2
+# Sağdan hizala ve semantiği koru
+[3,1,5] ile [2,5] eşleştirirken ikinciyi [1,2,5] düşün. Son eksen eş, ortadaki 1→2, baştaki 1→3. Sonuç [3,2,5]. Boyutların denk olması operasyonun semantik açıdan doğru olduğunu göstermez. B=D tesadüfü, batch bias’ını feature’a uygulama hatasını saklayabilir. Farklı uzunluklu eksenlerle sınama yap.
+# Broadcast’ın ters yönü
+Expand yeni kopya oluşturmadan size 1 ekseni stride 0 yapabilir. [1,D] bias, N satırda okunuyorsa output toplamının bias gradyanı N olur. Backward büyütülen boyutlar üzerinden toplama yapar ve özgün shape’e döner. Expanded tensor üzerine yazmak birden çok mantıksal konumun aynı yerde güncellenmesi anlamına gelebilir.
+? a=[2,1,4], b=[3,1]. Son shape ve (a+b).sum() için b’nin eleman başına türevi?
+> [2,3,4]. b[j,0] iki batch ve dört sütunda kullanılır. Gradient 8.
+* En az üç legal ve üç uyumsuz iki-shape örneğini broadcast_shapes ile sına.
+* Expand stride ve storage paylaşımını, clone ile ayrılmış sonucu karşılaştır.
+* Batch≠feature bias modelinde forward çıktısı ve backward toplamını elle ve kodda eşleştir.
+= Shape ve gradient aynı eksen sözleşmesini doğrulamalı.
+^ [B] bias’ını [B,D] satırlarına eklemek için hangi eksene unsqueeze gerekir?
+
+@ 5.2 ndarray npvision sampling
+# İndirgeme gruplarının anlamı
+sum(dim=0) [N,D] içinde satırları birleştirip özellik toplamları, dim=1 örneklerin özellik toplamları verir. keepdim son işlemlerde yayınlama için length 1’i tutar. İki ekseni tuple ile aynı anda azaltabilirsin. Amax değer, argmax o değerin ilk indeksidir. Eksenleri kare olmayan logits ve sentinel sınıf id ile test et.
+# Varyans paydasını seç
+v=Σ(x−µ)²/(N−correction). PyTorch var varsayılan correction=1, NumPy var varsayılan ddof=0. Küçük örneklerde fark büyüktür. Düşük precision’da E[x²]−E[x]² birbirine yakın büyük sayıları çıkarıp hassasiyet kaybedebilir. Merkezle, kare al ve topla biçiminde doğru referans kur. N=1 ve correction=1 için tanımsızlığı ele al.
+? [1,3,5] için µ, correction=0 ve 1 varyansları ve argmax?
+> µ=3 ve toplam kare sapma 8. v0=8/3, v1=4. Argmax=2, amax=5.
+* NumPy ile PyTorch varyans eşleşmesinde aynı payda ve dtype kullan.
+* [2,3] logits örneğinde batch vs class argmax ile yanlış ekseni görünür kıl.
+* Sabit sütun, tek kayıt ve iki eksenli indirgeme için shape ve finite kontrolleri yap.
+= Payda, eksen ve ölçü birimi raporlanmalı.
+^ Batch ortalamalarından veri kümesi ortalaması nasıl ağırlıklı hesaplanır?
+
+@ 5.3 ndarray npvision d2l-la
+# Matris hücresi bir iç çarpımdır
+A[M,K] ve B[K,N] için C[i,j]=ΣₖA[i,k]B[k,j]. İç K ekseni gider, dış M,N kalır. Dot iki vektörün skalerini, outer ikili çarpımlardan matrisini verir. mm rank 2, bmm rank 3 eş batch, matmul ön eksenlerde broadcast sözleşmesine uyar. İşlemden önce her eksene isim ver.
+# Örnekler boyunca W paylaşımı
+X[B,T,D] @ W[D,C] bütün batch’lere aynı W uygular. W[B,D,C] örneğe özel map taşır. [B,T,C] son shape. Bias [C] son eksende ilerler. Ortak W ve örneğe özel W aynı shape’te çıktı üretebilir; batch başına farklı sentinel kullanarak yanlış paylaşımı yakala. İş sayısı yaklaşık 2BTDC.
+? A=[[1,2,3],[0,4,5]], B=[[2,1],[1,0],[3,2]]. Çarpımı elle çıkar.
+> Hücreler 2+2+9=13, 1+0+6=7, 0+4+15=19, 0+0+10=10. C=[[13,7],[19,10]].
+* Üç döngülü Python matmul yaz; native pariteyi kare olmayan matrisle göster.
+* B=2,T=3,D=5 ile shared ve ayrık W varyantlarını hazırla; bmm’nin broadcast davranışını dene.
+* Transpose ve contiguous için mantıksal çıktı paritesi ile çalışma süresini ayrı ölç.
+= Rank ve iç eksenleri gösteren shape/çıktı tablosu.
+^ nn.Linear neden weight’i [out_features,in_features] tutar ve çarpımda nasıl kullanır?
+
+@ 5.4 transformerhw systems-transformer npvision
+# Etiketler hangi ekseni bağlar?
+Einsum btd,bd->bt her batch ve token için d üzerinde iç çarpım yapar. Çıktıda bulunmayan etiket indirgenir. Aynı operandda iki kez yazılan harf diagonal seçebilir. Dış etiket sırası tamamen bizim çıktı sözleşmemizdir. Matmul ve einsum’u bir eş olmayan T,S örneğinde karşılaştır.
+# Rearrange ve contraction ayrımı
+Rearrange b h w c -> b (h w) c uzamsal eksenleri tokenlarda birleştirir ve değerleri toplamaz. Geri çevirirken h ve w belirlenmeli. Attention skor denklemi bthd,bshd->bhts feature d üzerinde toplar ve farklı query/key uzunluğunu korur. Head ve batch kimliklerini açık bırakan test kurulmalı.
+? q [2,3,4,5], k [2,7,4,5]. bthd,bshd->bhts shape, contraction boyu?
+> [2,4,3,7]. d=5. Her t,s çifti aynı head’e ait 5 elemanın nokta çarpımıdır.
+* Attention skorunu elle döngü, einsum ve matmul ile yaz; farklı T ve S seç.
+* 2×3 patch ızgarasını tokenlara çevirip sentinel indekslerle geri kur.
+* Yanlışlıkla b’yi output’tan çıkar ve batch örneklerinin artık toplandığını göster.
+= Etiketlerin semantiği, contraction ve reshape adımları açıklamalı.
+^ ii->i ile ii-> sonuçlarının farkı ne?
+
+@ 5.5 npvision d2l-la d2l-eigen
+# İyi residual ile güvenilir katsayı aynı değildir
+Ax=b için A terslenebilirse solve kullan. Açık inverse ek maliyet ve yuvarlama getirebilir. Çözüm kalıntısı ||Ax−b||, bulunan x’in denklemi ne kadar sağladığını gösterir. A’nın tekilliğe yakın olması durumunda küçük b farkı büyük x farkı üretebilir. Koşul sayısı σ_max/σ_min bu hassasiyeti özetler.
+# Ayrışım gösteriminin amacı
+QR dik yönler ve üçgensel sistem, SVD giriş/çıkış yönleri ve singular değerler, eigh simetrik/Hermitian matris için özdeğerler verir. Vektör normunu L1, L2 veya max seçebilirsin; matris normu yorumu ayrıca belirtilmeli. Ayrışımı tek tek vektör işaretlerine göre test etme, ortogonallik ve yeniden oluşturma kullan.
+? A=[[1,1],[1,1.01]], b=[2,2.05]. y ve x? b₂=2.01 olsaydı?
+> İlk denklemi ikinciden çıkarınca 0.01y=0.05. y=5,x=−3. b₂=2.01 ile y=1,x=1. Küçük fark ve güçlü hassasiyet.
+* Eps’i ve b gürültüsünü tara. Residual ve x normu değişimini kaydet.
+* QR, SVD ve eigh için uygun girdi oluştur. Reconstruction ve diklik kontrolleri yaz.
+* Kare olmayan sistemde lstsq ile residual yorumunu ve singular value toleransını açıkla.
+= Condition number ve residual ayrı sütunda, test dtype’ı raporda.
+^ Çok küçük residual neden hatalı veri kaynağını tespit etmez?

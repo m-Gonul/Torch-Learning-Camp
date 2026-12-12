@@ -10,7 +10,7 @@ const start = "#/ders/1.1";
 const repo = "https://github.com/m-Gonul/Torch-Learning-Camp";
 const mode = { python: "Python · tarayıcı", numpy: "NumPy · tarayıcı", torch: "PyTorch · yerel veya Colab" };
 const steps = ["Elle tahmin", "Python döngüsü", "NumPy", "PyTorch", "Vektörizasyon"];
-let curriculum, sources, research, lessons, projects, datasets, walkthroughs, worker, timer, activeCancel;
+let curriculum, sources, research, lessons, projects, datasets, walkthroughs, academic, worker, timer, activeCancel;
 
 const escapeHTML = (value) => String(value).replace(/[&<>"']/g, (character) =>
   ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[character]));
@@ -396,10 +396,76 @@ function setupWalkthrough(walk, id) {
   setupEditor(editing, key, false);
 }
 
+const sessionPlan = [
+  ["0–10 dk", "Ön koşulları hatırla", "baslangic"],
+  ["10–45 dk", "Ders notunu ve çözümü incele", "ders-notu"],
+  ["45–70 dk", "Etkileşimli örneği çalıştır", "anlatim"],
+  ["70–108 dk", "Laboratuvar görevlerini çöz", "atolye"],
+  ["108–120 dk", "Son soruyu ve ustalık sınamasını çöz", "sinama"],
+];
+
+function sessionReading(key) {
+  const source = academic.sources[key];
+  return `<li><strong>${escapeHTML(source.institution)} · ${escapeHTML(source.course)}</strong>
+    <p>${inline(source.focus)}</p>
+    <a href="${escapeHTML(source.url)}">${escapeHTML(source.section)} ↗</a></li>`;
+}
+
+function sessionNotes(session, id) {
+  return `<section id="ders-notu" class="session-notes" tabindex="-1" aria-labelledby="session-title">
+    <h2 id="session-title">Ders notu ve çalışma planı</h2>
+    <p>Okuma, çözülmüş örnekler ve uygulama için yaklaşık 120 dakika ayır.</p>
+    <ol class="session-plan">${sessionPlan.map(([time, label, target]) =>
+      `<li><a href="#/ders/${id}/${target}"><span>${time}</span> ${label}</a></li>`).join("")}</ol>
+    ${session.notes.map(({title, body}) => `<h3>${inline(title)}</h3>${prose(body)}`).join("")}
+    <div class="card"><h3>Tahta problemi</h3>${prose(session.problem)}
+      <details class="session-answer"><summary>Adım adım çözümü göster</summary>${prose(session.solution)}</details>
+    </div>
+    <h3>İlgili açık ders okumaları</h3>
+    <ul class="session-readings">${session.sources.map(sessionReading).join("")}</ul>
+  </section>`;
+}
+
+function sessionLab(session, id) {
+  return `<section id="atolye" class="card session-lab" tabindex="-1" aria-labelledby="lab-title">
+    <h2 id="lab-title">Ders laboratuvarı</h2>
+    <ol>${session.tasks.map(task => `<li>${inline(task)}</li>`).join("")}</ol>
+    <h3>Beklenen kanıt</h3>${prose(session.evidence)}
+    <h3>Oturum sonu sorusu</h3>${prose(session.exit)}
+    <div class="actions"><a class="button" href="#/ders/${id}/mikro">Kod editörlerine geç</a>
+    <button class="button" type="button" data-session-download>Ders notu ve görevleri indir</button></div>
+  </section>`;
+}
+
+function downloadSession(session, lesson, id) {
+  const paragraphs = [
+    `# ${id} · ${lesson.title}`,
+    "## Çalışma planı",
+    sessionPlan.map(([time, label]) => `- ${time} · ${label}`).join("\n"),
+    ...session.notes.flatMap(({title, body}) => [`## ${title}`, body]),
+    "## Tahta problemi", session.problem,
+    "## Çözüm", session.solution,
+    "## Laboratuvar", session.tasks.map((task, index) => `${index+1}. ${task}`).join("\n"),
+    "## Beklenen kanıt", session.evidence,
+    "## Oturum sonu sorusu", session.exit,
+    "## İlgili açık ders okumaları",
+    session.sources.map(key => {
+      const item = academic.sources[key];
+      return `- ${item.institution} · ${item.course}. ${item.focus} [${item.section}](${item.url})`;
+    }).join("\n"),
+    `[Etkileşimli ders](https://m-gonul.github.io/Torch-Learning-Camp/#/ders/${id})`,
+  ];
+  download(`torch-camp-ders-${id}.md`, paragraphs.join("\n\n")+"\n", "text/markdown;charset=utf-8");
+}
+
 function detailedLesson(lesson, id) {
   const walk = walkthroughs[id];
+  const session = academic.sessions[id];
   const navigation = [["temel","Temel kavramlar"],["mikro","API ve uygulama"],["proje","Mini proje"],["sinama","Kendini sına"]];
   if (walk) navigation.unshift(["anlatim","Adım adım anlatım"]);
+  if (session) {
+    navigation.unshift(["ders-notu","Ders notu"],["atolye","Ders laboratuvarı"]);
+  }
   const exercises = activities(lesson, id);
   const checks = questions(lesson, id);
   const renderChecks = phase => checks.filter(item => item.phase === phase).map(questionCard).join("");
@@ -413,12 +479,14 @@ function detailedLesson(lesson, id) {
       ${navigation.map(([slug, label]) =>
         `<a class="button" href="#/ders/${id}/${slug}">${label}</a>`).join("")}
     </nav>
-    <h2>Ön koşul tekrarı</h2>
+    <h2 id="baslangic" tabindex="-1">Ön koşul tekrarı</h2>
     ${lesson.prior.length ? `<div class="links">${lesson.prior.map(previous =>
       `<a href="#/ders/${previous}">${previous} · ${inline(lessons[previous]?.title || "Önceki konu")}${state.done[previous] ? " ✓" : ""}</a>`).join("")}</div>` : ""}
     ${prose(lesson.refresh)}
     <h2>Problem ve kazanımlar</h2>${prose(lesson.scenario)}${bullets(lesson.goals)}
+    ${session ? sessionNotes(session, id) : ""}
     ${walk ? lessonWalkthrough(walk, id) : ""}
+    ${session ? sessionLab(session, id) : ""}
     <h2>Sezgi ve tahmin</h2>
     ${id === "4.3" ? gather() : ""}${id === "5.1" ? broadcasting() : ""}
     ${["3.1","3.5"].includes(id) ? strideLab() : ""}
@@ -478,6 +546,8 @@ function lessonPage(id) {
   save("last", null, id);
   const note = main.querySelector("#mistake");
   note.addEventListener("input", () => save("notes", id, note.value));
+  main.querySelector("[data-session-download]")?.addEventListener("click",
+    () => downloadSession(academic.sessions[id], lesson, id));
   if (walkthroughs[id]) setupWalkthrough(walkthroughs[id], id);
   if (id === "4.3") setupGather();
   if (id === "5.1") setupBroadcasting();
@@ -1252,9 +1322,10 @@ function focusRoute() {
 addEventListener("hashchange", () => { render(); focusRoute(); });
 
 try {
-  [curriculum,lessons,sources,research,projects,datasets,walkthroughs] = await Promise.all([
+  [curriculum,lessons,sources,research,projects,datasets,walkthroughs,academic] = await Promise.all([
     json("../data/curriculum.json"),json("../data/lessons.json"),json("../data/sources.json"),json("../data/research.json"),
-    json("../data/projects.json"),json("../data/datasets.json"),json("../data/walkthroughs.json"),restore(),
+    json("../data/projects.json"),json("../data/datasets.json"),json("../data/walkthroughs.json"),
+    json("../data/sessions.json"),restore(),
   ]);
   render();
   focusRoute();

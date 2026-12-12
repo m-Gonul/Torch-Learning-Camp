@@ -1,0 +1,73 @@
+@ 1.1 pyrefs npvision
+# Atama, nesne yapısı ve gözlenebilir davranış
+Kodu bilgisayarın tuttuğu iki tabloyla düşün. Yerel isim tablosunda a ve b vardır. Nesne tablosunda liste ve alt listeler vardır. Bir atama soldaki ismi sağdaki nesneye bağlar. İndeksli atama ise isim tablosuna dokunmadan o nesnenin bir hücresine yazar. Örneğin `b=a` ile iki ok aynı dış listeye gider. `b.append([7])` dış listeyi büyütür. `b=[7]` yalnız b okunu başka nesneye bağlar. İlk durumda `a is b` True, yeniden bağlama sonrasında False.
+
+Bir dönüşümün kendine ait bir çalışma kopyası var mı sorusunu yalnız değer eşitliğiyle cevaplayamazsın. `a == a.copy()` genellikle True iken `a is a.copy()` False. Sığ kopyada ilk katmanda farklı nesne oluşur; çocuk referansları değişmez. Derin kopyada erişilebilen liste ve dict’ler dolaşılır. Bir çocuk iki yerde paylaşılıyorsa deepcopy aynı kopyalanmış çocuğun ilişkisini korur. Bu ayrıntı, birbirinden bağımsız iki iç liste beklediğinde yaşanan hatayı açıklar.
+# Fonksiyon ve NumPy sınırında sahiplik
+`def edit(rows): rows[0][0] = 99` çağrısında rows yeni bir yerel isimdir ve çağıranın aynı nesnesine bakar. Uygulama sözleşmesini “girdiye yazmaz, yeni liste döndürür” olarak seçtiysen önce gerekli seviyede kopyala. Çıktıdaki farkın yanı sıra girdideki değişmezliği test et. `def collect(x, acc=[])` ise acc nesnesini fonksiyonun tanımında bir kez kurar. Yeni çağrı varsayılanı gerektiğinde `None` kabul edip listenin kurulumunu fonksiyon gövdesine taşı.
+
+NumPy’de bu ayrımı shape ve storage üzerinden kontrol ederiz. `x[:, 0]` temel indeksleme sonucu ilk sütunla aynı tamponu paylaşır ve ekseni kaldırır. `x[:, :1]` ekseni koruyarak aynı tamponu paylaşır. `x[:, [0]]` gelişmiş indekslemedir ve kopya üretir. `np.shares_memory` kesişimi, `ndarray.copy(order='C')` ise yeni depolamayı sınar. Order, bellek düzenini seçer. `'F'` sütun öncelikli dizilim, `'K'` kaynak düzenine olabildiğince yakın dizilimdir.
+? `row=[1,2]; a=[row,row]; b=a.copy(); c=deepcopy(a)` satırlarını çiz. Sonra `b[0][0]=9` ve `c[1][0]=7` çalışırsa a, b ve c hangi değerleri taşır? c’nin iki satırı birbirinden bağımsız mı?
+> Sığ kopya b’nin dış listesini ayırır, iki satırı da row nesnesine bırakır. İlk yazmadan sonra a ve b’nin her satırı [9,2] olur. c kopyası yazmadan önce alınmış ve tek bir çocuk kopyası ikinci referansta tekrar kullanılmıştır. Bu yüzden c’nin iki satırı [7,2] görünür. `c[0] is c[1]` True ve `a[0] is c[0]` False. Her satır bağımsız isteniyorsa her satıra ayrı `row.copy()` çağrısı yap.
+* Kodu çalıştırmadan önce a, b ve c için dış ve iç düğümlere giden okları çiz. Beklediğin değerlerle beraber dört `is` sonucuna yer ver.
+* Öğretmen demosundaki append işlemini bir satırın tümünü değiştirecek atamayla değiştir. Sonra hücre atamasına dön ve hangi bağlantının korunduğunu ayır.
+* Üç satırlı eğitim tablosu ve bir doğrulama tablosu kur. Train için ilk sütunu sıfırlayan `transform(x)` yaz. Aynı storage’a bakan NumPy dilimiyle hatayı üret ve girdiye yazmayan sürümü doğrula.
+* Parametresiz iki çağrıda birbiriyle karışmayan sonuçlar üreten `collect` yaz. Dışarıdan liste geçirilmiş durum için sahiplik davranışını bir testle açıkla.
+= NumPy örneğinde validation’ın ilk sütunu değişmeden kalmalı. Sahiplik diyagramında dış kopya, iç paylaşılan referans ve yeni bağ ayrı gösterilmeli. Her senaryo için en az bir değer ve bir kimlik testi çalışmalı.
+^ `a=[[]]*3` ile `a=[[] for _ in range(3)]` arasındaki farkı, sırasıyla ilk elemana append ederek açıkla.
+
+@ 1.2 pyfunc pyscope pyfiles
+# Bir fonksiyon başka bir fonksiyonun verisi olabilir
+`apply(fn, value)` çağrısı fn’nin üretimine karışmaz. Parametreye hazır `len`, bir callable nesne ya da başka bir fonksiyonun ürettiği closure verilebilir. `def scorer(threshold)` içinden döndürülen fonksiyon, kendisinin kullandığı threshold bağına erişmeyi sürdürür. scorer(0.3) ve scorer(0.8) iki ayrı çağrı kapsamı kurar. Bir for döngüsünde oluşturulan `lambda x: x > t` işlevleri ise aynı t hücresine bağlanabilir. Döngü bittikten sonra çağırıldıklarında t’nin son değerini görürler. Factory çağrısı veya `lambda x,t=t` ile her eşik için ayrı bağ kur.
+
+Python çağrısını satır satır ayır. `def f(x, /, base=1, *, limit=9)` imzasında x konumsal, limit yalnız isimli, base iki biçimde de geçilebilir. Wrapper’da `*args` ve `**kwargs` bu iki argüman grubunu toplar. `return fn(*args, **kwargs)` orijinal dönüşü ve istisna yolunu korur. functools.wraps dekorasyonu `__name__`, belge ve `__wrapped__` gibi metadata alanlarını taşır.
+# Geçici modu exception ile birlikte yönet
+Bir veri dosyasını açan `with` yapısında giriş ve çıkış protokolü çalışır. Kendi geçici ayarımızı aynı mantıkla yönetebiliriz. Context manager içinde önce eski training değerini sakla, sonra geçici False yap. Contextlib.contextmanager kullanıyorsan yield etkin scope’a geçişi sağlar. Yield’i try içinde tutup finally ile eski değeri dönüştür. İç blok hata verse bile finally çalışır. İç içe iki bağlamda her biri girişte gördüğü değeri kendi çıkışında geri yükler. Bu, her durumda koşulsuz train=True yazmaktan daha doğru bir davranıştır.
+
+Log decorator’ı çağrı süresini ölçerken `try/finally` kullanabilir. Exception’ı sessiz yutmak fonksiyonun sözleşmesini değiştirir. Bu nedenle log olayını yaz ve hatanın üst katmana yayılmasına izin ver. Coroutine çağrılarında normal wrapper yerine async wrapper gerekeceğini ileride düşün. Bu oturum senkron fonksiyonları kapsar.
+? Eşikler [0.2,0.8] için for döngüsünde iki `lambda x: x >= t` üret. Sonra `x=0.4` ver ve her birinin sonucunu çağrı öncesi tahmin et. Eşiği argümanla bağlarsan ne değişir?
+> Aynı dış t bağı kapanıyorsa iki çağrı da döngü sonunda t=0.8 görür ve False verir. `lambda x,t=t: x>=t` her tanımda varsayılan değeri seçer ve ilk True, ikinci False olur. Ayrı factory çağrıları da aynı iki sonucu verir. Varsayılan argüman olarak mutable verilirse nesnenin paylaşılabileceğini unutma.
+* Bir scorer factory’si yaz ve iki farklı eşik ile aynı beş skoru değerlendir. Eşitlikte >= veya > tercihini bir açık testle belirle.
+* Çağrıları kaydeden bir decorator’ı varsayılan ve keyword-only argüman alan fonksiyon üzerinde dene. Orijinal değer, orijinal hata ve `__name__` için üç assertion ekle.
+* Bir dict içindeki training ayarını geçici devre dışı bırakan context manager yaz. Normal çıkış, iç içe kullanım ve RuntimeError sonrası eski değeri test et.
+= Kullanıcının skoru ve eşik fabrikasının parametresi ayrı yerlerde olmalı. Wrapper callable’ın çıktısını bozmaz. Hata durumunda eski mod geri gelir ve hata türü değişmez.
+^ Bir hata yutan decorator ile hatayı kaydedip yeniden yükselten decorator’ı, caller’ın gözleyebileceği davranışla karşılaştır.
+
+@ 1.3 pyoop pycompose torchstart
+# Yapım zamanı ve çalışma zamanı
+Bir sınıf tanımı davranışı tarif eder ve bir örnek kendi durumunu taşır. `Scale(2)` çağrısı factor alanı 2 olan örneği kurar. `scale(4)` ifadesi ise `__call__(self, value)` ile veri işler. İkisini aynı fonksiyona sıkıştırırsan her kayıt için ayarı tekrar vermen gerekir. Eğitim veri transform’unda constructor parametreleri çalışma boyunca sabit ayarları, call parametreleri ise o anki örneği kapsar. `__repr__` okunabilir bir yapılandırma özeti verebilir; çıktı içeriği ve __call__ dönüş değeri ayrı sorumluluklardır.
+# Kompozisyonun doğrulanması
+`Compose([Scale(2), Clamp(0,5)])` her adımın çıktısını bir sonrakine verir. x=4 ile önce 8 ve sonra 5 gelir. Ters sıra x=4’ü kırpma eşiği altında bulur ve sonunda 8 verir. İki zincir aynı nesneleri çağırsa bile gözlenebilir dönüşüm farklıdır. Adımların birimlerine ve girdiye yazıp yazmadıklarına dair kural oluştur. Constructor’a verilen steps listesini kopyalamak liste üyeliğini dondurur, adım nesnelerinin iç durumunu dondurmaz. Tek adımı birkaç zincir paylaşabilir. Bu bilerek istenmiyorsa owner’ın değişebilir durumunu ayır.
+? Başlangıç x=−4, Scale(-2), Clamp(0,5) ve Add(1). Önce ölçekle sonra kırp ve ekle sırasını, önce kırp sonra ölçekle ve ekle ile hesapla. Ara çıktılar hangileri?
+> İlk sırada −4×−2=8, clamp sonucu 5, ekleme sonucu 6. İkinci sırada clamp 0, ölçek 0 ve son değer 1. Dersten sonra iki zincirde aynı Scale örneğini paylaşarak factor’u 1 yap ve her ikisinin de değiştiğini kontrol et.
+* Bir Scale, Clamp ve Compose yaz. Clamp için alt sınır>üst sınır ise ValueError oluştur.
+* Çalışma anında seçtiğin sırayı değiştir. Her adımın girdi ve çıktısını aynı listeye logla ve el hesabıyla kıyasla.
+* Dışarıdan verilen steps listesinde append yap ve Compose’un mevcut davranışını sınayarak sahiplik kuralını göster. Repr’da seçili sırayı göster.
+= En az üç beklenen çıktı, bir hatalı kurucu parametresi ve iki instance’ın bağımsız durumu test edilmeli.
+^ `callable(obj)` True iken `obj(value)` neden yine TypeError verebilir? Doğru çağrı imzasını örnekle.
+
+@ 1.4 pyiter pyfiles
+# Python iterator protokolü
+Bir liste iterable’dır ve iter(list) her çağrıda yeni konum üretebilir. Bir iterator, iter çağrıldığında çoğunlukla kendisini döndürür ve next ile state’ini ilerletir. Generator fonksiyonunda çağrı gövdeyi koşturmaz; çalıştırılabilir state nesnesi döndürür. next başladığında yield satırına kadar ilerler ve yerelleri saklar. Sonraki next oradan devam eder. return veya gövdenin bitmesi StopIteration üretir. Döngü bu istisnayı tüketim sonu olarak kullanır. Erken kapanan generator içinde finally ile günlük ya da dosya kapama gibi eylem planlanabilir.
+# Tüm koleksiyonu kurmadan bölümleme
+Bir dosyayı satır satır okuyup `islice(reader, b)` ile en fazla b kayıt çekebilirsin. `islice(reader, start, stop, step)` aradaki kayıtları otomatik bedelsiz atlamaz. İleriye geçmek için kaynak yine okunur. Her batch için yeni liste üret. Tek listeyi yield edip tekrar temizlersen önceki batch’i tutan caller o nesnenin boşaldığını görebilir. Eksik son paketi saklama, kaynağın boyu bilinmediğinde bile eldeki son listenin uzunluğuna bakılarak yapılabilir.
+? Kaynak 0..8, B=4. İlk batch’i alan caller onu saklar ve iterator’den bir tane daha çeker. Kaç değer gerçekten üretildi? drop_last=True ile son gruba ne olur?
+> İlk istekte 0–3, ikincide 4–7 üretilir. Şimdiye dek 8 öğe. Üçüncü istek 8’i okur ama tam boy değilse drop_last=True ile batch olarak döndürmez. Saklanan ilk batch yeni liste ise ikinci okuma onu değiştirmez. Çekilen öğe sayısı ile caller’a teslim edilen öğe sayısı burada farklıdır.
+* Çağrıları sayan bir generator kur. Girdi yok, tek kayıt ve eksik son batch senaryolarında kaç next yapıldığını logla.
+* Aynı iterator’u ikinci kez dolaş ve sonra yeni generator oluştur. İki durumu beklenen çıktı tablosunda karşılaştır.
+* Bir metin akışı için `batches(source, size, drop_last=False)` yaz. Pozitif size şartını kontrol et, kaynakta duran sentinelin ilk batch için okunmadığını sınayarak lazy davranışı kanıtla.
+= Batch’ler bağımsız nesneler olmalı. N=9 ve B=4 ile 4,4,1 veya 4,4 şeklinde iki test geçmeli. Durdurma sonrası üretimin ne zaman bittiği logda görünmeli.
+^ Sonsuz generator’da `list(source)` yerine `list(islice(source, 8))` kullanınca bitiş koşulu nasıl değişir?
+
+@ 1.5 npvision torchstart b-loss
+# Eksen sözleşmesinden standartlaştırmaya
+Ölçümleri [N,D] dizisi şeklinde taşı. i gözlemin, j özelliğin adresi. Her özellik için µⱼ=Σᵢxᵢⱼ/N, vⱼ=Σᵢ(xᵢⱼ−µⱼ)²/(N−ddof). Böylece x, µ ve σ’yı [N,D], [1,D] ve [1,D] shape’lerinde tutarak broadcasting ile z=(x−µ)/σ’dır. np.std örnek standart sapma için ddof=1 seçilebilir; training normalization’da ddof=0 tipiktir. N=1’de ddof=1 tanımsız. Sabit özelliğe control ekle, sıfır std varsa böleni 1 seç ve o özelliği sıfır merkezle. NaN olan kayıtlar için ayrık bir eksik veri politikası belirle.
+# NumPy kodunun ölçülebilir maliyeti
+np.asarray(x,dtype=np.float64) Python listesini sayısal diziye çevirir. x zaten uyumlu ndarray ise reuse mümkündür. Mean için `axis=0` satırları indirger. `keepdims=True` batch eksenini length 1 ile korur. NumPy vektörizasyonu her döngü iterasyonunda Python çağrı giderini azaltır, aynı hesap birden çok geçici array üretebilir. Saf Python referansını ve NumPy’yi önce aynı sonuç/toleransla doğrula. Sonra yalnız dönüşüm süresini ölç. Girdi kopyalama ve veri oluşturma zamanını ayrı yaz. Test/validation verisi yalnız train µ ve σ ile dönüştürülür.
+? Train X=[[2,10],[4,10],[6,10]], valid=[[8,10]]. ddof=0 ile µ, σ ve güvenli z_valid nedir?
+> µ=[4,10]. İlk özellik için kare sapmalar [4,0,4], σ=√(8/3)≈1.633. İkincinin σ’sı 0, güvenli bölen 1. Validation’da ilk özellik (8−4)/1.633≈2.449, ikincisi 0. Validation kendi ortalamasıyla fit edilseydi ilk özellik haksız biçimde merkeze taşınırdı.
+* İki eksende keepdims ayarını değiştir. Çıktının shape’ini ve yayınlama adımını defterde çiz.
+* Saf Python ile sütun istatistiklerini çıkar. Sonuçları NumPy ile eşleştir. Sabit sütun ve tek gözlem için davranışı açıkça seç.
+* Fit ayrı, transform ayrı iki fonksiyon yaz. Validation içinde yeniden mean/std çağrılmadığını sınayan bir test ekle. Sonra 100 ve 10000 satırda zamanlamayı beş tekrarla kıyasla.
+= Çıktı shape’i [N,D] ve sabit sütunda sonlu değerler. Validation örneği [2.449...,0]. Rapor maaş/ölçüm birimi, ddof, dtype ve veri dönüştürme süresini belirtmeli.
+^ Float64 accumulator seçmek daha önce float16 saklamada kaybedilmiş basamakları neden geri getirmez?

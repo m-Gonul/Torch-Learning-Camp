@@ -1,0 +1,64 @@
+@ 2.1 tensor torchstart casebatch
+# Rank, shape ve adlandırılan eksen
+Skaler bir atomik gözlem olsun: sıcaklık 24. Shape () ve numel 1’dir. [24] aynı değeri bir öğelik ölçüm dizisine koyar, shape (1,) olur. [2,3] iki örnek ve üç özellik olabilir fakat sayılardan bu semantik çıkmaz. [B,T,D] tutulan zaman dizilerinde b örneği, t adımı, d özelliği seçer. Aynı shape’li iki tensor farklı eksen anlamıyla üretildiyse toplama doğru görünüp yanlış eşleşme kurabilir.
+# Eksen eklemeyi say
+stack(tensors,dim=0) girdi shape’lerinin aynı olmasını ister ve yeni ekseni dim konumuna koyar. İki matris [2,3] için dim=0, [2,2,3]; dim=−1, [2,3,2]. İkinci tensorün son elemanı birincide [1,1,2], ikincide [1,2,1] adresinde. unsqueeze aynı depodaki tek tensor’e length 1 eksen ekler. cat ise var olan bir ekseni uzatır. Rank ve numel ayrı ayrı kontrol edilmeli.
+? [3,5] shape’li dört ölçüm matrisi var. Bunları shape [3,4,5] yapmak için hangi stack dim? Üçüncü matrisin [1,4] değeri hangi konuma gider?
+> dim=1. Dördü ayrı matris ekseninde. Üçüncü matris zero-based id 2, dolayısıyla [1,2,4]. Numel 3×4×5=60. shape ile indeks formülü birlikte doğruysa eksen sırası doğrulanabilir.
+* Her matrisin içeriğini sabit 100×matris id ve satır/sütun koduyla üret. stack için dim 0, 1 ve −1 dene.
+* İstenen son tensör için tüm üç eksenin yorumunu yaz ve select ile her özgün matrisi geri al.
+* Kasıtlı olarak yanlış shape’li beşinci matrisi ekle; native hata ile önceden doğrulanmış shape hatasını kıyasla.
+= 60 eleman, [3,4,5] ve kodlanmış [1,2,4] sentinel eşleşmeli.
+^ dim=1 ile cat yaparsan neden [3,20] olur?
+
+@ 2.2 torchstart tensor
+# Kurucu hangi depoyu seçer?
+tensor(data) yeni depolama kurup veriyi taşır. data tensor ise Python kopya yolunun eğitime ait graph ile ilişkisini ayrıca incele: var olan tensor’ü kopyalamak için clone ve detach farklı kararlar taşır. as_tensor NumPy’de dtype ve CPU uyumluysa view üretebilir, başka device veya dtype istenirse yeni depolama gerekir. from_numpy desteklenen ve yazılabilir bir CPU ndarray ile depoyu paylaşır. Tensor veya NumPy tarafında mutasyon diğer tarafta okunabilir.
+# Başlatma ve dtype sözleşmesi
+zeros, ones, full girdide shape veya fill_value ile belirli başlangıç değerleri tanımlar, empty yalnız tahsis yapar. Empty üzerinde yalnız tüm konumlar yazıldığı kanıtlandıktan sonra okumak gerekir. zeros_like, kaynak tensorün dtype ve aygıt tercihlerini örnek alır ve gerektiğinde bunlar keyword ile değiştirilebilir. Gerçek öğrenme hedefi olan integer sınıf id için long, kayan özellik için float açık belirle; Python liste float varsayılanı her veri formatına uymayabilir.
+? Float32 NumPy a=[2,3] oluştur. x=from_numpy(a), y=as_tensor(a,dtype=float64), z=tensor(a). Sonra a[0]=9 ve x[1]=8. Hangi üç çıktı?
+> x=[9,8] ve a aynı. y=[2,3] float64 kopya, z=[2,3] bağımsız tensor kopyası. dtype dönüştürmek paylaşımı keser. Cihaz dönüşümünde de depolama aygıt değiştiği için yeni olur.
+* Native örneği CPU’da çalıştır. data_ptr, shape ve dtype tabloya gir. Paylaşım iddiasını iki yönlü mutasyonla sınamayı unutma.
+* zeros ve empty ile sonuç tahsis et. Bir satırı bilerek yazma; güvenli sonucu yalnız yazılan bölgelerde karşılaştır.
+* Numpy view’ı önce kopyala ve to(device) aşamasını ayrı adım olarak göster.
+= Üç kopyalama rotasının paylaşım matrisini ve yan etki testlerini teslim et. Empty içeriğine bir sayı beklentisi yazma.
+^ `as_tensor(tensor)` bir tensor’ü neden değişiklik yapmadan döndürebilir?
+
+@ 2.3 tensor casebatch prob
+# Bir aralığın matematiksel tanımı
+arange(start,end,step) start+k·step terimlerini end hariç üretir. Kayan nokta yuvarlaması yüzünden sınır için tam eşitlik varsayma. linspace(start,end,steps) iki uç dahil örnek sayısını alır. Örneğin 5 adım demek 5 konum, 4 aralık. İndeks gerektiren görevde arange tamsayı güvenli ve dtype açık. Zaman ızgarasında son noktanın bulunması model için önemliyse linspace üzerinden shape ve son nokta tesadüf olmaktan çıkar.
+# Rastgele akışın durumunu izle
+eye(n,m) [n,m] matrisinin min(n,m) köşegenini doldurur. rand uniform [0,1), randn N(0,1), randint(low,high,size) üst sınırı dışlayan tamsayı üretir. Generator ile akışı bağımsız yönetebilirsin. Generator’ın state’i her çekilişte değişir. Aynı seed’i bir defa vererek peş peşe iki eşit batch bekleme. Yeni identik generator ile ilk çekiliş eşleşir. Aynı cihaz ve library sürümü altında tekrar üretilebilirliği doğrula.
+? −2’den 2’ye uçlar dahil 9 nokta isteniyor. Aralık kaçtır ve arange(−2,2,0.5) kaç eleman verir?
+> Aralık 4/8=0,5. Linspace 9 değer ve +2’yi alır. Arange 8 değer ve son 1,5. Bir identity [3,5] 3 dolu çapraz hücre verir. Bu örnekte 0,5 tam temsil edilir fakat başka step’lerde endpoint’i assert ile izle.
+* Arange, linspace ve eye için shape/min/max/son değer tablosu hazırla.
+* Yerel generator ile ikişer randn, tekrar seed ve state restore karşılaştırması yap. Aynı sonuç beklenen çiftleri belirle.
+* Randint etiketi küçük bir histogramda say. high değerinin asla çıkmadığını test et ve küçük örneklemin eşit frekans garantilemediğini göster.
+= İki uçlu grid, shape ve seed/state kullanımının ayrı testleri olmalı.
+^ `steps=1` ile linspace sonucu neden end’e ulaşmaz?
+
+@ 2.4 tensor numeric torchstart
+# Saklama türü ile aygıtın iki sözleşmesi
+Dtype sayının temsili ve işlem yeteneğini belirler. int64 sayma ve indeks, float32 matris çarpımları, bool maskeler için yaygındır. .to(dtype=...) bir sayıyı yeniden temsil eder; −1.7 int dönüşümünde −1 olur. .to(device=...) depolama aygıtını seçer. Tümüyle aynı koşullar varsa mevcut tensor dönebilir, copy=True bunu engeller. Diğer türlü kaynak ve hedefin alias olup olmadığını ayrı test et.
+# Sonuç türünü ve bellek maliyetini ayrı kontrol et
+promote_types iki dtype için ortak tip önerir, ama scalar ve rank-zero promotion gibi kurallarda gerçek operasyonu çalıştırıp .dtype değerini oku. 12 eleman float32 bellekte 48 byte ham veri gerektirir, float64 96. Model tensor’ünü aynı device’a taşırken target indeksini floating point’e çevirmek istemezsin. GPU’da non_blocking bir bütün talep olup asenkronluğun gerçekleşmesi backend ve belleğe bağlıdır.
+? [−1.9,0.5,3.7] float32’den long’a, sonra float64’e gidince ne saklanır? Son tensor’ü başlangıçla karşılaştır.
+> Long dönüşüm [−1,0,3] çıkarır. Float64 [−1.0,0.0,3.0] saklar. Kesirler dönüşümde kaybolduğu için sonradan daha geniş temsil geri getirmez. Başlangıç float32’de ondalıklar yaklaşık gösterilir.
+* Aynı ifadede bool, int32 ve float32 ile iki operand seç. promote_types tahmini ve gerçek dtype’ı tabloya yaz.
+* x.to(x), x.to(x,copy=True) ve dtype dönüşümlerinde depolama eşitliğini ölç.
+* Bir küçük classifier için features float32, y long ve mask bool olduğunu assert et. CUDA varsa cihaz eşleşmesini test et, CPU koşusunu ayrı logla.
+= Dtype veya device döngüsü etiket tipini değiştirmemeli. Hesap ham byte sayısını .element_size ile doğrula.
+^ Bir dtype dönüşümü hangi koşullarda .to(copy=False) ile bile yeni tensor oluşturur?
+
+@ 2.5 tensor torchstart ndarray
+# Eleman bazında işlemin indeks kuralı
+Aynı shape’li a,b için c[i,j]=a[i,j]×b[i,j]. a*b matris çarpımı değildir. b skaler olduğunda her hücre aynı sayı ile çarpılır. b=[D] ise [N,D] ile uyumlu sağ eksene yayılır. torch.ge(input,other) bool karar üretir. Backend tek vektörde çalışabilir, ama her sayının matematiksel kaynağı indeks eşlemesidir. Bölmede tamsayı girdiden beklediğin output dtype’ını test et.
+# Maskeli seçim ve hatalı dallanma
+where(condition,input,other) yalnız sonucu seçer. input ve other önceden hesaplanan Tensor ise bu iki ifadenin hesap maliyeti ve sayısal etkileri oluşmuştur. where maskesiyle `1/x` dalının sıfırı görmekten kaçacağını varsayma. Güvenli bir x hazırla, sonra böl ve sonuçları maskele. İkinci API şekli `where(condition)` indeksler döndürür ve üç argümanlı kullanım ile aynı türde sonuç üretmez.
+? x=[−2,0,4], eşik 0 ve seçilen kol 2x, diğer kol −1 ise ge ve gt çıktıları nedir?
+> ge True hücreleri indeks 1 ve 2, çıktı [−1,0,8]. gt yalnız 2, çıktı [−1,−1,8]. Sıfır eşik sınırında karar kuralı dahil/açık olarak belirtilmeli.
+* [N,D] ile bir sütun ağırlığı vektörü çarp, sonra eşik maskesi üret. Her hücre için çarpan indeksi çizerken N ve D uzunluklarını farklı seç.
+* where ile safe reciprocal yaz. Sıfır bulunan girdi ve tamamen sıfır girdi için finite ve shape testleri ekle.
+* Mul, matmul ve broadcast çarpımı arasındaki üç küçük örneği sonuçla belgeleyip maskenin dtype’ını assert et.
+= Maskenin sınır eşitliği ve sıfır bölenden kaçınma testleri geçmeli.
+^ where, Python if ve bir maskeli indeksleme arasında çıktı shape’i nasıl fark eder?

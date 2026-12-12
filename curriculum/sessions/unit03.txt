@@ -1,0 +1,64 @@
+@ 3.1 ndarray systems-conv tensor
+# Shape ve stride adresi nasıl belirler?
+Bir N×D matriste mantıksal [i,j] elemanının depodaki adresi `offset+i·stride[0]+j·stride[1]` olur. Satır öncelikli [3,5] tensor için [5,1]. Shape aynıyken transpose ve dilim fiziksel yürüyüşü değiştirebilir. Offset, storage başlangıcına göre eleman cinsinden kaymadır. Float32’de element_size 4 byte. Aynı mantıksal iki shape’in aynı adres kuralına sahip olduğu varsayılmaz.
+# Kontrol için storage değerini ispatla
+x=arange(15).reshape(3,5) olduğunda her depolama konumuna kendi kimliği yazılır. `x[:,1::2]` ilk adres 1, stride [5,2], shape [3,2]. Son konumun adresi 13. Generalizasyonda değerin adresle aynı olması gerekmez; örneği kontrollü seçtiğimiz için aynı. Storage paylaşımına ilişkin farklı data pointer gözlemleri dilim başlangıcı ile ortak depolamayı ayırmayabilir. Depolama başlangıcını untyped_storage üzerinden, ofseti storage_offset üzerinden izle.
+? [4,6] contiguous tensorün `x[1:4:2,2:6:2]` shape, stride, offset ve son hücresi?
+> Satırlar [1,3], sütunlar [2,4], shape [2,2]. Satır stride 12, sütun stride 2. İlk ofset 8. Son hücre 8+12+2=22, özgün [3,4] adresi 22. Arange girdisi 22 sayısını taşır.
+* Seçili dilimler için elle adresleri yazıp torch ile doğrula. İkinci örnek girdide arange’a 100 ekle ve değerin adresle farkını göster.
+* Aynı shape’li contiguous kopya ve window view üzerinde aynı [i,j] adresinin iki stride hesabını çıkar.
+* Bellek paylaşımını bir yazma ile sına, sonra kopya kullanarak kaynağın değişmemesini kontrol et.
+= Rapor hem storage offset’i hem eleman ve byte adreslerini içermeli.
+^ `data_ptr()` farklı iki alt görünüm nasıl aynı storage’ı kullanabilir?
+
+@ 3.2 ndarray torchstart
+# Görünüm için sabit adım şartı
+[2,3] tensörü transpoze ettiğimizde mantıksal flat sıra 0,3,1,4,2,5. Sonuç vektörü tek stride ile depolamada ifade edilemez. view([6]) metadata değişimi ister ve bu dizilimde hata verir. reshape gerekirse contiguous bir kopya kurar. Aynı shape bazen view bazen kopya olduğundan reshape sonrası kaynak paylaşımı varsayılmaz. flatten(start_dim,end_dim) seçili bitişik mantıksal eksenlerin boyutlarını çarpar.
+# Batch eksenini koruma
+[N,C,H,W] içinde flatten(1) [N,C·H·W] verir. flatten(0) örnek sınırını da kaldırır. squeeze(dim) yalnız ilgili singleton ekseni kaldırır. Girdinin batch boyu 1 iken genel squeeze ile batch eksenini yanlışlıkla düşürmek birçok layer’da farklı kural tetikler. unsqueeze(-1) sondaki yeni ekseni ekler ve broadcast örneklerinde faydalı. Tek −1 ile bilinmeyen uzunluk numel üzerinden hesaplanır.
+? [1,3,4,5] girdide flatten(2), squeeze(0), reshape(1,−1) shape’lerini ayrı bul.
+> flatten(2) [1,3,20]. squeeze(0) [3,4,5]. reshape(1,−1) [1,60]. C, H ve W rakamları shape’e anlamı kadar önemli. Çıktı shape’i aynı sayıları tuttuğu halde sonraki API sözleşmeleri değişir.
+* Contiguous giriş ve transpoze girdi için aynı view çağrısını dene ve hangi birinin neden başarısız olduğunu storage sıra listesiyle göster.
+* Reshape sonucu değiştirip kaynağın etkilenip etkilenmediğini iki durumda test et.
+* Batch 1 ve 4 için flatten(1) ve Linear feature uyumunu aynı testte dene.
+= Shape, stride ve storage paylaşımının ayrı ayrı doğrulandığı iki variyant.
+^ PyTorch view’de `-1` kaç kez yer alabilir ve neden?
+
+@ 3.3 ndarray systems-conv
+# Eksen sırası ve memory format
+NCHW shape [1,2,3,4] içindeki kanala geçmek 12 değer bir stride ise, `permute(0,2,3,1)` mantıksal NHWC yapar ve stride’ları [24,4,1,12] olarak yeniden sıralar. Unsqueeze yeni eksen ekleyebilir fakat permute mevcut eksenlerin tam permütasyonunu ister. Movedim bir veya birkaç ekseni hedefe taşır; geri kalanlar göreli sırayı korur. Kontrol için tek bir özgün indeksin taşındığı yeri yaz.
+# Kopya kararını API sınırına koy
+contiguous(memory_format=torch.contiguous_format) mevcut düzen uygun değilse yeni bellek kurar. channels_last fiziksel düzen isteğidir ve PyTorch Conv2d’nin mantıksal NCHW shape’ini NHWC yapmaz. Kernel hız farkını görmek için aynı dtype, aygıt, shape ve data hazırlığı ile ölç. Bir operasyon gerekirse dahili kopya yapabileceğinden yalnız ön tarafta contiguous kaldırmak hız garantisi değildir.
+? [B,C,H,W]=(2,3,4,5) iken movedim(1,−1) çıktısında x[1,2,3,4] nerede görünür? Fiziksel kopya gerektirir mi?
+> Shape [2,4,5,3], y[1,3,4,2]. Movedim metadata görünümüdür. Sonra `y.contiguous()` çağrısı seçilen varsayılan düzen için gerekirse kopya yapar, bu indeks eşleşmesini değiştirmez.
+* x’in her adresine sentinel arange koy. Permute ve inverse permute ile parite göster.
+* NCHW contiguous, permute view ve channels_last format için shape/stride/storage tablosu çıkar.
+* Daha sonra bir conv ile sadece belgelediğin memory format üzerinden iki rotayı karşılaştır. Hazırlık ve kernel sürelerini ayrı ölç.
+= İki mantıksal yerleşim ve iki fiziksel düzen ayarı birbirinden ayrılmış olmalı.
+^ Conv2d’ye yanlışlıkla NHWC shape verirsen kanal hata mesajı hangi boyutu gösterebilir?
+
+@ 3.4 ndarray autograd torchstart
+# Kopya ve türev ilişkisinin iki boyutu
+Clone bağımsız depolama kurar ancak clone işleminin türevini geçmişe taşır. Detach türev bağını keser, depolamayı paylaşır. `x.detach().clone()` snapshot yaparak ikisini de ayırır. Kaydedilen öğrenilmiş parameter ileride in-place güncellendiğinde detache edilmiş ama paylaşan bir log örneği de değişebilir. Bu yüzden arşiv ve kısa süreli hesap farklı ihtiyaçlar taşır. Dtype ve aygıt dönüşümü bazen yeni allocate ettiğinden onu kopya kuralları yerine kullanma.
+# Autograd sürüm kontrolü
+Bir operation backward için x saklayabilir. Forward’dan sonra o x üzerinde no_grad ile bile mutasyon yaparsan version counter artar ve backward eski x’i beklediğinde hata verir. Leaf üzerinde izlenen in-place işlem genelde zaten kısıtlıdır. En güvenli model, forward’ın yazmayacağın girdilere dayanması ve update’in backward’dan sonra optimizer tarafından yapılmasıdır. Dikkatsiz `.data` erişimi bu kontrolleri atlatıp yanlış gradyan verebilir.
+? x=2, y=x² kur. x’ten clone ile bağımsız kopya alıp kopyaya 10 eklersen y.backward gradyanı? x.detach() üzerine yazarsan?
+> Clone farklı storage; x=2 korunur ve gradient 4. Detach paylaşılan x’i değiştirir ve saklanan x’in sürümü farklı olursa square backward hata verir. Ayrı snapshot gerektiğinde detach().clone() kullan.
+* Clone/detach/detach+clone ile requires_grad, storage pointer ve iki yönlü mutasyon matrisini çıkar.
+* Küp veya kare forward kurup backward öncesi güvenli ve güvensiz yazmayı izolasyonlu bir testte karşılaştır.
+* Aynı parametreyi optimizer adımından önce ve sonra logla. Tarihi snapshot ile paylaşılan görüntünün farkını göster.
+= Üç rotanın graf ve depolama sonucu ayrı tablolarda görünmeli.
+^ Gradient akışına ihtiyacın varsa neden `detach().clone()` yanlış bir seçim olabilir?
+
+@ 3.5 systems-conv ndarray
+# Kayan pencereyi bir grid olarak düşün
+Bir 1B kaynak uzunluğu L ve pencere size K için geçerli başlangıçlar 0,S,2S,… ve son başlangıç ≤L−K. Pencere sayısı floor((L−K)/S)+1. unfold ilgili eksende pencere sayısını tutup sonuna pencere içi boyut ekler. x uzunluk 7, K=3, S=2 için x[2] iki pencerede okunur. Storage yeni şekil ile gösteriliyor olsa da eleman paylaşımı vardır.
+# Örtüşmenin iki sonucu
+Pencereyi okuma için doğrudan kullanmak bellek avantajı yaratabilir. Çıktı matmul için görünümü materialize etmek belleği büyütebilir. Aynı hücreye birden fazla pencere görünümünden in-place yazmak ise çelişkili hedefler oluşturur. as_strided(size,stride,storage_offset) daha genel view verir ama depolama aralığı sınırı ve overlap ispatı gerekir. Kaynağı tersine kurarken aynı hücreye gelen katkıları toplayıp örtüşme adediyle normalize edebilirsin.
+? L=9, K=4, S=3. Pencereleri, kapsanan son indeksi ve çift sayılan indeksleri bul.
+> Başlangıç 0 ve 3. Pencereler [0,1,2,3] ve [3,4,5,6]. Çift sayılan 3; son kapsanan 6. 7 ve 8 hiç okunmaz. floor((9−4)/3)+1=2. Bir fold sonrası sıfır kapsanan yerlerden özgün sayıyı geri elde edemezsin.
+* Her pencere ve kaynak konumu için kapsama matrisi çiz. S değerini 1, 3, 5 yap ve hata/gap durumlarını kaydet.
+* Unfold ve düz indeksleme referansını karşılaştır. Bir pencere ortalamasının naive loop’la aynı olduğunu test et.
+* Taahhüt edilen kopyasız okuma ile materialize edilen matmul girdisinin depolama farkını kaydet. Yerinde yazma işini ancak bağımsız kopyaya uygula.
+= Kapsama tablosu boş ve çift sayılan konumları doğru göstermeli.
+^ 2D im2col’da kernel H,W ve kanal ekseni patch vektörüne nasıl açılır?

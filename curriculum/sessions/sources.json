@@ -1,0 +1,482 @@
+{
+  "pyrefs": {
+    "institution": "Helsinki Üniversitesi",
+    "course": "Python Programming MOOC 2024",
+    "section": "Bölüm 5 · Referanslar",
+    "focus": "Listeyi paylaşma, kopya oluşturma ve işlev parametreleri.",
+    "url": "https://github.com/rage/ohjelmointi-24/blob/e41f0091faeedb91320658f78daae02b9ea0c7d0/data/osa-5/2-viittaukset.md",
+    "university": true
+  },
+  "pyfunc": {
+    "institution": "Helsinki Üniversitesi",
+    "course": "Python Programming MOOC 2024",
+    "section": "Bölüm 12 · Parametre olarak fonksiyon",
+    "focus": "Fonksiyonu değer olarak aktarma ve çağrı sözleşmesi.",
+    "url": "https://github.com/rage/ohjelmointi-24/blob/e41f0091faeedb91320658f78daae02b9ea0c7d0/data/osa-12/1-funktio-parametrina.md",
+    "university": true
+  },
+  "pyscope": {
+    "institution": "Helsinki Üniversitesi",
+    "course": "Python Programming MOOC 2024",
+    "section": "Bölüm 6 · Değişken kapsamı",
+    "focus": "Yerel ve dış kapsamın ayrımı.",
+    "url": "https://github.com/rage/ohjelmointi-24/blob/e41f0091faeedb91320658f78daae02b9ea0c7d0/data/osa-6/4-muuttujien-nakyvyys.md",
+    "university": true
+  },
+  "pyoop": {
+    "institution": "Helsinki Üniversitesi",
+    "course": "Python Programming MOOC 2024",
+    "section": "Bölüm 8 · Sınıflar",
+    "focus": "Kurucu, örnek alanları ve yöntemler.",
+    "url": "https://github.com/rage/ohjelmointi-24/blob/e41f0091faeedb91320658f78daae02b9ea0c7d0/data/osa-8/3-omat-luokat.md",
+    "university": true
+  },
+  "pycompose": {
+    "institution": "Helsinki Üniversitesi",
+    "course": "Python Programming MOOC 2024",
+    "section": "Bölüm 9 · Özellik olarak nesneler",
+    "focus": "Nesne bileşimi ve durumun başka bir nesnede tutulması.",
+    "url": "https://github.com/rage/ohjelmointi-24/blob/e41f0091faeedb91320658f78daae02b9ea0c7d0/data/osa-9/2-oliot-attribuuttina.md",
+    "university": true
+  },
+  "pyiter": {
+    "institution": "Helsinki Üniversitesi",
+    "course": "Python Programming MOOC 2024",
+    "section": "Bölüm 12 · Generator’lar",
+    "focus": "yield ve gecikmeli üretim.",
+    "url": "https://github.com/rage/ohjelmointi-24/blob/e41f0091faeedb91320658f78daae02b9ea0c7d0/data/osa-12/2-generaattorit.md",
+    "university": true
+  },
+  "pyfiles": {
+    "institution": "Helsinki Üniversitesi",
+    "course": "Python Programming MOOC 2024",
+    "section": "Bölüm 6 · Dosya okuma",
+    "focus": "with kapsamı ve satır satır okuma.",
+    "url": "https://github.com/rage/ohjelmointi-24/blob/e41f0091faeedb91320658f78daae02b9ea0c7d0/data/osa-6/1-tiedostojen-lukeminen.md",
+    "university": true
+  },
+  "casebatch": {
+    "institution": "MIT",
+    "course": "6.S191 · Introduction to Deep Learning",
+    "section": "Lab 1 · Tensor işlemleri ve sinir ağı temelleri",
+    "focus": "Tensör oluşturma, rank, işlem ve otomatik türev.",
+    "url": "https://github.com/MITDeepLearning/introtodeeplearning/blob/e44754eac7a61d489fb07a68245bfbb290823228/lab1/PT_Part1_Intro.ipynb",
+    "university": true
+  },
+  "tensor": {
+    "institution": "New York Üniversitesi",
+    "course": "Deep Learning SP 2020",
+    "section": "Practicum 1 · Tensor tutorial",
+    "focus": "Tensor kurucuları, vektörler, matrisler, dtype ve GPU.",
+    "url": "https://github.com/Atcold/NYU-DLSP20/blob/3049c83260ba05700e2ab9b7ed13cdbe5ddba0fd/01-tensor_tutorial.ipynb",
+    "university": true
+  },
+  "torchstart": {
+    "institution": "Amsterdam Üniversitesi",
+    "course": "Deep Learning Course",
+    "section": "Tutorial 2 · Introduction to PyTorch",
+    "focus": "NumPy dönüşümü, indeksleme, autograd, modül, dataset ve training döngüsü.",
+    "url": "https://github.com/phlippe/uvadlc_notebooks/blob/c7d9e18f42fee53bc8925f08ec2358371b1e9200/docs/tutorial_notebooks/tutorial2/Introduction_to_PyTorch.ipynb",
+    "university": true
+  },
+  "ndarray": {
+    "institution": "Carnegie Mellon Üniversitesi",
+    "course": "10-714 · Deep Learning Systems",
+    "section": "Ödev 3 · Building an NDArray library",
+    "focus": "Shape, stride, compact, setitem, elementwise, reduction ve matmul.",
+    "url": "https://github.com/dlsyscourse/hw3/blob/b8e8825b983e7f0ef494d978a1e272406b482b72/hw3.ipynb",
+    "university": true
+  },
+  "npvision": {
+    "institution": "Stanford Üniversitesi",
+    "course": "CS231n · Deep Learning for Computer Vision",
+    "section": "Python / NumPy Tutorial",
+    "focus": "NumPy dizileri, indeksleme, dtype, matmul ve broadcasting.",
+    "url": "https://github.com/cs231n/cs231n.github.io/blob/8ec57ccfc32379ae4b37c45de949af359673f92f/python-numpy-tutorial.md",
+    "university": true
+  },
+  "numeric": {
+    "institution": "Stanford Üniversitesi",
+    "course": "CS336 · Language Modeling from Scratch",
+    "section": "Ders 2 · Resource accounting",
+    "focus": "Dtype, dinamik aralık, optimizer state belleği ve mixed precision.",
+    "url": "https://github.com/stanford-cs336/spring2025-lectures/blob/b98b08a98d9d47a69bbdcb4e96a58aa48ee4d13b/lecture_02.py#L101",
+    "university": true
+  },
+  "profiling": {
+    "institution": "Stanford Üniversitesi",
+    "course": "CS336 · Language Modeling from Scratch",
+    "section": "Ders 6 · Benchmarking and profiling",
+    "focus": "Isınma, aygıt senkronizasyonu ve performans ölçüm yöntemi.",
+    "url": "https://github.com/stanford-cs336/spring2025-lectures/blob/b98b08a98d9d47a69bbdcb4e96a58aa48ee4d13b/lecture_06.py",
+    "university": true
+  },
+  "dataset": {
+    "institution": "Stanford Üniversitesi",
+    "course": "CS336 · Language Modeling from Scratch",
+    "section": "Ders 13 · Data",
+    "focus": "Veri kaynakları, veri kümesi tasarımı ve veri karışımları.",
+    "url": "https://github.com/stanford-cs336/spring2025-lectures/blob/b98b08a98d9d47a69bbdcb4e96a58aa48ee4d13b/lecture_13.py",
+    "university": true
+  },
+  "distributed": {
+    "institution": "Stanford Üniversitesi",
+    "course": "CS336 · Language Modeling from Scratch",
+    "section": "Ders 8 · Parallelism",
+    "focus": "Rank, collective iletişimi ve paralellik maliyetleri.",
+    "url": "https://github.com/stanford-cs336/spring2025-lectures/blob/b98b08a98d9d47a69bbdcb4e96a58aa48ee4d13b/lecture_08.py",
+    "university": true
+  },
+  "transformerhw": {
+    "institution": "Stanford Üniversitesi",
+    "course": "CS336 · Assignment 1",
+    "section": "Assignment 1 · Basics",
+    "focus": "Tensor modülleri, Transformer, optimizer, eğitim ve checkpoint uygulamaları.",
+    "url": "https://github.com/stanford-cs336/assignment1-basics/blob/a158843b20107949f1a8d7df1b05cd33b9166712/README.md",
+    "university": true
+  },
+  "optimtest": {
+    "institution": "Stanford Üniversitesi",
+    "course": "CS336 · Assignment 1",
+    "section": "Assignment 1 · Optimizer testleri",
+    "focus": "Optimizer güncelleme eşleşmesi ve scheduler regresyonu.",
+    "url": "https://github.com/stanford-cs336/assignment1-basics/blob/a158843b20107949f1a8d7df1b05cd33b9166712/tests/test_optimizer.py",
+    "university": true
+  },
+  "ckpt": {
+    "institution": "Stanford Üniversitesi",
+    "course": "CS336 · Assignment 1",
+    "section": "Assignment 1 · Serialization testleri",
+    "focus": "Ağırlıkları, optimizer’ı ve adım numarasını yeniden yükleme.",
+    "url": "https://github.com/stanford-cs336/assignment1-basics/blob/a158843b20107949f1a8d7df1b05cd33b9166712/tests/test_serialization.py",
+    "university": true
+  },
+  "infer": {
+    "institution": "Stanford Üniversitesi",
+    "course": "CS336 · Language Modeling from Scratch",
+    "section": "Ders 10 · Inference",
+    "focus": "Prefill/decode maliyeti, KV cache ve batched inference.",
+    "url": "https://github.com/stanford-cs336/spring2025-lectures/blob/b98b08a98d9d47a69bbdcb4e96a58aa48ee4d13b/lecture_10.py",
+    "university": true
+  },
+  "classification": {
+    "institution": "Stanford Üniversitesi",
+    "course": "CS231n · Deep Learning for Computer Vision",
+    "section": "Linear Classification",
+    "focus": "Doğrusal skorlar, softmax, cross entropy ve düzenlileştirme.",
+    "url": "https://github.com/cs231n/cs231n.github.io/blob/8ec57ccfc32379ae4b37c45de949af359673f92f/linear-classify.md",
+    "university": true
+  },
+  "backprop": {
+    "institution": "Stanford Üniversitesi",
+    "course": "CS231n · Deep Learning for Computer Vision",
+    "section": "Backpropagation",
+    "focus": "Hesap grafı, yerel gradyan ve zincir kuralı.",
+    "url": "https://github.com/cs231n/cs231n.github.io/blob/8ec57ccfc32379ae4b37c45de949af359673f92f/optimization-2.md",
+    "university": true
+  },
+  "gradcheck": {
+    "institution": "Stanford Üniversitesi",
+    "course": "CS231n · Deep Learning for Computer Vision",
+    "section": "Neural Networks · Learning",
+    "focus": "Gradient check, tek batch sanity check, izleme ve optimizer güncellemeleri.",
+    "url": "https://github.com/cs231n/cs231n.github.io/blob/8ec57ccfc32379ae4b37c45de949af359673f92f/neural-networks-3.md#gradient-checks",
+    "university": true
+  },
+  "descent": {
+    "institution": "Stanford Üniversitesi",
+    "course": "CS231n · Deep Learning for Computer Vision",
+    "section": "Optimization · Gradient descent",
+    "focus": "Sonlu fark, SGD, learning rate ve mini-batch.",
+    "url": "https://github.com/cs231n/cs231n.github.io/blob/8ec57ccfc32379ae4b37c45de949af359673f92f/optimization-1.md#gradient-descent",
+    "university": true
+  },
+  "nonlinearity": {
+    "institution": "Stanford Üniversitesi",
+    "course": "CS231n · Deep Learning for Computer Vision",
+    "section": "Neural Networks · Modeling one neuron",
+    "focus": "Affine katman, aktivasyon seçimi ve kompozisyon.",
+    "url": "https://github.com/cs231n/cs231n.github.io/blob/8ec57ccfc32379ae4b37c45de949af359673f92f/neural-networks-1.md",
+    "university": true
+  },
+  "augmentation": {
+    "institution": "Stanford Üniversitesi",
+    "course": "CS231n · Deep Learning for Computer Vision",
+    "section": "Neural Networks · Setting up the data and the loss",
+    "focus": "Ön işleme, başlangıç, düzenlileştirme ve loss.",
+    "url": "https://github.com/cs231n/cs231n.github.io/blob/8ec57ccfc32379ae4b37c45de949af359673f92f/neural-networks-2.md",
+    "university": true
+  },
+  "convnotes": {
+    "institution": "Stanford Üniversitesi",
+    "course": "CS231n · Deep Learning for Computer Vision",
+    "section": "Convolutional Networks",
+    "focus": "Yerel bağlantılar, padding, stride, pooling ve CNN mimarileri.",
+    "url": "https://github.com/cs231n/cs231n.github.io/blob/8ec57ccfc32379ae4b37c45de949af359673f92f/convolutional-networks.md",
+    "university": true
+  },
+  "attnnotes": {
+    "institution": "Stanford Üniversitesi",
+    "course": "CS231n · Deep Learning for Computer Vision",
+    "section": "Attention",
+    "focus": "Query–key–value, self-attention, causal masking ve çok başlı attention.",
+    "url": "https://github.com/cs231n/cs231n.github.io/blob/8ec57ccfc32379ae4b37c45de949af359673f92f/attention.md",
+    "university": true
+  },
+  "autograd": {
+    "institution": "New York Üniversitesi",
+    "course": "Deep Learning SP 2020",
+    "section": "Practicum · Automatic differentiation",
+    "focus": "Gradients, graph ve inference.",
+    "url": "https://github.com/Atcold/NYU-DLSP20/blob/3049c83260ba05700e2ab9b7ed13cdbe5ddba0fd/03-autograd_tutorial.ipynb",
+    "university": true
+  },
+  "regression": {
+    "institution": "New York Üniversitesi",
+    "course": "Deep Learning SP 2020",
+    "section": "Practicum · Regression",
+    "focus": "Regresyon modeli, kayıp ve parametre güncelleme.",
+    "url": "https://github.com/Atcold/NYU-DLSP20/blob/3049c83260ba05700e2ab9b7ed13cdbe5ddba0fd/05-regression.ipynb",
+    "university": true
+  },
+  "graphnyu": {
+    "institution": "New York Üniversitesi",
+    "course": "Deep Learning SP 2020",
+    "section": "Practicum · Gated Graph ConvNet",
+    "focus": "Komşu mesajı ve grafik üzerinde öğrenme.",
+    "url": "https://github.com/Atcold/NYU-DLSP20/blob/3049c83260ba05700e2ab9b7ed13cdbe5ddba0fd/16-gated_GCN.ipynb",
+    "university": true
+  },
+  "autograd2": {
+    "institution": "Carnegie Mellon Üniversitesi",
+    "course": "10-714 · Deep Learning Systems",
+    "section": "Ödev 1 · Automatic differentiation",
+    "focus": "Reverse mode, topolojik sıra ve gradient birikimi.",
+    "url": "https://github.com/dlsyscourse/hw1/blob/aef53fc0a64652fb280a392d9194ee70d14d093a/hw1.ipynb",
+    "university": true
+  },
+  "modular": {
+    "institution": "Carnegie Mellon Üniversitesi",
+    "course": "10-714 · Deep Learning Systems",
+    "section": "Ödev 2 · Neural networks, optimizers and data",
+    "focus": "Modüller, LayerNorm, BatchNorm, dropout, SoftmaxLoss ve optimizer.",
+    "url": "https://github.com/dlsyscourse/hw2/blob/efd456b97e22fd3ce49d338bad1249a104147816/hw2.ipynb",
+    "university": true
+  },
+  "cmudata": {
+    "institution": "Carnegie Mellon Üniversitesi",
+    "course": "10-714 · Deep Learning Systems",
+    "section": "Ödev 2 · DataLoader ve Dataset",
+    "focus": "Batch oluşturma, örnek erişimi ve veri dönüşümü arayüzü.",
+    "url": "https://github.com/dlsyscourse/hw2/blob/efd456b97e22fd3ce49d338bad1249a104147816/python/needle/data/data_basic.py",
+    "university": true
+  },
+  "systems-conv": {
+    "institution": "Carnegie Mellon Üniversitesi",
+    "course": "10-714 · Deep Learning Systems",
+    "section": "Implementing convolutions",
+    "focus": "Stride görünümü, im2col, çok kanallı filtre ve ara bellek.",
+    "url": "https://github.com/dlsyscourse/public_notebooks/blob/5bdfa992c25189e2188042b85f9013748831ded2/convolution_implementation.ipynb",
+    "university": true
+  },
+  "systems-rnn": {
+    "institution": "Carnegie Mellon Üniversitesi",
+    "course": "10-714 · Deep Learning Systems",
+    "section": "Implementing recurrent networks",
+    "focus": "LSTM, packed sequence ve hidden state ile truncated BPTT.",
+    "url": "https://github.com/dlsyscourse/public_notebooks/blob/5bdfa992c25189e2188042b85f9013748831ded2/rnn_implementation.ipynb",
+    "university": true
+  },
+  "systems-transformer": {
+    "institution": "Carnegie Mellon Üniversitesi",
+    "course": "10-714 · Deep Learning Systems",
+    "section": "Implementing Transformers",
+    "focus": "Batch matmul, self-attention, head düzeni ve blok.",
+    "url": "https://github.com/dlsyscourse/public_notebooks/blob/5bdfa992c25189e2188042b85f9013748831ded2/transformer_implementation.ipynb",
+    "university": true
+  },
+  "systemdata": {
+    "institution": "Carnegie Mellon Üniversitesi",
+    "course": "10-714 · Deep Learning Systems",
+    "section": "Ödev 4 · CNN ve dil modelleme",
+    "focus": "CIFAR-10, convolution backward, ResNet9 ve sequence model uygulaması.",
+    "url": "https://github.com/dlsyscourse/hw4/blob/f12d0b734e3663c8ceb63c4ade615bfd9e9f87af/hw4.ipynb",
+    "university": true
+  },
+  "uvaopt": {
+    "institution": "Amsterdam Üniversitesi",
+    "course": "Deep Learning Course",
+    "section": "Tutorial 4 · Optimization and Initialization",
+    "focus": "Başlatma, curvature, SGD ve adaptif optimizer karşılaştırması.",
+    "url": "https://github.com/phlippe/uvadlc_notebooks/blob/c7d9e18f42fee53bc8925f08ec2358371b1e9200/docs/tutorial_notebooks/tutorial4/Optimization_and_Initialization.ipynb",
+    "university": true
+  },
+  "uvaact": {
+    "institution": "Amsterdam Üniversitesi",
+    "course": "Deep Learning Course",
+    "section": "Tutorial 3 · Activation Functions",
+    "focus": "Aktivasyon eğrileri ve katman gradyanlarının incelenmesi.",
+    "url": "https://github.com/phlippe/uvadlc_notebooks/blob/c7d9e18f42fee53bc8925f08ec2358371b1e9200/docs/tutorial_notebooks/tutorial3/Activation_Functions.ipynb",
+    "university": true
+  },
+  "uvares": {
+    "institution": "Amsterdam Üniversitesi",
+    "course": "Deep Learning Course",
+    "section": "Tutorial 5 · Inception, ResNet and DenseNet",
+    "focus": "Residual blok, projection, karşılaştırma ve CIFAR eğitimi.",
+    "url": "https://github.com/phlippe/uvadlc_notebooks/blob/c7d9e18f42fee53bc8925f08ec2358371b1e9200/docs/tutorial_notebooks/tutorial5/Inception_ResNet_DenseNet.ipynb",
+    "university": true
+  },
+  "uvatrans": {
+    "institution": "Amsterdam Üniversitesi",
+    "course": "Deep Learning Course",
+    "section": "Tutorial 6 · Transformers and Multi-Head Attention",
+    "focus": "Scaled dot-product, mask, MHA, position ve encoder katmanı.",
+    "url": "https://github.com/phlippe/uvadlc_notebooks/blob/c7d9e18f42fee53bc8925f08ec2358371b1e9200/docs/tutorial_notebooks/tutorial6/Transformers_and_MHAttention.ipynb",
+    "university": true
+  },
+  "uvavision": {
+    "institution": "Amsterdam Üniversitesi",
+    "course": "Deep Learning Course",
+    "section": "Tutorial 15 · Vision Transformer",
+    "focus": "Patch embedding, CLS ve görüntü sınıflandırma.",
+    "url": "https://github.com/phlippe/uvadlc_notebooks/blob/c7d9e18f42fee53bc8925f08ec2358371b1e9200/docs/tutorial_notebooks/tutorial15/Vision_Transformer.ipynb",
+    "university": true
+  },
+  "uvagraph": {
+    "institution": "Amsterdam Üniversitesi",
+    "course": "Deep Learning Course",
+    "section": "Tutorial 7 · Graph Neural Networks",
+    "focus": "Adjacency, graph convolution, graph attention ve graph classification.",
+    "url": "https://github.com/phlippe/uvadlc_notebooks/blob/c7d9e18f42fee53bc8925f08ec2358371b1e9200/docs/tutorial_notebooks/tutorial7/GNN_overview.ipynb",
+    "university": true
+  },
+  "uvahpo": {
+    "institution": "Amsterdam Üniversitesi",
+    "course": "Deep Learning Course",
+    "section": "High-performance DL · Hyperparameter Tuning",
+    "focus": "Hydra config, MLflow tracking ve tarama.",
+    "url": "https://github.com/phlippe/uvadlc_notebooks/blob/c7d9e18f42fee53bc8925f08ec2358371b1e9200/docs/tutorial_notebooks/DL2/High-performant_DL/hyperparameter_search/hpdlhyperparam.ipynb",
+    "university": true
+  },
+  "uvassm": {
+    "institution": "Amsterdam Üniversitesi",
+    "course": "Deep Learning Course",
+    "section": "Dynamical Neural Networks · Linear Dynamical System",
+    "focus": "Sürekli dinamik sistem denklemi ve state evrimi.",
+    "url": "https://github.com/phlippe/uvadlc_notebooks/blob/c7d9e18f42fee53bc8925f08ec2358371b1e9200/docs/tutorial_notebooks/DL2/Dynamical_Neural_Networks/Complete_DNN_2_1.ipynb",
+    "university": true
+  },
+  "mit-autodiff": {
+    "institution": "MIT",
+    "course": "18.337 · Parallel Computing and Scientific Machine Learning",
+    "section": "Automatic Differentiation",
+    "focus": "Forward ve reverse türeve sayısal giriş.",
+    "url": "https://github.com/mitmath/18337/blob/bd020f47625b81e79fb4c53a526594149e8c7d70/lecture1/AutoDiff.ipynb",
+    "university": true
+  },
+  "mit-scan": {
+    "institution": "MIT",
+    "course": "18.337 · Parallel Computing and Scientific Machine Learning",
+    "section": "Ders 15 · Parallel Prefix",
+    "focus": "Associative işlemin paralel prefix birleştirmesi.",
+    "url": "https://github.com/mitmath/18337/blob/bd020f47625b81e79fb4c53a526594149e8c7d70/prefixspring2026.jl",
+    "university": true
+  },
+  "prob": {
+    "institution": "UC Berkeley",
+    "course": "Data 100 · Learning Data Science",
+    "section": "Bölüm 3 · Probability Distributions",
+    "focus": "Olasılık dağılımı, örnekleme ve rastgele değişken.",
+    "url": "https://github.com/DS-100/textbook/blob/508b3f95ecfc1c59ae00794aeb48aca80b16b085/content/ch/03/theory_prob_dist.ipynb",
+    "university": true
+  },
+  "sampling": {
+    "institution": "UC Berkeley",
+    "course": "Data 100 · Learning Data Science",
+    "section": "Bölüm 3 · Sampling Variation",
+    "focus": "Örnekleme değişkenliği ve referans dağılımlar.",
+    "url": "https://github.com/DS-100/textbook/blob/508b3f95ecfc1c59ae00794aeb48aca80b16b085/content/ch/03/theory_sampling_variation.ipynb",
+    "university": true
+  },
+  "protocol": {
+    "institution": "UC Berkeley",
+    "course": "Data 100 · Learning Data Science",
+    "section": "Bölüm 2 · Study Protocols",
+    "focus": "Veri kaynağı, gözlem birimi ve çalışma tasarımı.",
+    "url": "https://github.com/DS-100/textbook/blob/508b3f95ecfc1c59ae00794aeb48aca80b16b085/content/ch/02/data_scope_protocols.ipynb",
+    "university": true
+  },
+  "b-loss": {
+    "institution": "UC Berkeley",
+    "course": "Data 100 · Learning Data Science",
+    "section": "Bölüm 4 · Loss Functions",
+    "focus": "Karesel ve mutlak hata ile veri modeli karşılaştırması.",
+    "url": "https://github.com/DS-100/textbook/blob/508b3f95ecfc1c59ae00794aeb48aca80b16b085/content/ch/04/modeling_loss_functions.ipynb",
+    "university": true
+  },
+  "seg": {
+    "institution": "Dive into Deep Learning",
+    "course": "Açık ders kitabı",
+    "section": "Semantic Segmentation and the Dataset",
+    "focus": "Piksel etiketleri, veri hazırlığı ve semantic segmentation.",
+    "url": "https://github.com/d2l-ai/d2l-en/blob/23d7a5aecceee57d1292c56e90cce307f183bb0a/chapter_computer-vision/semantic-segmentation-and-dataset.md",
+    "university": false
+  },
+  "d2l-up": {
+    "institution": "Dive into Deep Learning",
+    "course": "Açık ders kitabı",
+    "section": "Transposed Convolution",
+    "focus": "İleri dönüşüm ve transpoze convolution geometrisi.",
+    "url": "https://github.com/d2l-ai/d2l-en/blob/23d7a5aecceee57d1292c56e90cce307f183bb0a/chapter_computer-vision/transposed-conv.md",
+    "university": false
+  },
+  "d2l-box": {
+    "institution": "Dive into Deep Learning",
+    "course": "Açık ders kitabı",
+    "section": "Anchor Boxes",
+    "focus": "Kutu koordinatları, IoU ve non-maximum suppression.",
+    "url": "https://github.com/d2l-ai/d2l-en/blob/23d7a5aecceee57d1292c56e90cce307f183bb0a/chapter_computer-vision/anchor.md",
+    "university": false
+  },
+  "d2l-aug": {
+    "institution": "Dive into Deep Learning",
+    "course": "Açık ders kitabı",
+    "section": "Image Augmentation",
+    "focus": "Geometri ve renk dönüşümleri.",
+    "url": "https://github.com/d2l-ai/d2l-en/blob/23d7a5aecceee57d1292c56e90cce307f183bb0a/chapter_computer-vision/image-augmentation.md",
+    "university": false
+  },
+  "d2l-la": {
+    "institution": "Dive into Deep Learning",
+    "course": "Açık ders kitabı",
+    "section": "Linear Algebra",
+    "focus": "Vektör, matris, dot product, matmul ve norm.",
+    "url": "https://github.com/d2l-ai/d2l-en/blob/23d7a5aecceee57d1292c56e90cce307f183bb0a/chapter_preliminaries/linear-algebra.md",
+    "university": false
+  },
+  "d2l-eigen": {
+    "institution": "Dive into Deep Learning",
+    "course": "Açık ders kitabı",
+    "section": "Eigendecomposition",
+    "focus": "Özdeğer, özvektör ve spektral ayrışım.",
+    "url": "https://github.com/d2l-ai/d2l-en/blob/23d7a5aecceee57d1292c56e90cce307f183bb0a/chapter_appendix-mathematics-for-deep-learning/eigendecomposition.md",
+    "university": false
+  },
+  "d2l-info": {
+    "institution": "Dive into Deep Learning",
+    "course": "Açık ders kitabı",
+    "section": "Information Theory",
+    "focus": "Entropy, cross entropy ve KL divergence.",
+    "url": "https://github.com/d2l-ai/d2l-en/blob/23d7a5aecceee57d1292c56e90cce307f183bb0a/chapter_appendix-mathematics-for-deep-learning/information-theory.md",
+    "university": false
+  },
+  "s4-code": {
+    "institution": "S4 araştırma ekibi",
+    "course": "Structured State Spaces · araştırma uygulaması",
+    "section": "Structured State Spaces",
+    "focus": "S4 kaynakları, kernel ve sequence model implementasyonu.",
+    "url": "https://github.com/state-spaces/s4/blob/e757cef57d89e448c413de7325ed5601aceaac13/README.md",
+    "university": false
+  }
+}

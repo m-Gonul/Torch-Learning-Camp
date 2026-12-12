@@ -1,0 +1,64 @@
+@ 4.1 npvision torchstart ndarray
+# İndeksin kaldırdığı ve bıraktığı boyutlar
+Tamsayı indeks bir ekseni sabitler ve sonuçtan kaldırır. Slice başlangıç dahil, stop hariç ve stride’lı seçim yapar. Ellipsis eksik eksenleri doldurur, None length 1 ekler. Temel indeksleme görünüm döndürebilir. Tensor veya liste indeksi gelişmiş seçimdir ve ara sonuç çoğunlukla ayrı belleğe gider.
+# Çift indeks ne zaman çapraz seçim olur?
+x[r,c] içinde r ve c iki vektörse önce broadcast olurlar, sonra aynı konumdaki satır ve sütunu eşlerler. [R,1] ve [1,C] yapınca R×C Kartezyen seçim oluşur. x[r]=y ifadesi ise ara kopyayı düzenlemek yerine x üzerinde indexed assignment çağırır.
+? x=arange(16).reshape(4,4). x[[0,2],[1,3]] ve x[[0,2]][:,[1,3]] sonuçları?
+> Birinci [1,11]. İkinci [[1,3],[9,11]]. Eşlenmiş iki indeks ve Kartezyen satır-sütun seçimini ayır.
+* Negatif indeks, ellipsis, slice ve liste için shape/storage tablosu kur.
+* İndeks eşleme ve çapraz seçim işlevlerini boş girdi, tek satır ve iki ayrı seçimle sına.
+* Kopya sonuca yazma ile doğrudan indexed assignment’ı iki bağımsız kaynak üzerinde karşılaştır.
+= Üç örneğin shape’i ve sentinel içeriği doğru olmalı.
+^ x[i], x[i:i+1] ve x[[i]] hangi shape ve kopyalama farklarını taşır?
+
+@ 4.2 torchstart npvision
+# Geçerli etiketi sakla veya konumları çıkar
+x[valid] yalnız True olan değerleri seçer ve boolean bölgeyi tek eksene indirger. masked_fill True konuma dolgu koyar. Dolgu politikan “invalid” ise valid maskesini tersle. Where değer kolunu seçer ve uygun üç girdiyi broadcast eder. Sabit shape bekleyen downstream katmanda dolgu ve maskeyi birlikte taşı.
+# Koordinat ve payda sözleşmesi
+nonzero(as_tuple=False) [Z,R] koordinat tablosu, as_tuple=True her eksen için ayrı bir [Z] vektörü verir. Hiç True yoksa [0,R] olabilir. GPU’da sonuç boyutunu öğrenmek için senkronizasyon oluşabilir. Maskeli ortalama gerçek True adedine bölünür; dolgu sıfırları otomatik olarak sayımdan çıkarmaz.
+? x=[[1,4],[6,0]], eşik≥4. Koordinatlar, sıfır dolgu ve maskeli ortalama?
+> [[0,1],[1,0]], [[0,4],[6,0]] ve (4+6)/2=5. Sıfır dolgulu 4 hücreye bölmek 2,5 verir.
+* Eşiği 0, 4 ve 10 seç. Maske, nonzero shape ve True sayısını kaydet.
+* Maskeli regression loss yaz. Boş maske ve sıfır dolgunun gradient davranışını dene.
+* Bool ve additive maske kullanan iki yerel örnek kur; True anlamını test adıyla belirt.
+= İndeks ve payda doğru, tamamen maskeli durumda politika açık.
+^ True=engelle alan bir API’ye valid maskesi nasıl verilir?
+
+@ 4.3 torchstart systems-transformer
+# Satır başına farklı seçim
+gather(x,dim=1,index) y[i,j]=x[i,index[i,j]] üretir. Index long ve input ile eş rank ister. Dim dışındaki boyutlar girdi boyutunu aşamaz, sonuç index shape’i. index_select ise ortak bir 1B indeks listesiyle bütün batch satırlarına aynı seçim kalıbını uygular. Sınıf başına logit okumada satıra özel gather daha doğrudandır.
+# Tekrarlı yazmanın matematiği
+Scatter hedefe yazmayı, scatter_add hedefte toplamayı tarif eder. İki kaynak aynı hedefe giderse overwrite sonucu güvenilir bir toplam değildir. Gather gradyanı da tekrarlı okunan x konumuna katkıları toplar. Küçük örnekte çıktıyı sum edip x.grad vektörünü seçim sayılarıyla karşılaştır.
+? x=[[3,5,7],[11,13,17]], idx=[[2,2],[0,2]]. Gather, sonra zero’ya scatter_add sonucu?
+> Gather [[7,7],[11,17]]. Scatter [[0,0,14],[11,0,17]]. y.sum() türevinde x[0,2] iki kez sayılır.
+* Ortak indeks ile gather/index_select eşleştir, satır indeksleri farklı olunca ayır.
+* Döngü ile scatter_add referansı yaz. Boş, duplicate ve maksimum geçerli indeksi sına.
+* Gather skaler loss için gradient’i elle occurrence sayısıyla ve native ile eşleştir.
+= Tekrarlı indeks gradyanı ve hedef shape paritesi.
+^ Scatter overwrite hangi koşulda toplama ile aynı davranır?
+
+@ 4.4 uvagraph ndarray systemdata
+# Hedef indeksi ve özellik vektörü birlikte gider
+src ve dst uzunluk E, x shape [N,D]. x[src] her kenarın kaynak mesajını [E,D] çıkarır, index_add(0,dst,source,alpha=...) hedef satıra kaynak vektörü ekler. D’yi denklemde açık tut. F.embedding([B,T],weight[V,D]) satır okuması yapar ve [B,T,D] üretir. Yinelenen token kimlikleri aynı weight satırına türev biriktirir.
+# Reduction semantiğini kontrol et
+scatter_reduce reduce seçeneği sum, mean, amax ve diğer kuralları uygular. include_self=True ile hedefteki başlangıç değeri ortalama için de gözlem sayılabilir. İzole düğümün ortalamasını açık tanımla, derece sıfırken doğrudan bölme yapma. take_along_dim sıralama indekslerini aynı eksendeki bağlı değerlere taşır.
+? src=[0,1,1], dst=[2,2,0], x=[2,8,5]. Sum ve izolasyon 0 ile mean?
+> [8,0,10] ve [8,0,5]. Degree [1,0,2]. Başlangıç sıfırını sayan scatter mean’de orta dahil payda farklı çıkar.
+* Mesajları D=2 vektör yap ve döngü/index_add paritesi kur.
+* Sum ve mean’i self-loop, duplicate ve boş edge ile sına.
+* Embedding’de bir id’yi tekrarla ve weight.grad sırasını; take_along_dim ile argmax seçimini örnekle.
+= Degree, boş düğüm ve duplicate koşulları kabul ölçütlerini geçmeli.
+^ Edge ortalaması ile node ortalaması hangi grafikte ayrılır?
+
+@ 4.5 tensor torchstart ndarray
+# Birleştirme ve bölme sözleşmesi
+Cat mevcut dim’i uzatır, kalan boyutlar eş olmalı. Stack yeni eksen açar ve bütün girdiler aynı shape’te olmalı. Split sabit parça uzunluğu veya tam boyut listesiyle, chunk yaklaşık parça adediyle kullanılır. İstenen chunk sayısı ile gerçekte dönen parça sayısı her zaman aynı olmayabilir. QKV gibi eşit parçalarda toplam genişliği baştan doğrula.
+# Padding ve kopya maliyeti
+F.pad pad tuple’ını son eksenden okuyarak sağ ve solu eşler. Constant dolgu value kullanır; reflect ve replicate sınır kuralını değiştirir. Expand singleton ekseni stride=0 ile genişletir. Repeat gerçek kopya üretebilir. Expanded view içinde farklı konumlar aynı hücreyi gösterdiğinden yerinde yazma tehlikeli olabilir, saflığı clone ile sağla.
+? İki [2,3] matris için cat dim=1 ve stack dim=1. Son eksene (1,2) dolgu sonrası shape?
+> Cat [2,6]→[2,9]. Stack [2,2,3]→[2,2,6]. İkinci rota kaynak eksenini korur.
+* İki kaynağın feature ve label’larını cat/stack sözleşmesiyle birleştir; sentinellerle doğrula.
+* Expand ve repeat bellek pointer ve gradient birikimi tablosu çıkar.
+* Asimetrik pad ile 2D ve 3D eksen yönünü sına. Chunk ile dört parça istenen tekil durumları gözle.
+= Padding ve user-facing shape sözleşmesi açıkça test edilmeli.
+^ [B,T] ile [B,2T] arasında expand neden kullanılamaz?
