@@ -1,4 +1,4 @@
-@ 7.1 backprop autograd2
+@ 7.1 backprop autograd2 tr-backprop
 # İleri grafın geriye okunması
 Bir düğüm çıktısını fi=fi(girdiler) olarak düşün. Her giriş kenarı yerel türev taşır. Loss’ta 1’den başla, topolojik sıranın tersinde her çıktı türevini ilgili yerel türevle çarp. Bir tensor birden fazla child düğümde kullanılmışsa aynı leaf’e gelen katkılar toplanır. Küçük grafı draw et ve her kenarda forward değer ile backward katsayısını ayrı göster.
 # Aynı değeri iki yoldan kullan
@@ -11,7 +11,7 @@ z=2x+1, y=z²+3x. z dalından dy/dx 2z·2, doğrusal dal 3. x=3 olduğunda 28+3=
 = Forward, yerel türevler ve birikimli gradyan aynı graf üstünde doğrulanmalı.
 ^ İki dal boyunca aynı weight kullanımı neden grad’in iki contribution taşımasını gerektirir?
 
-@ 7.2 autograd torchstart
+@ 7.2 autograd torchstart tr-backprop
 # Leaf bir optimizasyon başlangıç noktasıdır
 requires_grad=True ile doğrudan yaratılan kayan tensor leaf olabilir. İşlem sonucu, örneğin u=2x, grafın iç düğümüdür ve grad_fn taşıyabilir. Backward gradient’i ara düğümde hesaplar ancak .grad tamponuna varsayılan olarak yalnız leaf’lerde biriktirir. u.retain_grad() bir gözlem yolu açar, u’yu yeni leaf yapmaz.
 # Yeni tensor’ün sahipliğini planla
@@ -37,7 +37,7 @@ optimizer.zero_grad(set_to_none=True) tamponu boşaltır. Bir parametre o adımd
 = Tampon, graph ve update durumunu adım adım gösteren kayıt.
 ^ create_graph=True hangi matematiksel sorguyu mümkün kılar?
 
-@ 7.4 mit-autodiff autograd2
+@ 7.4 mit-autodiff autograd2 tr-backprop
 # Jacobian’ı kurmadan çarpım
 f:Rⁿ→Rᵐ için J shape [m,n]. JVP(v)=Jv girdi yönünün çıktıya etkisi, VJP(u)=Jᵀu çıktı ağırlıklarının girdiye etkisi. JVP tek girdi yönüyle ileri duyarlılık, VJP tek loss ağırlığıyla geri duyarlılık bulur. Bir skaler loss geniş parametre kümesine göre türevlenecekse reverse yol tek çıktı seed’i ile işe yarar.
 # Çağrının input ve output sözleşmesi

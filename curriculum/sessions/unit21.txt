@@ -1,0 +1,64 @@
+@ 21.1 systems-rnn systemdata vision-rnn
+# Token, zaman ve özellik eksenleri
+Dizide [B,T] long token id, embedding sonrası [B,T,D]. Next-token x tokens[:-1], y tokens[1:]. Uzunluk L ise geçerli pair sayısı L−1. Pad’i önce yapıp sonra indis kaydırırsan uzunluğu ve EOS kurallarını tekrar doğrula. Bucket batching benzer uzunluklu kayıtları gruplayarak pad işini azaltabilir.
+# Geçerli token loss
+Model logits [B,T,V], target [B,T]. CE class axis V için flatten veya uygun transpose ile uygulanır. Padding id ignore_index veya bool maskenin valid sayısına göre çıkarılır. Perplexity exp(total NLL/valid count). Batch’lerin NLL mean’ini eşit ağırlıkla toplamak farklı token sayılarıyla yanlıştır.
+? Raw token kayıtları [1,4,9,2] ve [8,6]. İki input/target ve toplam kaç geçerli label?
+> Birincide x=[1,4,9], y=[4,9,2]. İkinci x=[8],y=[6]. 4 label. T=3’e pad’lenirse 2 pad label ignore olur.
+* Üç farklı uzunluk, boş ve tek token edge politikası ile collate yaz.
+* Target shift, lengths ve y maskesini çiz. Bir yanlış shift fixture’ını ele.
+* Pad oranı farklı iki batch’in token-weighted perplexity hesabını yap.
+= Geçerli label sayısı ve vocabulary shape testleri geçmeli.
+^ BOS ve EOS eklemek raw uzunluk ile geçerli model hedefi sayısını nasıl etkiler?
+
+@ 21.2 vision-rnn systems-rnn tr-rnn
+# Elman recurrence ve unroll
+h_t=tanh(Wᵢx_t+Wₕh_{t−1}+b). [B,D] input, [B,H] hidden. Bir timestep’te W ve b aynı, yalnız x ve h değişir. Time unbind ve sonuç stack ile [B,T,H]. Native RNN batch_first input ve output’u etkiler, final h_n [layers×dirs,B,H] kalır. Bir katman için T çağrısı hidden state bağımlılığı taşır.
+# Zaman boyunca gradyan
+Son loss h_T üzerinden daha erken state’lere, yerel recurrent Jacobian’ların çarpımıyla ulaşır. T büyüyünce norm sönüp taşabilir. Truncated BPTT chunk sınırında h.detach kullanır; değer ileri taşınır ama önceki chunk’a türev gitmez. Bağımsız örnekler arasında hidden state reset olmalı. Clipping uzun bağımlılığı kendiliğinden geri getirmez.
+? h=0, identity aktivasyon, ağırlık w=.5 ve x=[1,0,0]. Son state ile x gradyanı?
+> States [1,.5,.25]. Son h’ye göre dx [w²,w,1]=[.25,.5,1]. Son adımdan önce detach varsa ilk ikisi 0, son 1.
+* Tanh RNN cell’i native ağırlıklarla yaz; kare olmayan batch/time fixture’ında forward ve gradient.
+* Chunk 1,2 ve tam dizi ile hidden state değerleri ve h0 gradient’ini karşılaştır.
+* Sabit seed’li tiny next-char modelde gradient normlarını dizi uzunluğuna göre raporla.
+= İlk ve son timestep şekli, recurrent weight paylaşımı ve truncation testi.
+^ RNN parametre adedi niçin zaman uzunluğuna göre büyümez?
+
+@ 21.3 systems-rnn vision-rnn tr-rnn
+# LSTM’in dört kapısı
+i input, f forget, g candidate, o output. c=f·c_prev+i·g, h=o·tanh(c). PyTorch ağırlıkları i,f,g,o sıralı lineer projeksiyonlar. Gate’ler sigmoid, g tanh. c’nin taşıdığı bilgi h’nin o andaki görünürlüğüyle aynı değildir. forget yüksek, input düşük ise c önceki değere yakın kalabilir.
+# GRU’nun ayrık reset modeli
+GRU r,z,n gate’leriyle tek h state taşır. PyTorch referansında n=tanh(i_n+r·h_n), h'=(1−z)n+z h. Matris çarpımı öncesi reset uygulayan başka yazımlar genel olarak eşdeğer değildir. Native GRUCell ile parametre transferinde gate sırası ve bias’ı doğru eşleştir. Parametre budget aynı H için LSTM’de daha fazla.
+? LSTM c_prev=2,f=.75,i=.5,g=.4,o=.8. c ve h yaklaşık?
+> c=1.5+.2=1.7. h=.8 tanh(1.7)≈.748. o hücreyi değiştirmeden dışa açılan uçtur.
+* LSTM ve GRU cell’i tensor işlemleriyle yaz, native output/gradient testleri.
+* Sabit gate’lerle memory retention ve reset davranışını elle ve kodla kıyasla.
+* Benzer optimizer budget ile eğitim süresi, NLL ve state byte raporu hazırla.
+= Native gate sırası, hidden/cell shape ve seed’li benchmark raporu.
+^ GRU update z≈1 olduğunda yeni candidate neden az etkili?
+
+@ 21.4 systems-rnn torchstart
+# Packed state temsili
+pack_padded_sequence input ve CPU lengths ile zaman başına aktif örnekleri birleştirir. enforce_sorted=False kullanıcı sırasız input ile çalışır, iç sıralamayı üretir. lengths>0 olmalı. pad_packed_sequence dense T’yi geri kurar, total_length ile sabit hedefe kadar pad edebilir. Hâlâ loss maskesi sözleşmesi gerekir.
+# Son hidden ve çift yön
+Unidirectional uygun last valid index lengths−1. Bidirectional h_n [layers×directions,B,H] ve iki son yön ayrı. Output’un en son zamanı reverse final state ile aynı konum değildir; reverse ilk zaman gibi farklı semantik. Causal target geleceği gizlemeli, iki yönlü ağ next-token değerlendirmesinde gelecek bilgisi kullanır.
+? Lengths [4,2,1]. Packed batch_sizes ve data örnek sayısı?
+> [3,2,1,1], toplam 7 aktif zaman kaydı. Dense T=4 ile 12 slot, 5 pad.
+* 3 farklı lengths ve unsorted input ile pack/unpack paritesi yaz.
+* Last valid state’i indexing ve native h_n ile kıyasla; zero-length politikası ekle.
+* Bidirectional backward state’i index ile gözle, causal next-token testte suffix değiştir.
+= Sıra restore, valid count ve h_n axis contract.
+^ Packed sequence ile padded loss arasındaki fark neden yalnız hız değildir?
+
+@ 21.5 convnotes systems-rnn vision-rnn
+# Geleceği kapatan konvolüsyon
+Causal conv stride=1 için sol padding dilation·(k−1), sağ pad 0. [B,T,C]→[B,C,T] düzeni PyTorch Conv1d’ye uygun. t offset penceresinde yalnız geçerli geçmiş ve t görülür. Next-step hedefin ayrıca bir zaman kaydırması vardır. Symmetric padding shape’i korurken ileriki time’ı açabilir.
+# Zaman tabanlı benchmark
+TCN tüm hazır girişleri paralel işler, RNN state sırası gerektirir. TCN streaming yerel geçmiş buffer’larını katman başına taşır, RNN recurrent state taşır. Full sequence throughput, tek adım latency ve persistent state belleklerini ayrı ölç. Dilation daha geniş alan sağlar, tüm geçmişi teorik olarak eş yoğunlukta kullanmaz.
+? k=3, dilations [1,2,4], stride=1. Receptive field ve layer başına sol pad?
+> R=1+2(1+2+4)=15. Sol pad [2,4,8]. Stack çıkışında y_t son 15 input konumundan etkilenebilir.
+* Causal Conv1d yaz ve suffix’te değişiklik yaptıktan sonra prefix invariance testi.
+* Dilation stack impulse ile receptive field haritası çıkar.
+* Aynı sequence verisiyle RNN ve TCN için full batch ile streaming maliyetini kıyasla.
+= Future leakage testi, shape ve teorik/ölçülen latency raporu.
+^ Sol padding’i bir adım eksik bırakırsan x_t ile y_t hizası nasıl değişir?

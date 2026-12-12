@@ -1,0 +1,64 @@
+@ 24.1 uvassm s4-code
+# Sürekli durum denklemi
+dh/dt=Ah+Bu ve y=Ch+Du. A iç sistem evrimini, B input’un state’e girmesini, C state okumasını, D doğrudan skip’i kontrol eder. Örnekleme aralığı Δ’de u sabit kabul edilirse Abar=e^(ΔA). Bbar=∫₀^Δ e^(sA)B ds. Diyagonal skaler A için expm1(ΔA)/A kullanılır. A=0 limitinde ΔB.
+# Ayrık recurrence ve impulse
+h_t=Abar h_{t−1}+Bbar u_t, y_t=C h_t+D u_t. Sabit A,B,C, h0=0 ve uygun nedensellikte, impulse response convolution çekirdeği oluşturur. Negatif a ile Abar (0,1) ve decay. Kararlılık koşulu tek moddan matris spektral radius’a genellenir. C state’i değiştirmez, yalnız o anda okur.
+? a=−1, B=C=1, D=0, Δ=ln2. İlk iki impulse state?
+> Abar=.5, Bbar=(.5−1)/(−1)=.5. h0=0, u1=1→h1=.5, u2=0→h2=.25.
+* Bir hızlı, bir yavaş diyagonal mod için impulse ve step yanıtı çiz.
+* a=0 ve yakınındaki expm1 ile naif formülü ve float precision’ı karşılaştır.
+* Sabit LTI recurrence ve impulse convolution eşdeğerliğini kısa sequence ile test et.
+= Discretization parametreleri, impulse ve başlangıç durumu açık.
+^ Δ değişince aynı sürekli A için ayrık sönüm hızı neden değişir?
+
+@ 24.2 mit-scan uvassm
+# Affine dönüşümlerin bileşimi
+F(h)=a h+b, G(h)=c h+d ise G∘F=(ca,cb+d). Identity (1,0). Üç dönüşümde parantezi taşıyabilirsin çünkü composition associative. Sıralamayı değiştiremezsin çünkü affine bileşim generally commutative değil. Prefix scan her timestep’e kadar bileşimi üretir ve h0’a uygular. Dense matris sırasını ayrıca test et.
+# Paralellik ve roundoff
+Doubling uzaklık 1,2,4… ile eski snapshot’lardan çiftleri birleştirir. O(log T) bağımlılık derinliği, düz doubling O(T log T) iş; work-efficient scan O(T) iş hedefler. Float’ta parantez değişince yuvarlama değişebilir. Output ve gradient’i serial referansla double ve toleranslı düşük dtype şeklinde sına.
+? F=(2,1), G=(.5,3), H=(1,−2). G∘F, H∘G∘F ve h0=2 sonucu?
+> G∘F=(1,3.5). H∘(G∘F)=(1,1.5). h0=2 iken 3.5. G/F takası başka sabit terim verir.
+* Serial ve doubling prefix yaz. T=1,3,7,16 için parite ve gradient testi.
+* Sıralamayı ters çevirip noncommutative örneği göster. A=0 id olmayan örnek ekle.
+* T arttığında span, forward süre ve peak memory kıyasla.
+= State tüm timesteplerde eşleşir; roundoff ve algoritma iş sayısı raporda.
+^ Önceki a değerini güncelledikten sonra b bileşiminde kullanmak neden scan’i bozar?
+
+@ 24.3 uvassm mamba-code s4-code
+# Seçici yazma ve okuma
+Zamanla değişmeyen SSM’de A,B,C shared. Selective SSM token’dan Δ_t,B_t,C_t üretir. Diyagonal A için a_t=exp(Δ_t A), input’tan gelen b_t de token’a bağlı. Δ küçükse a≈1, mevcut state saklanabilir. C_t okuma katsayısı o token için aynı state’in farklı birleşimini alır. Referans içinde ΔB giriş kuralı tam ZOH ile aynı olmayabilir.
+# Mamba tarzı öğretici blok
+Input projection ve kısa causal depthwise conv, SiLU, selective parametreler, scan ve gate, output projection ve residual. A’yı negatif, delta’yı pozitif parametrize etmek sönüm isteğine yardımcı olur. Kernel optimize edilmemiş saf recurrence pedagojik referanstır. Full/stream chunk parity, sequence cache state ve heldout uzunluk performansını ayrı ölç.
+? A=−1, Δ=0 veya ln2 ile decay? h_prev=2, u=0?
+> Δ=0 decay 1, state 2 korunur. Δ=ln2 decay .5, state 1’e gider. u=0 olduğundan giriş katkısı yok.
+* Üç timestep’li selective block üzerinde Δ,B,C yollarının ara değerlerini çiz.
+* Sıfır input ve işaretli copy task ölçekleriyle chunk/serial parity ve causality testleri.
+* 24. ünite deneyinde SSM ve causal attention’ı aynı train length/split ile extrapolation kıyası yap.
+= Δ, durum vektörü, output ve son cache state doğrulanmalı. Resmî kernel süreleri ayrı.
+^ Δ artınca yazma ve unutma niçin aynı yönde değişmeyebilir?
+
+@ 24.4 uvagraph graphnyu tr-gcn
+# Kaynak ve hedef yönü
+Edge index [2,E] içinde src,dst, x [N,D]. Message m_uv=φ(x_u,x_v,e_uv); aggregate v için gelen mesajlar, update ψ(x_v,agg_v). Sum ve mean edge order’a göre permutation invariant, mean derece gerektirir. Directionless grafın iki yönlü kenarlarını açık ekle. İzole düğümde zero aggregate ve self-state kararı ver.
+# Düğüm yeniden adlandırma
+Düğümleri bir permütasyonla yeniden sırala ve edge_index’i yeni id’lere göre eşleştir. Aynı model çıkışları aynı permütasyonu izlemeli; node prediction equivariant. Global graph mean ise graf içinde sıra bağımsız invariant olabilir. Duplicate edge ve self-loop mesaj sayısını değiştirebilir, coalesce politikasını açık ver.
+? x=[2,4,8], edges 0→1 ve 2→1, sonra 0→1 duplicate. Sum, mean?
+> İlk sum 10, mean 5. Duplicate mesaj 2 ekler: sum12, mean4. İzole 0 ve 2 için 0 politika.
+* Döngü ve index_add ile message passing paritesini D=2 ve boş edge üzerinde sına.
+* Düğüm ve edge permütasyon deneyleriyle equivariance/invariance ayır.
+* Self loop ve duplicate coalescing seçeneklerinin değişimi graf ve degree tablosunda.
+= Edge yönü, degree normalization ve gradient testi geçmeli.
+^ Düğüm sırasını değiştirip edge id’leri sabit bırakırsan hangi graph’ı çalıştırırsın?
+
+@ 24.5 uvagraph graphnyu tr-gcn
+# GCN ve GAT normalizasyonu
+GCN Atilde=A+I, Dtilde derece, H'=Dtilde^(−1/2) Atilde Dtilde^(−1/2) XW. Edge ü→v katsayısı iki dereceye göre belirlenir. GAT z_i=W x_i üzerinden source/dest skorları hesaplar, LeakyReLU ve destination başına softmax ile mesajları ağırlıklandırır. İzole node için self-loop politikası önemlidir.
+# Graph batching ve split
+Ayrık grafı batch’e katınca kenar id’lerine önceki toplam düğüm ofseti ekle. Node→graph batch_id, graph-level pooling için kullanılır. Cora transductive setting’de tüm connectivity görülebilir, eğitim loss’unda yalnız train mask label. Validation seçim, test final. Dense adjacency yalnız küçük fixture referansı için tutulur, büyükte sparse edge list tercih.
+? 0–1–2 zinciri self-loop ile derece [2,3,2]. Orta düğüm GCN self ve sol kaynak katsayısı? İkinci grafın ilk kenarı 0→1 nasıl taşınır?
+> Self 1/3, sol 1/√6. İlk graf 3 node ise yeni edge 3→4. İki uç aynı graph_id’ye ait olmalı.
+* GCN sparse mesajını dense norm adjacency ile test et. GAT softmax’ta her dst toplamı 1.
+* İki ayrık graf batch’ini tek tek computation referansı ile kıyasla.
+* Cora veya sentetik fixture’da valid split kesişimi ve node loss maskesini doğrula, modeli karşılaştır.
+= Dense/sparse paritesi, graph offset invariant ve train/val/test ayrıklığı.
+^ GAT’te bütün kenarlar üzerinde tek softmax normalizasyonu neden yanlış aggregation üretir?

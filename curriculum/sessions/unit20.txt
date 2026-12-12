@@ -1,0 +1,64 @@
+@ 20.1 augmentation d2l-aug
+# Kaynak koordinatından yeni piksele
+Interpolate size=(Hout,Wout) veya scale_factor ile hedefi seçer. Nearest tek kaynak piksel, bilinear komşuların ağırlıklı toplamı. align_corners=True uçları piksel merkezleriyle, False dış kenarlarla hizalar. antialias desteklenen downsample modlarında yüksek frekans aliasing’i azaltabilir. grid_sample grid’i normalize x,y koordinat sırasıyla alır, input eksenleri H,W.
+# Birlikte dönüşen veri türleri
+Görüntü ve hedef maske aynı flip, crop, resize parametrelerine tabi olmalı. Maske integer sınıflarını nearest ile koru. Bbox koordinatları geometri dönüşümünden ayrı hesaplanır. Grid’de sınır dışında zeros, border veya reflection kuralını seç. Bir landmark ve sınıf id’li çizgi ile dönüşüm hizasını elle doğrula.
+? W=2 ve align_corners=True iken normalized x=.5 fiziksel x? [0,1] sütun değerinde bilinear?
+> x=(.5+1)(2−1)/2=.75. Enterpolasyon .25×0+.75×1=.75. align_corners=False aynı girişte 1.0 olur.
+* 2×2 gradient görüntü oluştur, grid coordinate ve bilinear alanı elle hesapla.
+* Maskeli görüntü resize’da nearest ve yanlış bilinear sonuçlarının label kümesini test et.
+* Aynı crop ve flip sonrası bbox ve sentinel’i compare et.
+= Koordinat sözleşmesi açık, maske yeni sınıf değeri üretmez.
+^ normalize grid’in son boyutunda x,y ters verilirse hangi test bunu yakalar?
+
+@ 20.2 convnotes d2l-up
+# Transposed convolution bir adjoint
+Çıktı grid’ine her input, kernel’i bir başlangıç ofsetine koyarak katkı verir. Birkaç patch aynı piksele düşerse toplanır. Matris temsili A ile conv, Aᵀ ile transpose. A tam terslenebilir olmayabilir. Output uzunluğu (I−1)s−2p+d(k−1)+output_padding+1. Output_padding çıktı boyu seçeneklerinden birini belirler, yeni öğrenilen ağırlık eklemez.
+# Decoder hizası
+Skip H,W tek sayılarda scale_factor=2 ile off-by-one doğabilir. ConvTranspose2d output_size veya interpolate(size=skip.shape[-2:]) kullan. Kernel ve stride örtüşmesi eşit değilse uniform input bile checkerboard deseni üretebilir. Resize+conv seçeneği ve transpose seçeneklerini sabit ve impulse input ile kıyasla. Dtype ve output_padding raporlanmalı.
+? I=3,k=3,s=2,p=1,d=1. Output_padding 0 ve 1 için boy?
+> (3−1)×2−2+2+op+1=5+op. 5 veya 6. Shape seçimi eski 5 veya 6 input’u kendiliğinden geri kurmaz.
+* Küçük 1D convolution matrix’ini elle yazıp transpose’u native ile karşılaştır.
+* Birler fixture’ında kernel 2 ve 3, stride2 overlap haritası çiz.
+* Tek/çift H,W için decoder ile skip hizasının testini yaz.
+= Output geometrisi, parite ve checkerboard gözlemi birlikte.
+^ Decoder inşa ederken neden output_padding’i interpolation ayarı gibi düşünmemeliyiz?
+
+@ 20.3 convnotes uvares seg
+# U-Net’in yüksek çözünürlüklü yolu
+Encoder her seviyede context artırır ve H,W’yi düşürür. Up decoder’ı skip çözünürlüğüne getir, kanal ekseninde concat ile sığ detayları yeniden bağla. İki dal H,W aynı olsa da kanal sayıları farklı olabilir. Sonraki convolution Cin toplam kanal olur. Encoder skip’lerini downsample’dan önce sakla, decoder’da ters sıra ile kullan.
+# Top-down piramit
+FPN’nin lateral 1×1 projeksiyonu iki kaynak feature’ı aynı kanal sayısına getirebilir. Top-down upsample ve lateral sum sonucunda ölçekler boyunca ayrı feature çıktıları kalır. Concat kanalları büyütür ve karışımı sonraki katmana bırakır; sum aynı shape gerektirir. Bir segmentation modelinde küçük nesne, ince sınır ve boş maske gibi bozulmaları ayrı ölç.
+? x=[2,8,3,5], skip=[2,4,7,11]. U-Net cat ve FPN 4 kanala project sonucu?
+> Up=[2,8,7,11]. Cat=[2,12,7,11]. FPN iki dalı 4 kanala eşleyince sum=[2,4,7,11].
+* 2 seviyeli U-Net decoder’ını tek/çift şekille sına.
+* Content sentinel ile cat ve sum’daki kanal kökenini göster.
+* Bir sentetik şekil maskesi üzerinde skip kapalı/açık kıyas; aynı seed ve adım bütçesiyle foreground IoU.
+= Skip level, shape ve değer paritesi doğru.
+^ Concatenation ile toplama aynı H/W’de çalışsa da hangi parametre bütçesini değiştirir?
+
+@ 20.4 convnotes d2l-box
+# Sürekli kutu geometrisi
+xyxy kutuda sol üst (x1,y1) ve sağ alt (x2,y2) sınırları. Alan max(0,x2−x1)×max(0,y2−y1). IoU kesişim / (alanA+alanB−kesişim). Kesişim alt sınırları max, üst min. xywh koordinatını önce xyxy’ye dönüştür. Input resize veya crop sonrası box’ları aynı dönüşümle hizala, negatif alanı reddet.
+# NMS ve değerlendirme kararları
+Skora göre azalan bir sıra kur, ilk kutuyu tut, kalanlardan IoU>threshold olan düşük skorluları bastır, devam et. Sınıf başına NMS farklı nesne türlerinin gereksiz engellenmesini önler. Skor tie durumları backend farklı verebilir. NMS threshold model output filtresi, AP hesaplamasındaki IoU matching threshold değerlendirme kuralıdır.
+? [0,0,2,2] ve [1,0,3,2] IoU. İlk skor yüksek, NMS tau=.3 ve .4?
+> Kesişim 2, birleşim 6, IoU≈.333. .3’te ikinci bastırılır. .4’te ikisi tutulur.
+* IoU box pair ve NxM matris referansı yaz, non-overlap ve identical fixture ekle.
+* Sabit skorlu üç kutuyla greedy NMS elle ve native karşılaştır.
+* Class-agnostic ve class-aware NMS sonuç sayılarına bak. AP matching eşiğini ayrı işaretle.
+= Kutu açılımı, IoU ve skor sırası tek tabloyla test edilmeli.
+^ Sınırda x2-x1 hesabına +1 koymak hangi koordinat varsayımında doğru olabilir?
+
+@ 20.5 b-loss classification seg
+# Pixel loss için doğru hedef tipleri
+Binary segmentation logits [N,1,H,W], BCEWithLogits için eş shape float hedef. Multi-class logits [N,C,H,W] ve long [N,H,W] target CE’ye gider. Masked/ignore_index için loss ve confusion hesapları aynı valid seti kullanmalı. Soft Dice olasılıklarla eğitilir; hard Dice ve IoU threshold veya argmax sonrası sonuçtan raporlanır.
+# Confusion ve boş sınıf politikası
+IoU=TP/(TP+FP+FN), Dice=2TP/(2TP+FP+FN). mIoU sınıf IoU’larının açık agregasyonu. Hiç pozitif ve hiç tahmin kalmazsa union 0, sınıfı hariç bırakma veya belirli değer verme kararını raporla. Pixel accuracy background baskın olduğunda yanıltıcı olabilir. Boundary ve küçük foreground özel fixture gerektirir.
+? TP=4,FP=2,FN=2,TN=12. Accuracy, foreground IoU ve Dice?
+> Accuracy (4+12)/20=.8. IoU=4/8=.5. Dice=8/12≈.667. Üçü farklı soruya cevap verir.
+* Bir maskeli mini batch oluştur, confusion ve class IoU’yu elle ve torch ile hesapla.
+* BCE, CE ve soft Dice loss’unun target shape ve gradient koşullarını doğrula.
+* Threshold .3,.5,.8 ve tamamen boş foreground fixture ile metrikleri kıyasla.
+= Training loss ve hard metric ayrı, ignore ve boş sınıf politikası tutarlı.
+^ Her pikseli background tahmin eden sistem nasıl yüksek accuracy ve 0 foreground IoU alabilir?

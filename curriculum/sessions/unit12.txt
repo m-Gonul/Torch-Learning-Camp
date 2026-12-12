@@ -24,7 +24,7 @@ Momentum geçmiş yönü taşır, adaptif optimizer ayrıca gradient kareleriyle
 = Tampon ve yön ayrı alanlarda; Nesterov için geçerli dampening ayarı.
 ^ Tampon kopyalanmazsa aynı w’den başlayan iki koşu neden ayrılır?
 
-@ 12.3 uvaopt optimtest numeric
+@ 12.3 uvaopt optimtest numeric tr-optim
 # İki EMA ve ilk adım düzeltmesi
 Adam m=β₁m+(1−β₁)g ve v=β₂v+(1−β₂)g² tutar. İlk t adım m ve v sıfırdan başladığı için (1−β^t) ile düzeltilir. w←w−η m̂/(√v̂+ε). RMSprop kare EMA ile ölçekler, tipik sürüm aynı bias correction’ı uygulamaz. Eps’in karekök içi veya dışı yerleşimi pariteyi değiştirir.
 # Decay ve state belleği

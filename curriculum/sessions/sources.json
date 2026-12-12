@@ -478,5 +478,69 @@
     "focus": "S4 kaynakları, kernel ve sequence model implementasyonu.",
     "url": "https://github.com/state-spaces/s4/blob/e757cef57d89e448c413de7325ed5601aceaac13/README.md",
     "university": false
+  },
+  "vision-rnn": {
+    "institution": "Stanford Üniversitesi",
+    "course": "CS231n · Deep Learning for Computer Vision",
+    "section": "Recurrent Neural Networks",
+    "focus": "RNN unroll, karakter dil modeli, BPTT ve LSTM.",
+    "url": "https://github.com/cs231n/cs231n.github.io/blob/8ec57ccfc32379ae4b37c45de949af359673f92f/rnn.md",
+    "university": true
+  },
+  "vision-transformer": {
+    "institution": "Stanford Üniversitesi",
+    "course": "CS231n · Deep Learning for Computer Vision",
+    "section": "Transformers",
+    "focus": "Encoder-decoder, multi-head shape’leri, LayerNorm ve MLP.",
+    "url": "https://github.com/cs231n/cs231n.github.io/blob/8ec57ccfc32379ae4b37c45de949af359673f92f/transformers.md",
+    "university": true
+  },
+  "mamba-code": {
+    "institution": "Mamba araştırma ekibi",
+    "course": "Mamba · araştırma uygulaması",
+    "section": "Selective SSM ve Mamba bloğu",
+    "focus": "Input projection, causal convolution, token-dependent Δ/B/C ve selective scan.",
+    "url": "https://github.com/state-spaces/mamba/blob/e9594ce1c732d97440f0332fdc43170a2294dbfa/mamba_ssm/modules/mamba_simple.py",
+    "university": false
+  },
+  "tr-backprop": {
+    "institution": "New York Üniversitesi",
+    "course": "Deep Learning SP 2020",
+    "section": "Hafta 2 · Gradyan hesabı ve geri yayılım (Türkçe)",
+    "focus": "İleri graf, yerel Jacobian ve geri yayılımın görsel türetimi.",
+    "url": "https://github.com/Atcold/NYU-DLSP20/blob/3049c83260ba05700e2ab9b7ed13cdbe5ddba0fd/docs/tr/week02/02-2.md",
+    "university": true
+  },
+  "tr-conv": {
+    "institution": "New York Üniversitesi",
+    "course": "Deep Learning SP 2020",
+    "section": "Hafta 5 · Evrişim ve otomatik türev (Türkçe)",
+    "focus": "PyTorch evrişim, shape, gradyan birikimi ve özel modül örnekleri.",
+    "url": "https://github.com/Atcold/NYU-DLSP20/blob/3049c83260ba05700e2ab9b7ed13cdbe5ddba0fd/docs/tr/week05/05-3.md",
+    "university": true
+  },
+  "tr-optim": {
+    "institution": "New York Üniversitesi",
+    "course": "Deep Learning SP 2020",
+    "section": "Hafta 5 · Optimizasyon yöntemleri 2 (Türkçe)",
+    "focus": "RMSprop ve Adam momentleri ile uygulama ayrıntıları.",
+    "url": "https://github.com/Atcold/NYU-DLSP20/blob/3049c83260ba05700e2ab9b7ed13cdbe5ddba0fd/docs/tr/week05/05-2.md",
+    "university": true
+  },
+  "tr-rnn": {
+    "institution": "New York Üniversitesi",
+    "course": "Deep Learning SP 2020",
+    "section": "Hafta 6 · RNN, GRU, LSTM ve dikkat (Türkçe)",
+    "focus": "Gate’ler, dizi modelleri ve attention ile bağlam.",
+    "url": "https://github.com/Atcold/NYU-DLSP20/blob/3049c83260ba05700e2ab9b7ed13cdbe5ddba0fd/docs/tr/week06/06-2.md",
+    "university": true
+  },
+  "tr-gcn": {
+    "institution": "New York Üniversitesi",
+    "course": "Deep Learning SP 2020",
+    "section": "Hafta 13 · Çizge evrişimsel ağ (Türkçe)",
+    "focus": "Komşu mesajları, gated graph ConvNet ve graf sınıflandırma.",
+    "url": "https://github.com/Atcold/NYU-DLSP20/blob/3049c83260ba05700e2ab9b7ed13cdbe5ddba0fd/docs/tr/week13/13-3.md",
+    "university": true
   }
 }

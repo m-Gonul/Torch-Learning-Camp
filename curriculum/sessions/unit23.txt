@@ -1,0 +1,64 @@
+@ 23.1 uvatrans transformerhw attnnotes
+# Konum bilgisinin girdi ve skor yolları
+Maskesiz ve pozisyon bilgisi olmayan self-attention token permütasyonuna equivariant, yani yeniden sıralama çıktı sırasını aynı biçimde değiştirir. Learned tablo pos[0:max_len] vektörlerini embedding’e ekler. Sinusoidal her çift için sin ve cos farklı frekansta tanımlar. RoPE Q ve K’nın son feature eksenini çiftler halinde döndürür. Aynı dönüşümle kaydırılan iki pozisyonda dot product göreli açı farkını taşır.
+# Uzun bağlam ve ALiBi
+ALiBi head başına pozitif slope ile causal score’a −slope·(i−j) ekler. V’yi değiştirmez. Learned tablo eğitim maksimum sınırına bağlı olabilir; sinusoidal veya RoPE matematiksel olarak daha uzun pos üretebilir fakat öğrenme genellenmesi garanti değil. Cache decode pos id mutlak past+new konumunda başlamalı. Padding/BOS/EOS convention’ı sabit tut.
+? 2D q=k=(1,0), RoPE frekansı θ=π/2. Q pos2, K pos1. Dot? İkisine +4 ofset?
+> Q dönüşü π ile (−1,0), K π/2 ile (0,1), dot 0. +4 ikisine 2π ekler, aynı. Genel eşitlik cos((i−j)θ).
+* 2D döndürmeyi elle ve Torch ile kur; pozisyon farkı ve K/Q normu invariant testleri.
+* Learned/sinusoidal/ALiBi için input veya score etkisini aynı 3 token ile karşılaştır.
+* Cached RoPE pozisyon sıfırlama hatasını full-prefix logits paritesinde yakala.
+= Pozisyon id, dönüşüm konumu, uzun sequence ölçümü ve cache paritesi.
+^ RoPE’de V’yi de dönüştürmek niçin standart QK benzerliğiyle aynı çözüm olmaz?
+
+@ 23.2 vision-transformer uvatrans systems-transformer
+# Encoder, decoder-only ve encoder-decoder
+Encoder token ve pozisyon temsilinden iki yönlü self-attention, FFN, norm ve residual ile bellek üretir. Decoder-only causal self-attention ile next token tahmin eder. Encoder-decoder’da target causal self-attention ardından Q=decoder,K/V=encoder cross-attention. Her alt katman çıkışı residual için aynı D model dimension’a döner.
+# Maskelerin görevini ayır
+Encoder source pad mask ve decoder cross source pad aynı key dizisini korur. Decoder self causal mask target’ın gelecek tokenlarını kapatır. LM logits [B,L,V], loss target [B,L] long. FFN her token’da aynı ağırlıkları paylaşır; attention tokenları karşılıklı bağlar. Katmanları ModuleList ile kaydet ve forward çağrı sırasını açık yaz.
+? Source uzunluk 5, target prefix 3 ve H=2. Encoder self, target self, cross score shape’leri?
+> [B,2,5,5], [B,2,3,3], [B,2,3,5]. Causal üçgen yalnız target self için bu düzende gerekli.
+* Üç attention çağrısını farklı Lq,Lk shape ile tek fixture’da kur.
+* Encoder pad hücresini ve decoder suffix’i bağımsız değiştirip beklenen invariance’ları sına.
+* Tek block’tan stack’e geç, parametre kaydını ve logits shape’ini test et.
+= Model yolu, maskesi ve source/target axes birbirinden ayrılmalı.
+^ Cross-attention’da kaynak ve hedef uzunluğu eş değilken hangi shape testleri bug yakalar?
+
+@ 23.3 vision-transformer uvatrans transformerhw
+# Norm sırası residual türevi
+Pre-norm x+F(N(x)) kimlik yolu x’i normdan geçirmez. Post-norm N(x+F(x)) toplamın üzerindeki Jacobian’dan geçirir. LayerNorm son D’nin ortalama ve varyansını, RMSNorm kare ortalamayı kullanır. Eps sayısal emniyet. Pre-norm stack sonunda final norm yaygın. Residual, FFN ve attention ayrı alt blok ve ayrı norm taşıyabilir.
+# Gated FFN parametre hesabı
+Normal FFN D→Dff→D iki ağırlık, GELU doğrusal olmayan ara katman. SwiGLU value a=W_ax, gate g=W_gx, out W_down(a·SiLU(g)). Dff aynıysa parametre 2D·Dff yerine 3D·Dff, bias hariç. Model kıyaslama bütçesini eşlemek için Dff azaltılabilir. Gradient stabilitesi ile son skor birbirine indirgenmez.
+? D=32, Dff=128. GELU FFN ve SwiGLU weight count?
+> 2×32×128=8192, 3×32×128=12288. Benzer budget için gated genişliğini yaklaşık 2/3 ölçekle.
+* Pre ve post eş ağırlıklarla forward/gradient decomposition çıkar.
+* GELU ve SwiGLU bloklarını aynı D ve yaklaşık aynı parametre sayısı ile test et.
+* Derinlik arttığında ilk/son layer gradient normu, seed ve init sabit.
+= Norm konumu, parametre sayısı ve gradient farkı gözlenmeli.
+^ Post-norm y=Norm(x+F(x)) neden sıradan identity gradient’iyle aynı değildir?
+
+@ 23.4 uvavision convnotes
+# Patch token ve position tablosu
+[N,C,H,W] resim P×P grid’e ayrılır. P×P·C patch vektörü D boyutuna ortak projeksiyonla gider. Conv2d(kernel=P,stride=P) ve unfold+linear aynı weight düzeniyle eşleşebilir. Çıktı reshape/transpose ile [N,Npatch,D]. CLS eklenirse toplam token Npatch+1 ve position table’da her biri ayrı.
+# Çözünürlük ve tutarlı ölçüm
+H veya W P’ye bölünmezse crop/pad politika seç. Checkpoint pozisyon tablosunu yeni çözünürlüğe taşıyorsan CLS satırını ayır, patch position grid’ini 2D interpolate et. P yarıya düşünce patch sayısı yaklaşık 4 kat, naif attention score boyutu 16 kat artar. CIFAR-10 küçük örnek ile modeli çalıştırırken image preprocessing ve test split ayrı.
+? 32×32 RGB, P=4,D=32, CLS var. Patch vector boyu, token sayısı, tek head score hücre sayısı?
+> Patch 3×4×4=48. 8×8+1=65 token. 65²=4225.
+* Conv2d patchification ile unfold+linear output ve gradient eşlemesi.
+* P=4 ve 8 ile token sayısı/parametre/peak memory ölçüsü çıkar.
+* CLS position ve 2D grid reshape doğrulaması için sentinel token yer değiştirme testi.
+= Token count, score byte modeli ve patch parity.
+^ Patch projection ağırlığı kernel tekrarına neden uygundur?
+
+@ 23.5 infer transformerhw uvatrans
+# Prefill ve decode ayrı iş yükü
+Prefill prompt’un bütün Q/K/V’sini hesaplar ve K/V’yi katman başına saklar. Bir yeni token decode’da sadece yeni k,v ve q çıkarır; q geçmiş ve kendi cache key’ine bakar. Birden fazla yeni query varsa j≤past+i izin maskesi. RoPE veya position id aynı past ofsetine bağlı. Torch.cat ile büyüyen referans cache veri kopyalayabilir, ölçümü gerçek implementation’a bağla.
+# Örnekleme ve durdurma
+Greedy argmax, temperature logits/T, top-k yüksek k, top-p kümülatif olasılığı p’ye ulaşan en küçük küme. Top-p’de eşiği geçen ilk token dahil. Filtre sonrası yeniden normalize ve generator seed ile reproducible sampling. EOS, sınır, repetition gibi durma ve model davranış parametrelerini ayrı düşün. Cache parity dropout=0 ile logits üzerinden doğrulanır.
+? Past=5, chunk=3, i=1 sorgusu hangi key’lere bakar? Query offset?
+> Query konumu 6, key0..6 dahil. Hedef key7 daha sonra. Chunk’ın ikinci satırı mutlak past+1.
+* Full-prefix ve KV cache logits parity testini prefill, single ve chunk için yaz.
+* Greedy, top-k, top-p eşiğiyle örneklenen support setini elle ve kodla karşılaştır.
+* 23. ünite deneyini çalıştır. Prefill latency, decode tokens/s ve cache byte ayrı raporla.
+= Aynı prompt’ta prefix invariance, dropout kapalı logits toleransı ve sampling seed.
+^ KV cache’nin bellek maliyetini azaltan head azaltımı compute’ı neden aynı oranda azaltmayabilir?

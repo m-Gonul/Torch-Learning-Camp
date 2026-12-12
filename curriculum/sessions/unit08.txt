@@ -1,4 +1,4 @@
-@ 8.1 mit-autodiff backprop d2l-la
+@ 8.1 mit-autodiff backprop d2l-la tr-backprop
 # Birinci ve ikinci değişim
 Skaler f için ∇f girdi eksenlerine ait bir vektördür. H=∇²f her gradient bileşenini aynı girdi vektörüne göre türetir. Vektör f için Jacobian satırları çıktıların gradyanlarıdır. Pürüzsüz ikinci türevlerle Hessian çapraz eksenlerde simetrik olabilir. Küçük xy terimli polinom, çapraz türevlerin gerçekten hesaplandığını doğrulayan iyi bir fixture’dır.
 # Eğrilik yönünü ayrı ölç
@@ -24,7 +24,7 @@ jacfwd ve jacrev fun ile argnums seçimlerini alır. Fonksiyonun state’i her �
 = Aynı f için numerik parite ve girdi/çıktı boyu açık raporlanmalı.
 ^ Tek bir çıkışın gradient’i için neden tüm Jacobian gereksiz olabilir?
 
-@ 8.3 autograd2 backprop
+@ 8.3 autograd2 backprop tr-conv
 # İleri ve geri operatörün sözleşmesi
 Custom autograd.Function içinde forward ve backward statik tanımlanır. apply çağrısı graph node yaratır. ctx.save_for_backward backward’ın kullanacağı tensor’leri kaydeder; şekil veya flag gibi sayı ve metadata ctx alanında tutulabilir. Backward aldığı upstream gradient’i yerel türevle zincirler. Her forward argümanı için gradient veya desteklenmiyorsa None döndürür.
 # Broadcasting ile local gradient şekli

@@ -401,7 +401,7 @@ const sessionPlan = [
   ["10–45 dk", "Ders notunu ve çözümü incele", "ders-notu"],
   ["45–70 dk", "Etkileşimli örneği çalıştır", "anlatim"],
   ["70–108 dk", "Laboratuvar görevlerini çöz", "atolye"],
-  ["108–120 dk", "Son soruyu ve ustalık sınamasını çöz", "sinama"],
+  ["108–120 dk", "Son soruyu ve ustalık sınamasını çöz", "oturum-sonu"],
 ];
 
 function sessionReading(key) {
@@ -431,7 +431,6 @@ function sessionLab(session, id) {
     <h2 id="lab-title">Ders laboratuvarı</h2>
     <ol>${session.tasks.map(task => `<li>${inline(task)}</li>`).join("")}</ol>
     <h3>Beklenen kanıt</h3>${prose(session.evidence)}
-    <h3>Oturum sonu sorusu</h3>${prose(session.exit)}
     <div class="actions"><a class="button" href="#/ders/${id}/mikro">Kod editörlerine geç</a>
     <button class="button" type="button" data-session-download>Ders notu ve görevleri indir</button></div>
   </section>`;
@@ -507,6 +506,7 @@ function detailedLesson(lesson, id) {
     ${links(datasets.filter(dataset => dataset.lesson === id)
       .map(dataset => ({ title: dataset.title, url: `#/veri/${dataset.id}` })))}</div>${renderEditors("project")}
     <h2>Mühendislik notları</h2>${bullets(lesson.engineering)}
+    ${session ? `<h2 id="oturum-sonu" tabindex="-1">Oturum sonu sorusu</h2>${prose(session.exit)}` : ""}
     <h2 id="sinama" tabindex="-1">Ustalık sınaması</h2>${renderChecks("mastery")}
     <h2>Başvuru kartı</h2>
     <div class="card">${bullets(lesson.takeaways)}${links(lesson.references)}
@@ -751,6 +751,7 @@ function researchPage(id) {
 
 function sourceLibrary(initialGroup = "") {
   main.innerHTML = head("Başvuru", "Kaynak kütüphanesi", "PyTorch çevirilerini, Türkçe çalışma rehberlerini ve araştırma notlarını sitede oku.") + `
+    <div class="links"><a href="#/kaynaklar/acik-dersler">Üniversite dersleri ve ek okumalar →</a></div>
     <div class="controls"><input id="source-query" type="search" aria-label="Kaynaklarda ara" placeholder="Kaynak, makale veya kavram ara">
     <select id="source-kind" aria-label="Kaynak türü">
       <option value="">Tüm kaynaklar</option>
@@ -782,6 +783,43 @@ function sourceLibrary(initialGroup = "") {
   }
   filter.addEventListener("input", update);
   kind.addEventListener("change", update);
+  update();
+}
+
+function academicLibrary() {
+  const readings = Object.entries(academic.sources);
+  const institutions = [...new Set(readings.map(([, source]) => source.institution))]
+    .sort((a, b) => a.localeCompare(b, "tr"));
+  const usage = {};
+  for (const [id, session] of Object.entries(academic.sessions)) {
+    for (const key of session.sources) (usage[key] ??= []).push(id);
+  }
+  main.innerHTML = `<a href="#/kaynaklar">← Kaynak kütüphanesi</a>`
+    + head("Kaynaklar", "Üniversite dersleri ve ek okumalar",
+      "Derslerde başvurulan üniversite notlarını, ödevleri ve ek okumaları özgün bağlantılarıyla incele.")
+    + `<div class="controls">
+      <input id="academic-query" type="search" aria-label="Açık ders okumalarında ara" placeholder="Kurum, ders veya konu ara">
+      <select id="academic-institution" aria-label="Kuruma göre filtrele"><option value="">Tüm kurumlar</option>
+      ${institutions.map(name => `<option>${escapeHTML(name)}</option>`).join("")}</select>
+    </div><p id="academic-count" role="status"></p><div id="academic-results" class="grid"></div>`;
+  const filter = main.querySelector("#academic-query");
+  const institution = main.querySelector("#academic-institution");
+  const output = main.querySelector("#academic-results");
+  function update() {
+    const term = normalize(filter.value.trim());
+    const filtered = readings.filter(([, source]) => (!institution.value || source.institution === institution.value)
+      && normalize(`${source.institution} ${source.course} ${source.section} ${source.focus}`).includes(term));
+    main.querySelector("#academic-count").textContent = `${filtered.length} okuma`;
+    output.innerHTML = filtered.map(([key, source]) => `<article class="card">
+      <p class="eyebrow">${escapeHTML(source.institution)}</p>
+      <h3>${inline(source.section)}</h3><p>${escapeHTML(source.course)}</p>${prose(source.focus)}
+      <p><a href="${escapeHTML(source.url)}">Özgün materyali aç ↗</a></p>
+      <details><summary>İlgili dersler · ${usage[key].length}</summary>
+        <ul>${usage[key].map(id => `<li><a href="#/ders/${id}/ders-notu">${id} · ${inline(lessons[id].title)}</a></li>`).join("")}</ul>
+      </details></article>`).join("") || "<p>Eşleşen kaynak bulunamadı.</p>";
+  }
+  filter.addEventListener("input", update);
+  institution.addEventListener("change", update);
   update();
 }
 
@@ -1265,7 +1303,8 @@ function render() {
     case "veri": datasetLibrary(id); break;
     case "projeler": projectPage(id); break;
     case "kaynaklar":
-      if (id === "arastirma" && detail) researchPage(detail);
+      if (id === "acik-dersler") academicLibrary();
+      else if (id === "arastirma" && detail) researchPage(detail);
       else if (!id || id === "arastirma") sourceLibrary(id);
       else sourceGuide(id);
       break;

@@ -1,0 +1,64 @@
+@ 19.1 convnotes systems-conv systemdata tr-conv
+# Yerel bağlantı ve ağırlık paylaşımı
+PyTorch Conv1d ve Conv2d çekirdeği çevirmeden cross-correlation yapar. Girdi [N,Cin,H,W], weight [Cout,Cin/groups,Kh,Kw]. Her output konumunda kernel penceresindeki değerleri çarp, Cin ve kernel eksenlerinde topla, bias ekle. Stride başlanacak komşu konumu, dilation tap aralığını, padding sınırdaki ek değerleri yönetir. Stanford notlarındaki dilated örnekte “gap” sayısı sıfırdan sayılabilir; PyTorch’ta bitişik tap için dilation=1.
+# Boyut, parametre ve hesap
+Etkin kernel D(K−1)+1. Output floor((I+2P−D(K−1)−1)/S)+1. H ve W ayrı hesaplanır. Padding “same” kullandığında ilişkili stride ve sınır koşulunu API’den kontrol et. Parametre Cout×Cin/groups×Kh×Kw, bias varsa Cout daha. Konum sayısı büyüse de aynı kernel kullanılır. Çalışma maliyeti output adediyle büyür.
+? x=[1,3,2,5,1], w=[1,0,−1], stride=1,p=0,d=2. Output?
+> Etkin kernel 5, yalnız pencere x[0,2,4]=[1,2,1]. Sonuç 1+0−1=0. d=1 ile üç küçük vektör oluşurdu.
+* Site demosunda stride/padding/dilation parametrelerini tek tek değiştir, indeks ve weighted product tablosunu elle tahmin et.
+* Döngüyle 2D cross-correlation yaz. 3×5 input, 2×3 non-symmetric kernel ile native parite.
+* İki kanal, bias ve border padding için ayrı fixture ekle. Bir output pikselinin receptive field’ini işaretle.
+= Output size, ilk/el sonucu ve backward karşılaştırması birlikte.
+^ PyTorch convolution sonucu ile kernel’in çevrildiği matematiksel convolution ne zaman eşleşir?
+
+@ 19.2 systems-conv systemdata convnotes tr-conv
+# Pencereyi sütuna aç ve matrisle çarp
+F.unfold(input,kernel_size,dilation,padding,stride) [N,C·Kh·Kw,L] oluşturur. L output konum sayısı. Weight satırlarını [Cout,C·Kh·Kw] yap, matmul ile [N,Cout,L] ve reshape ile [N,Cout,Oh,Ow]. Patch’in iç sıra ve konum sırası farklı eksenler. Sentinellerle ilk ve ikinci patch’i doğrula. Her sütun tek bir çıktı konumuna karşılık gelir.
+# Fold ve örtüşmeden oluşan maliyet
+F.fold sütunları belirtilen output_size içinde dağıtır ve katkıları toplar. Birler üzerinden fold ile piksel başına coverage bulunur. Kapsanmayan alanın orijinal değeri elde edilemez. Açık im2col orijinal NCHW değerlerini komşu patch’lerde çoğaltır; bellek maliyeti kernel alanı ve output büyüklüğüyle artar. Native conv farklı kernel stratejileri kullanabilir.
+? 3×3 giriş, K=2,S=1. Unfold shape ve merkez pikselin coverage’ı?
+> N=C=1, dört pencere, shape [1,4,4]. Merkez dört pencereye de girer. Köşeler bir pencerede.
+* Tek channel ve farklı H,W için unfold kolonlarını kağıtta oluştur.
+* Conv eşdeğerini unfold+matmul ile yaz, input ve weight gradient parity sınaması ekle.
+* Fold(unfold(x))/coverage ile yalnız kapsanan pikselleri geri elde et. Peak teorik ara byte değerini hesapla.
+= Native ve açık referans tolerans içinde, divisor sıfır olan yerler maskelenmiş.
+^ im2col daha az Python döngüsü kullansa bile peak belleği neden artırabilir?
+
+@ 19.3 convnotes systems-conv
+# Max, average ve adaptive pooling
+MaxPool2d pencerede en güçlü tepkiyi, AvgPool2d ortalamayı alır. kernel_size/stride/padding pencereyi, ceil_mode son kısmı, AvgPool count_include_pad paydayı etkiler. AdaptiveAvgPool2d(output_size=1) H,W değişse de her kanala tek değer verir. Pooling gate’leri öğrenilmiş weight taşımaz, downstream kanal düzenini korur.
+# Grup bağlantıları ve ayrıştırma
+Gruplu conv Cin ve Cout’u parçalara böler. Groups=Cin olduğunda her kernel tek giriş kanalı örnekler, Cout/Cin depth multiplier olabilir. Pointwise 1×1 katman sonra kanalları karıştırır. Dense k²CiCo, depthwise+pointwise k²Ci+CiCo parametre. Latenstan önce veri düzeni, batch ve kernel overhead’i ölçülür.
+? Ci=8,Co=16,k=3. Dense ve depthwise m=1+pointwise parametre sayıları?
+> Dense=8×16×9=1152. Depthwise 8×9=72, pointwise 8×16=128, toplam 200. Bias hariç.
+* 2×2 pencerede max ve avg el hesabı, padding paydaya dahil seçeneğini test et.
+* Dense, groups=2 ve depthwise bloklarda weight shape ve connected channel sentinel kontrolü.
+* Batch 1 ve 8 için süre ölç; parametre, MAC ve ölçülen latency ayrı yaz.
+= Gruplama ve kanal karıştırması basit fixture ile görünür olmalı.
+^ Depthwise tek başına kanalları karıştırabilir mi?
+
+@ 19.4 uvares systemdata backprop
+# Identity yolu niçin etkili?
+Residual blok y=x+F(x), dL/dx=g+J_Fᵀg. Ana dal zayıf gradyan üretse de identity yolu upstream katkısı taşır. ReLU toplam sonrasında ise upstream türev bu kapıdan geçer. ResNet’in özgün amaçlarından biri daha derin modelin optimizasyonunu kolaylaştırmaktır. Toplamın iki dalı aynı shape’te eşlenmeli.
+# Projection ve kontrollü kıyas
+Stride 2 veya Cin≠Cout ile 1×1 projection skip’i hedefe taşır. BatchNorm train/eval davranışı içerir. Plain ve residual kıyasına aynı eğitim verisi, epoch ve benzer model budget ver. Projection değişikliğinin parametre farkını ayrı raporla. Sıfır residual weight’lerde identity paritesi iyi bir başlangıç fixture’ıdır.
+? [B,16,31,33] giriş stride 2 ve pad 1 k=3 ile [B,32,?,?]. Skip nasıl eşlenir?
+> H=floor((31+2−3)/2)+1=16, W=17. 1×1 stride2 projection pad0 ile [B,32,16,17].
+* Identity ve proje skip olan iki BasicBlock yaz, tek kenar uzunluklarında shape testi.
+* Residual dalı sıfırla ve pozitif input’ta identity paritesini kontrol et, gradient normunu ölç.
+* Plain/residual CPU deneyini aynı seed’lerle çalıştır, loss ve ilk katman gradient eğrisini kıyasla.
+= İki dalın boyutu ve kapasite/optimizer kıyası şeffaf.
+^ Pre-activation ve post-activation skip türevini hangi noktada farklılaştırır?
+
+@ 19.5 convnotes uvares systems-conv
+# Teorik alıcı alanı
+Katman başına r alıcı alan, j komşu çıktıların girişteki adımı. Başlangıç r=j=1, r+=d(k−1)j sonra j*=s. Padding merkez koordinatını etkiler. Teorik alan bağlantı mümkününün üst sınırıdır; sıfır ağırlık ve nonlinear gate nedeniyle gerçek etkin gradient alanı daha dar olabilir.
+# ConvNeXt bileşenleri
+Geniş depthwise conv yerel mekânsal etkileri, pointwise genişle/daral MLP kanal dönüşümünü taşır. LayerNorm son kanal eksenini hedeflediğinde NCHW’den NHWC’ye mantıksal permute gerekebilir. channels_last bellek düzeni shape sırasını değiştirmez. Layer scale ve stochastic depth eklemeden basit block parity çıkar.
+? İlk katman k=3,s=2,d=1, ikinci k=3,s=1,d=2. Toplam r,j?
+> İlk r=3,j=2. İkinci artış 2×2×2=8, r=11,j=2.
+* İki ve üç katmanın receptive field tablosunu kur, impulse/gradient ile gerçek etkiyi çiz.
+* NCHW ve channels-last memory format arasında LayerNorm eksenini doğrula.
+* Öğretici ConvNeXt bloğunu residual koşul, parametre adedi ve output shape ile test et.
+= Teorik alan, ölçülen etkin alan ve fiziksel format ayrı tutulmalı.
+^ Çok büyük dilation ve az kernel tap, teorik alan içindeki tüm pikselleri kapsar mı?

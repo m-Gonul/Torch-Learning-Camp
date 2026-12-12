@@ -1,0 +1,64 @@
+@ 22.1 attnnotes uvatrans systems-transformer tr-rnn
+# Q, K ve V’nin görevleri
+Query aranılan özelliği, key eşleşme yönünü, value taşınan içeriği temsil eder. Q[B,Lq,Dk], K[B,Lk,Dk], V[B,Lk,Dv]. QKᵀ [B,Lq,Lk], softmax key ekseninde, çıktı weights@V [B,Lq,Dv]. Dv farklı olabilir. Tek key varsa her query ağırlığı 1 ve çıkış o value.
+# Dot product ile retrieval
+Benzerlik bir sıralama oluşturur, softmax onu ağırlıklı bir karışıma çevirir. Key ve query benzerliği sıfırlansa da V yönleri farklı olabilir. Sabit query için key normları birbirine eş olduğunda dot product ve cosine aynı sıralamayı verir. QK skor ve taşınan V’nin normları output’u farklı biçimlerde etkiler. Attention haritası tek başına nedensel açıklama değildir.
+? Q=[2,0], K=[[1,0],[0,1]], V=[[2],[6]]. Scale yok. Skor ve output?
+> Skor [2,0], weights ≈[.881,.119]. Output ≈2×.881+6×.119=2.476. V2=60 olsa skor aynı, çıktı değişir.
+* Lq=2,Lk=3,Dk≠Dv ile shape tablosu çizmeden kodlama yapma.
+* Q, K ve V’yi ayrı ayrı değiştir, skor veya output etkisini gözle.
+* Döngü ve matmul yolları ile V aggregate eşitliği; normalize yanlış ekseni sentinel ile sına.
+= Skor, weights ve weighted sum ara sonuçları doğrulanmalı.
+^ Key ve value sayıları neden Lk ekseninde eş olmalı?
+
+@ 22.2 attnnotes uvatrans systems-transformer
+# Neden √D’ye bölülür?
+Bağımsız, sıfır ortalamalı ve birim varyanslı bileşen varsayımında q·k varyansı D, std √D. Scale=1/√D ile softmax’in büyük skor farklarında aşırı sivrilmesi önlenir. Gerçek trained head bileşenleri bağımsız olmak zorunda değil; formül ölçek tasarımı. QKᵀ shape [B,H,Lq,Lk], score dtype ve logsumexp kararlılığı önemli.
+# Native SDPA referansı
+scaled_dot_product_attention(query,key,value,attn_mask,dropout_p,is_causal,scale,enable_gqa) çoğunlukla [B,H,L,D] düzeni. scale=None varsayılan. Dropout 0 ile deterministic küçük forward ve aynı upstream gradient ile Q/K/V backward parite testi. Native fused route ağırlıkları döndürmeyebilir. Görselleştirmede referans softmax’i kullan ama performansı kernel başına ayrı raporla.
+? D=4, ham skor [4,0]. Scale sonrası skor ve en yüksek olasılık?
+> √4=2 ile [2,0], max probability e²/(e²+1) ≈.881. Ölçeksiz ≈.982.
+* Scaled ve unscaled skor dağılımını D=4,16,64 kontrolüyle gözle.
+* SDPA referansını batched matmul/softmax ile yaz. Double forward ve üç gradient’i native ile kıyasla.
+* Dropout 0 ve farklı Lq,Lk fixture ile yanlış ölçek boyutunu test et.
+= Native output ve gradient toleransı, scale parametresi açık.
+^ Boyut yerine token uzunluğuna bölmek niçin başka bir matematik olur?
+
+@ 22.3 attnnotes uvatrans infer
+# Maske anlamı ve ekseni
+Causal kural j≤i; key pad mask her batch için geçerli key’leri belirtir. İkisi AND ile birleşir. SDPA bool True=izin, MultiheadAttention bool True=engelle. Additive mask izinli hücrede 0, engelli −∞. Query row, key column. Lq ve Lk farklıysa ofseti mutlak pozisyonlarla kur.
+# Boş satır ve cache
+Tümü kapalı score satırında naif softmax NaN. Güvenli referans önce boş satıra finite skorlar verir, sonra bütün ağırlıkları sıfırlar. Padded query row loss’tan da çıkarılabilir. Cache past uzunluğu p ise chunk i query konumu p+i, key sayısı p+Lq. Soldan başlayan klasik üçgen mask aynı durum değildir.
+? Lq=2, past=3, son key pad. Birinci ve ikinci query hangi key’lere izin verir?
+> Key 0..4, query 3,4. İlk 0,1,2,3; ikinci 0,1,2,3 çünkü key4 pad. Causal tek başına ikinciye 4’ü verirdi.
+* Bool/additive mask paritesi, tüm kapalı satır ve Lq≠Lk için fixture kur.
+* Cache ofsetini unutmuş yanlış sol üst üçgeni fark testinde yakala.
+* Geçersiz key değerlerini değiştir, output sabit kalmalı. Causal prefix testi ekle.
+= True semantiği ve cache offset ayrı testlerle doğrulanmalı.
+^ Yalnızca key padding mask kullanmak causal next token görevinde neyi açar?
+
+@ 22.4 uvatrans infer systems-transformer
+# Başlara böl ve geri birleştir
+Projection [B,L,H·D] üretir. Reshape [B,L,H,D], transpose ile [B,H,L,D]. Hq query, Hkv key/value head. MHA Hq=Hkv, MQA Hkv=1, GQA 1<Hkv<Hq ve bölüm tam. Her grup K/V başını paylaşır; çıktı her query head için hesaplanır ve yeniden [B,L,Hq·Dv] olur.
+# KV cache ve benchmark
+K ve V aynı D iken cache katman başına 2·B·L·Hkv·D·byte. Reference repeat_interleave her KV head’i art arda çoğaltır, repeat toplam listeyi döngü yapar. Açık genişletme geçici belleği artırabilir. Native GQA farklı backend ve mask desteği taşır, aynı shape ve dtype’taki run ile kıyasla.
+? Hq=8,Hkv=2,D=16,L=64,B=2,fp16. Eşleme ve cache byte?
+> Q0–3 K0, Q4–7 K1. 2×2×64×2×16×2=16384 byte. Head’ler ayrı tekrar edilirse 65536 byte’lık bir gösterim.
+* Sentinel V’ler ile head mapping ve unflatten sırasını doğrula.
+* MHA/MQA/GQA teorik cache ve açık genişletme byte tablosu.
+* 22. ünitenin runnable benchmark’ında native/expanded yollarını aynı seed ile test et.
+= Head eşleme, output shape ve teorik/ölçülen bellek ayrı raporlanmalı.
+^ Cache küçülünce dikkat skoru matrisi neden aynı Hq baş sayısına sahip olabilir?
+
+@ 22.5 attnnotes systems-transformer infer profiling tr-rnn
+# Cross kullanımı
+Decoder query, encoder’dan gelen key ve value’lara erişir. Lq target, Lk kaynak sequence uzunluğu. Encoder padding source key eksenini maskeler; decoder self attention causal mask kendi target geçmişini yönetir. K/V projeksiyonları decoder’ın her query için yeniden üretmek zorunda olmadığı sabit bellek olabilir.
+# Açık skor matrisi ve bloklu kernel
+Naif [B,H,Lq,Lk] score ara tensorü O(BH Lq Lk) byte; matmul yaklaşık D çarpanı ekler. Fused SDPA tüm score matrisini global belleğe yazmadan bloklu hesap yapabilir. Gerçek peak bellek, backwards, Dv, dropout ve backend’e bağlı. Isınma, synchronize ve median latency ile CPU/GPU’yu ayrı raporla.
+? B=2,H=4,Lq=16,Lk=128,fp32. Bir açık score ve aynı boy probability birlikte kaç byte?
+> Tek 2×4×16×128×4=65536 byte. Her ikisi aynı anda 131072, QKV/output ve diğer çalışma belleği hariç.
+* Farklı Lq,Lk ile cross shape ve encoder pad invariance testi.
+* Dizi uzunluk süpürmesinde teorik skor ve ölçülen peak bellek sonuçlarını ayır.
+* Reference ve SDPA ile forward/backward süreleri, dtype ve backend’i raporla.
+= Kare olmayan score shape ve deşifre edilen bellek maliyeti test edilmeli.
+^ Score teorik boyutu neden her zaman gerçek peak bellekle eşit değildir?
