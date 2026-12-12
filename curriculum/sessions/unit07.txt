@@ -1,0 +1,64 @@
+@ 7.1 backprop autograd2
+# İleri grafın geriye okunması
+Bir düğüm çıktısını fi=fi(girdiler) olarak düşün. Her giriş kenarı yerel türev taşır. Loss’ta 1’den başla, topolojik sıranın tersinde her çıktı türevini ilgili yerel türevle çarp. Bir tensor birden fazla child düğümde kullanılmışsa aynı leaf’e gelen katkılar toplanır. Küçük grafı draw et ve her kenarda forward değer ile backward katsayısını ayrı göster.
+# Aynı değeri iki yoldan kullan
+z=2x+1, y=z²+3x. z dalından dy/dx 2z·2, doğrusal dal 3. x=3 olduğunda 28+3=31. Eğer y batch vektörü olsaydı backward(gradient=seed) ilgili bileşenleri ağırlıklandırırdı. sum seed birler, mean seed 1/B. Türev akışına katılacak değeri item() ile Python sayısına erken çevirme.
+? x=2, z=x², y=3z+z². dy/dx?
+> z=4. Dy/dz=3+8=11 ve dz/dx=4; sonuç 44. Graf üzerinde z’ye iki ayrı ok 3 ve 8 gelir.
+* İleri topolojik ve geri sırayı elle çıkar; parametre ve ara değer türevlerini ayrı kaydet.
+* Aynı leaf’e iki daldan katkı veren Python skaler grafı yaz, PyTorch ile parite kur.
+* Vektör output’a [1,2] seed ver ve aynı sonucu ağırlıklı skaler toplamla test et.
+= Forward, yerel türevler ve birikimli gradyan aynı graf üstünde doğrulanmalı.
+^ İki dal boyunca aynı weight kullanımı neden grad’in iki contribution taşımasını gerektirir?
+
+@ 7.2 autograd torchstart
+# Leaf bir optimizasyon başlangıç noktasıdır
+requires_grad=True ile doğrudan yaratılan kayan tensor leaf olabilir. İşlem sonucu, örneğin u=2x, grafın iç düğümüdür ve grad_fn taşıyabilir. Backward gradient’i ara düğümde hesaplar ancak .grad tamponuna varsayılan olarak yalnız leaf’lerde biriktirir. u.retain_grad() bir gözlem yolu açar, u’yu yeni leaf yapmaz.
+# Yeni tensor’ün sahipliğini planla
+requires_grad_ mevcut tensor üzerinde takip bayrağını açar. Önceki trafiği kesmeden non-leaf’i bağımsız optimize edilecek bir parametreye dönüştürmen doğru olmaz. detach geçmişi keser; clone depoyu ayırabilir. Farklı aygıta/dtype’a .to ile gelen kopya işlem sonucu olabilir. Eğitim parametresini uygun aygıtta oluştur veya Module.to ile model yerleşimini yönet.
+? x=3, u=2x, y=u². x.grad ve retain edilmiş u.grad?
+> y=36. Dy/du=12, u.grad=12. Du/dx=2, x.grad=24. retain kapalıyken u.grad None olsa da x.grad 24 çıkar.
+* Üç değişkeni tek tabloda is_leaf, grad_fn, requires_grad ve grad alanlarıyla incele.
+* Ara değerin clone ve detach sonuçlarını graf üzerinde karşılaştır. Kopyalanan leaf optimizasyonu için doğru rotayı kur.
+* Eş dtype .to ve farklı dtype .to durumunda identity ve leaf davranışını doğrula.
+= Kayıt bayrağı, türev hesaplanması ve .grad saklaması ayrılmış olmalı.
+^ Non-leaf .grad None iken autograd.grad(y,u) neden değer verebilir?
+
+@ 7.3 autograd2 autograd
+# Birikim tamponu ile graf ömrü
+İki yeni forward, aynı leaf parametrede ayrı backward çağırabilir. Her katkı .grad tamponuna eklenir. Bu tasarım mikro batch ile toplam gradient üretmeye izin verir. Aynı forward grafını ikinci kez kullanmak farklı ihtiyaçtır: kaydedilen ara değerler ilk backward’da bırakılmış olabilir. retain_graph=True bunları korur ve ek bellek maliyeti taşır.
+# None ve sıfır güncellemeyi etkiler
+optimizer.zero_grad(set_to_none=True) tamponu boşaltır. Bir parametre o adımda kullanılmazsa optimizer onu atlayabilir. Sıfır tensorü ise gradient var olarak görünür; momentum veya weight_decay bazı optimizer’larda yine update yapabilir. create_graph=True gradient işlemlerini de yeni grafa kaydeder ve üst mertebe türevlere yarar. Aynı grafa yeniden bakma gereksinimiyle karıştırma.
+? x=2, iki loss x² ve 3x. Ara reset yok veya var. Son x.grad?
+> İlk katkı 4; ikinci 3. Reset yoksa 7, varsa 3. Alternatif olarak (x²+3x).backward tek seferde 7 verir.
+* İki microbatch adımında add, reset, scaled mean rotalarını karşılaştır.
+* Aynı graph’ta ikinci backward dene. Fresh forward ve retain_graph seçimlerinin beklenen davranışını ayrık test et.
+* Momentumlu SGD’de kullanılmayan bir parametre için None ile zero gradient arasındaki farkı logla.
+= Tampon, graph ve update durumunu adım adım gösteren kayıt.
+^ create_graph=True hangi matematiksel sorguyu mümkün kılar?
+
+@ 7.4 mit-autodiff autograd2
+# Jacobian’ı kurmadan çarpım
+f:Rⁿ→Rᵐ için J shape [m,n]. JVP(v)=Jv girdi yönünün çıktıya etkisi, VJP(u)=Jᵀu çıktı ağırlıklarının girdiye etkisi. JVP tek girdi yönüyle ileri duyarlılık, VJP tek loss ağırlığıyla geri duyarlılık bulur. Bir skaler loss geniş parametre kümesine göre türevlenecekse reverse yol tek çıktı seed’i ile işe yarar.
+# Çağrının input ve output sözleşmesi
+torch.func.jvp(f,primals,tangents) primals ile uyumlu tangent tuple ister, f(x) ile directional derivative’ı döndürür. autograd.grad(outputs,inputs,grad_outputs=...) dönen gradyanları tuple’a koyar ve leaf .grad alanını biriktirmez. Vektör çıktı için grad_outputs aynı çıktı shape ve device ile uyumlu. Bir giriş kullanılmıyorsa önce graf bağlantısını doğrula.
+? f(x,y)=[2x+y,y²,x−y], x=1,y=2, v=[1,−1], u=[1,0,2]. Jv ve Jᵀu?
+> J=[[2,1],[0,4],[1,−1]]. Jv=[1,−4,2]. Jᵀu=[4,−1]. Birinci çıktı uzayında 3, ikinci girdi uzayında 2 eleman.
+* f’yi PyTorch ile kur; full Jacobian, jvp ve grad_outputs sonuçlarını ayrı karşılaştır.
+* Dot eşitliği u·(Jv)=(Jᵀu)·v ile iki yönde parite kur.
+* Bir parametrenin kullanılmadığı fonksiyonda None davranışını ve güvenli hata yolunu açıkla.
+= Kare olmayan Jacobian, doğru yön shape’i ve karşılıklı dot eşitliği.
+^ Hangi JVP ve VJP seed’leri J’nin satır ya da sütunlarını üretir?
+
+@ 7.5 autograd torchstart
+# Üç modun kapsadığı işlemler
+Detach tek tensorün geçmiş graf bağlantısını keser; depolama paylaşılabilir. no_grad bağlamı altında yapılan işlemler grad kaydı açmaz. inference_mode daha katı bir inference tensörü üretebilir ve bazı view tracking maliyetlerini azaltır. Var olan requires_grad flag’leriyle dış/ iç bağlam etkileşimini bir skaler örnekte doğrula. Model.train/eval katman davranışını değiştirir, tensor kaydını ayrı kontrol et.
+# Tahmin ve eğitim tekrar başlangıcı
+Değerlendirmede model.eval() ile dropout sabitlenir ve BatchNorm running istatistikleri kullanır. no_grad bellek tasarrufu sağlar, eval içindeki gradient bazlı açıklama gerektiğinde kaydı açık tutabilirsin. Elde edilen inference tensörünü daha sonra eğitime sokmak gerekiyorsa yürütme sözleşmesini dikkatle doğrula; normal bir tensor kopyası gerekebilir.
+? model.eval() içindeyken requires_grad=True input kullanılırsa çıktı otomatik olarak graph dışı mı?
+> Hayır. Eval yalnız training flag’i değiştirir. Dönüşüm türevlenebilirse normal autograd grafı kurulur. No_grad veya inference_mode bu kaydı ayrıca durdurur.
+* Dropout/BatchNorm üzerinde train/eval ve grad/no_grad çapraz deneyini yap. Her kombinasyonda mask ve grad flag gözle.
+* Detach sonucuna mutasyon yaparak paylaşımı göster, snapshot için clone ekle.
+* validation bittikten sonra eski mode’u geri yükleyen context programla; hata durumunu test et.
+= Mode ve graph bayrakları birbirinden bağımsız kaydedilsin.
+^ Model eval’de input gradient’ini hesaplamak hangi durumda bilinçli bir tercihtir?

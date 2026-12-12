@@ -1,0 +1,64 @@
+@ 9.1 torchstart modular
+# Modeli kur ve çağır
+nn.Module kurucusunda super().__init__ çağrılır, sonra katman ve Parameter alanları kaydolur. forward bu kayıtlı bileşenlerin hesap bileşimidir. Her forward içinde yeni Linear yaratmak optimizer’ın görmediği ağırlıklar oluşturur. model(x) çağrısı Module.__call__ üzerinden forward öncesi/sonrası hook ve dönüşüm protokolünü çalıştırır. model.forward(x) yalnız hesap fonksiyonudur.
+# Model ile optimizer’ın sınırı
+parameters() alt modülleri recursive gezer. Optimizer kurulduğunda kendisine verilen Parameter nesnelerini izler. Mode ve device değişikliğini bütün kayıtlı ağaca iletmek için train ve to modül düzeyinde kullanılır. Child ile sıradan attribute arasındaki farkı state_dict ve named_modules ile gözle. Model testinde yalnız sayıyı değil shape, dtype, gradient ve delta’yı da izle.
+? Parametre w=2, x=3, y=wx+1. Forward hook ham çıktının iki katını döndürürse model(x) ve model.forward(x) sonuçları?
+> Ham 7. __call__ hook’a geçtiği için model(x)=14. forward doğrudan ham 7 döndürür.
+* İki child’lı Module kur; named_modules, named_parameters ve output shape’i kaydet.
+* Forward içinde yeni katman oluşturan hatalı varyantla optimizer üyeliğini karşılaştır.
+* Bir forward hook bağla ve iki çağrı yolunu test et. Handle kaldırıldıktan sonra parite geri dönmeli.
+= Kayıtlı çocuk parametrelerinin update aldığını ve hook yaşam döngüsünü göster.
+^ Register edilmemiş bir tensor model.to sonrası hangi aygıtta kalabilir?
+
+@ 9.2 modular torchstart
+# Eğitilen, taşınan ve yalnız Python’a ait durum
+nn.Parameter, modüle atandığında optimizer’ların gördüğü kayıtlı ağırlık olur. Buffer, optimizer parametresi olmadan device/dtype ile taşınması gereken tensör içindir. BatchNorm running mean buna örnektir. register_buffer(name,tensor,persistent=True) ile state_dict’e alınır. False kullanırsan device taşınır ama checkpoint’ten geri gelmez. Python flag, sıradan attribute veya config olarak kalabilir.
+# Kaydı deneyle doğrula
+Aynı sayıları parameter, buffer ve tensor attribute halinde tut. Module.to(dtype=float64) ardından .dtype karşılaştır. Parameter ve floating buffer dönüşebilir fakat sıradan attribute eski dtype’ta kalır. Persistence değişikliği optimizer’a üyelik vermez. Tensor içinde rastgelelik veya grad takibi gerekiyorsa requires_grad’ı ayrı yönet. Bu iki karar tek bir parametre davranışı değildir.
+? p parametre, b persistent olmayan buffer, c sıradan tensor. Model state_dict ve parameters hangi isimleri görür?
+> State dict p’yi, parameters p’yi görür. b named_buffers içinde var ve .to dönüşümüne katılır. c için otomatik kayıt yok.
+* Üç durumu kayda geçir ve named_* çıktısı hazırlayıp dtype değişiminden sonra tekrar bak.
+* b persistent True yap, iki checkpoint’in key farkını test et.
+* Running istatistik gerektiren küçük normalization tasarla ve sadece p’nin optimizer tarafından güncellendiğini göster.
+= Aynı yapı için device, checkpoint ve optimizer üyelikleri ayrı listelenmeli.
+^ Öğrenilebilir olmayan ama validation’a taşınan istatistik hangi sınıfa girer?
+
+@ 9.3 modular transformerhw torchstart
+# Container çağrı akışı
+Sequential tüm çocukları kaydeder ve output’u sıradaki input yapar. ModuleList kayıt ve iterasyon sunar, forward seçimini sen yazarsın. ModuleDict isimli dallar, ParameterList ayrı ham ağırlıklar için. Normal Python listesi içindeki katman forward’da çalışır fakat kayıt ağacı tarafından keşfedilmez. Bu yüzden optimizer, state_dict ve to onu göremeyebilir.
+# Dinamik akışta callback ve gruplar
+Bir seçici model başlığı Task A veya B için ModuleDict’ten katmanı alabilir. Kayıt edildiği halde o adımda kullanılmayan ağırlığın .grad None olması normal. Düşük LR isteyen parametreler names üzerinden gruplanabilir. Modüle sonradan çocuk eklemek var olan optimizer’ın kendiliğinden yeni parametreyi görmesini sağlamaz; grup üyeliğini yeniden kur.
+? İki Linear (2→3),(3→1), bias açık. Sequential ve düz listede model.parameters() sayısı?
+> İlk 6+3=9, ikinci 3+1=4. Sequential toplam 13. Düz liste çocuğu ayrı register edilmediyse üst model 0 görür.
+* Aynı forward’ı iki container ile kur. State dict ve aygıt transferini değişiklik öncesi/sonrası sına.
+* Task A/B ModuleDict’i ekle. Seçilmeyen dalın gradient None olduğunu doğrula.
+* Yeni modül eklemeden önce oluşturulmuş optimizer’ın üyeliğini incele.
+= Modelin output üretmesi ile parametrelerin eğitilmesi iki ayrı test olmalı.
+^ Sıralı olmayan skip bağlantısını hangi container ve çağrı yapısıyla ifade edersin?
+
+@ 9.4 ckpt transformerhw torchstart
+# Anahtar yolu ve nesne kimliği
+state_dict modül ağacının isim yollarını tensor değerlerle eşler. Tied weight için iki anahtar aynı Parameter’ı gösterebilir. Modeli kurarken iki weight’i aynı Python nesnesine bağlamak gradient’i tek ağırlıkta toplar. Eş değerleri ayrı Parameter’a copy etmek başlangıcı eşler ama update’leri ayırır. Token embedding ile unembedding bağlarken her ikisinin [vocab,dim] sözleşmesi uyumlu olmalı.
+# Snapshot ve yükleme
+state_dict çağrısı canlı depolama referanslarını içerebilir. Kopya istiyorsan değerleri clone et ya da uygun anda dosyaya yaz. load_state_dict(strict=True) yanlış anahtarları raporlar. strict=False eksik ve beklenmeyen anahtarları ayrı döndürür, aynı anahtarın shape uyuşmazlığını otomatik çözmez. Yükleme sonrası is ile paylaşımı ve forward paritesiyle sayıları doğrula.
+? İki çıkış layer’ı aynı ağırlığı kullanıyor, toplam loss iki output toplamı. Her giriş 2 ise tek scalar w gradient’i?
+> İki defa d(wx)/dw=x=2, toplam 4. Ayrı kopyalarda her w için 2. State keys sayısı optimizer’daki nesne sayısından farklı olabilir.
+* Tied ve independent model oluştur. id, data pointer, parametre sayısı ve aynı ilk forward’ı karşılaştır.
+* Snapshottan sonra bir optimizer step ve reload yap. Canlı referans ile gerçek snapshot farkını göster.
+* Eksik ve yanlış shape anahtarlarıyla yüklemeyi ayrı test et.
+= Yeniden yüklenen modelde hem sayı hem alias ilişkisi beklenen sonucu vermeli.
+^ strict=False kullanmak ne tür hata sinyallerini inceleme sorumluluğunu sana bırakır?
+
+@ 9.5 gradcheck torchstart
+# Hook gözlem veya müdahale noktasıdır
+register_forward_hook module,args,output alır. with_kwargs=True imzaya keyword argümanları ekler. None döndürmek çıktıyı korur, tensor döndürmek yeni çıktıyı downstream’e verir. Detached istatistik kaydetmek uzun ömürlü grafik tutmaktan kaçınır. Forward pre-hook girdi önce, full backward hook gradient yönünde çalışır. Hook sırası ve kaldırma anı sonucu etkileyebilir.
+# Parametrizasyon ile ağırlık uzayı
+register_parametrization, weight görünümünü raw Parameter’dan dönüşümle oluşturur. Örneğin raw>0 kısıtı yerine softplus(raw) forward’da pozitif ağırlık verir ve raw’a türev taşır. Optimizer raw öğeyi günceller. Bu, output’u forward hook’ta değiştirmenin farklı bir problemidir. Serialization anahtarları modelin parametrizasyon yapısıyla eşleşmeli.
+? Linear raw çıktı 6, iki hook sırayla x+1 ve 2x. Sonuç ve ters sıra?
+> (6+1)×2=14. Ters sıra 12+1=13. Hook kompozisyonu sıraya bağımlı.
+* Ham ve son çıktıyı detached logla. İki hook’un sırasını değiştirip testi çalıştır.
+* Her forward’da tekrar kaydolma hatasını üret, handle’ı doğru yerde yönet.
+* Softplus parametrizasyonu ile negatif raw ağırlıkta pozitif effective ağırlık ve backward akışını doğrula.
+= Model başlatma, hook removal ve ağırlık kısıtı ayrı testlerle kanıtlansın.
+^ Parametrizasyon varken checkpoint’e raw weight ve dönüşümün hangi parçaları kaydolur?

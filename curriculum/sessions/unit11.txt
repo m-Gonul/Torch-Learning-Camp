@@ -1,0 +1,64 @@
+@ 11.1 b-loss regression
+# Hata büyüklüğü ve gradient kuralı
+e=yhat−y. MSE e² ve türev 2e, MAE |e| ve işaret alt türevi. Huber küçük |e|≤δ bölgesinde .5e², dış bölgede δ(|e|−.5δ). δ sınırda türev geçişini sürekli yapar. Büyük outlier MSE gradyanını hızla büyütür. Örnek başına hataların mean veya sum birleştirilmesi modelin efektif gradient ölçeğini değiştirir.
+# Birim, veri kalitesi ve ölçüm
+MAE hedefle aynı birimde, MSE hedef biriminin karesinde. Huber delta hedefin büyüklük ölçeğiyle uyumlu seçilmeli. Normalizasyon katmanı ile loss’ta uygulanan ağırlık ayrı karar. Tek bir outlier’ın etkisini gözlemek için veri aynı, seed aynı ve yalnız objective değişsin. Validation MAE ve MSE karşılaştırmasını ayrı raporla.
+? e=[.5,4], delta=1. Eleman Huber, mean Huber ve MSE?
+> Huber [.125,3.5], ortalama 1.8125. MSE [.25,16], ortalama 8.125. Huber türevleri [.5,1] ortalama öncesi.
+* MSE, L1, Huber yerel değer ve türevlerini δ=.5,1,2 için çubuklarla kıyasla.
+* Sabit küçük regression veri setine tek outlier ekle, üç objective ile fit edilmiş yhat’ı ölç.
+* Maskeli ortalama ile reduction=none kullan ve doğru paydayı test et.
+= Hata sayısı, δ, reduction ve gradient değerleri tutarlı.
+^ Huber ile SmoothL1 delta/beta değişince mutlak ölçek nasıl etkilenebilir?
+
+@ 11.2 classification modular
+# Logits’ten sınıf loss’a
+Bir kayıt logits [z₀,…,zC−1] içerir. CE=logsumexp(z)−z_y. Bu, y’nin softmax olasılığının negatif log’udur. NLLLoss’a log_softmax çıktısını, CE’ye logitleri ver. Sınıf id long [N], model çıkışı [N,C]. BCEWithLogitsLoss pozitif ve negatif iki terimi tek skaler logitle yönetir ve target float shape’i logits ile aynı olmalı.
+# Reduction ve ek parametreler
+ignore_index sınıf tabanlı CE’de belirli target’ları hesap dışında tutabilir. weight sınıf ağırlığı, label_smoothing hedef dağılımını yayar, reduction none her kaydı tutar. BCE’nin pos_weight pozitif terimi etkiler. Softmax sonra CE ya da sigmoid sonra BCEWithLogits tekrar dönüşüm yapar, gradient sözleşmesi yanlış olur. Maskeli batch paydasını özellikle logla.
+? z=[0,0,0], y=1. Cross entropy? Binary z=0 için hedef 1 veya 0 loss?
+> CE=ln3≈1.0986. Binary sigmoid=.5, iki hedefte de ln2≈.6931. Logit farkları yoksa tüm sınıflar eş olasılık.
+* Kararlı manual logsumexp CE ile native CE forward/gradient paritesi çıkar.
+* Maskeli y ve class weight ile reduction sum/mean paylaşımını ölç.
+* Binary logits için ±1000 edge case kullan ve finite referansla karşılaştır.
+= Ham logits, target dtype/shape ve sınıf ekseni test edilmeli.
+^ Label smoothing bir hard sınıf index’inin loss’unu niçin değiştirebilir?
+
+@ 11.3 classification augmentation b-loss
+# Sınıflar mı, bağımsız etiketler mi?
+Tek sınıf multi-class görevde softmax skorları birbirine bağlı ve toplam 1. Multi-label görevde her sigmoid kendi label olasılığını verir, bir örnekte birden çok doğru olabilir. Cross entropy class weight, BCE pos_weight ve per-example weight farklı haberleşme yollarıdır. Karar threshold’u eğitim objective’inden bağımsız değerlendirme ayarıdır.
+# Focal loss ve sampling etkisi
+Kolay örnek p_t≈1 için (1−p_t)^γ çarpanı küçük. α pozitif/negatif veya sınıf etkisini ayrıca ayarlayabilir. Weighted sampling batch’in veri dağılımını değiştirir, weighted loss aynı batch içindeki gradient katkısını değiştirir. İkisi birlikte uygulandığında az sınıfı gereğinden fazla ağırlıklandırma olasılığını değerlendir. Macro ve micro metrikleri ayrı raporla.
+? Multi-label z=[0,0], target=[1,0], pos_weight=[3,3], reduction sum?
+> Pozitif terim 3 ln2, negatif ln2. Toplam 4 ln2≈2.773. İki label’ın ikisi de ağırlık 3 almaz.
+* Linear logits’ten iki farklı loss türüne uygun target shape ve dtype fixture’ı üret.
+* Aynı batch için class weight, sampling ve gamma seçeneklerinin gösterdiği per-example kayıp ve grad’i kaydet.
+* Threshold taramasında precision/recall ve class-wise aggregation raporu çıkar.
+= Hangi ağırlığın hangi terimi etkilediği test çıktısına yazılmalı.
+^ Sınıf dağılımı kaydığında sabit 0.5 threshold neden yeniden değerlendirilir?
+
+@ 11.4 nonlinearity d2l-info
+# Uzaklık, sıralama ve dağılım kısıtları
+Triplet loss max(0,d(a,p)−d(a,n)+margin) pozitifin anchor’a daha yakın olmasını ister. p norm derecesi, margin fark eşiği. Ranking loss skor farkı için y∈{−1,+1} yönü alır. Contrastive objective pozitif eşleşmeleri ortak temsil uzayında güçlendirir. Eşleştirme stratejisi örnekleme dağılımını değiştirir.
+# KL’nin yönü ve input biçimi
+KL(P||Q)=ΣP log(P/Q), genel olarak simetrik değil. PyTorch kl_div input olarak log Q, target olarak P ister. log_target=True ise P de log uzayında. batchmean, toplamı batch boyuna böler; mean tüm tensör boyutu üzerinden değişebilir. Sıfır olasılık ve log(0) için limit kurallarını uygun stabil API ile kontrol et.
+? dp=1, dn=1.4, margin=.5. Triplet kaybı? Negatif 1.7’ye taşınırsa?
+> 1−1.4+.5=.1, aktif. 1−1.7+.5=−.2, max ile 0. Margin sağlandı.
+* Triplet yakın/uzak/eş sınırlarını üç küçük vektörle doğrula. Swap ve p seçimini kaydet.
+* P=[.5,.5], Q=[.75,.25] için KL’nin iki yönünü elle ve kodla kıyasla.
+* Hard negative ve kolay negatif karışımı verip aktif triplet oranını ölç.
+= Metric/Loss için pozitif, negatif ve reduction sözleşmesi açık olmalı.
+^ Kolay negatiflerin hepsi loss=0 iken temsil gücü hakkında ne söyleyebilirsin?
+
+@ 11.5 modular classification
+# Kayıp payı ile geçerli örnek sayısını taşı
+Loss reduction none, örnek/token/piksel bazında değer bırakır. Maskeyi uyguladıktan sonra yalnız geçerli öğe sayısı ile böl. Bütün elemanlarda mean almak sıfıra çevirdiğin pad konumlarını dolaylı olarak ağırlığa katabilir. Boş maske durumunda skip veya zero loss politikası seçilir. Zero loss oluştururken gradient graph bağlantısını gerektiğinde koru.
+# Ayrık ölçüte pürüzsüz vekil
+Accuracy argmax’tan sonra değişir; logits çok küçük oynadığında çoğunlukla sabit. Training objective CE doğru sınıf olasılığındaki küçük farkı gradient ile taşır. Soft dice veya ranking vector scores gibi vekiller seçilebilir fakat metric’in adıyla karıştırma. İki farklı modelde aynı test ölçütü ve aggregation düzenini kullan.
+? per-item loss [1,4,9,16], mask [T,T,F,F]. Mean, sum ve yanlış doldurma mean?
+> Doğru sum 5, mean 2.5. Sıfırla çarpılmış dört öğenin mean’i 1.25. Kayıp paydası optimizer update büyüklüğünü etkiler.
+* Maskeyi grad’e yansıtan custom objective yaz, tamamen maskeli batch testini ekle.
+* Mean-of-means ile weighted mean arasındaki farkı eşit olmayan batch’te ölç.
+* Argmax accuracy sabitken CE’nin değiştiği iki logits örneği üret.
+= Maskeli konumlar gradyana ve doğru metrik paydasına karışmamalı.
+^ Loss ve metric için aynı normalizasyonu hangi durumda paylaşmamalısın?

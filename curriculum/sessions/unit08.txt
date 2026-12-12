@@ -1,0 +1,64 @@
+@ 8.1 mit-autodiff backprop d2l-la
+# Birinci ve ikinci değişim
+Skaler f için ∇f girdi eksenlerine ait bir vektördür. H=∇²f her gradient bileşenini aynı girdi vektörüne göre türetir. Vektör f için Jacobian satırları çıktıların gradyanlarıdır. Pürüzsüz ikinci türevlerle Hessian çapraz eksenlerde simetrik olabilir. Küçük xy terimli polinom, çapraz türevlerin gerçekten hesaplandığını doğrulayan iyi bir fixture’dır.
+# Eğrilik yönünü ayrı ölç
+Hessian tam D×D bellek ister. Optimizasyonun aradığı belirli v yönünde değişim ise Hv veya vᵀHv hesaplanabilir. Örneğin gradient vektörüne autograd ile tekrar türev uygulayabilmek için create_graph açılır. ReLU kırılma noktasında klasik ikinci türev yok. Türev mertebeleri için ilk testte polinom ya da sinüs kullan.
+? f=x²+2xy+3y², (x,y)=(1,2). Gradient ve Hessian?
+> ∇f=[2x+2y,2x+6y]=[6,14]. H=[[2,2],[2,6]]. v=[1,−1] için Hv=[0,−4] ve vᵀHv=4.
+* Analitik Hessian, torch.func.hessian ve gradient üstünden Hessian paritesini kur.
+* Üç farklı v için Hv ve yön eğriliğini hesapla. Tam matris kurmayan yola geçir.
+* Yumuşak polinom ve kink’li işlevi ayrı test et; sayısal türev uyumsuzluk noktasını açıkça ayır.
+= Çapraz terim ve boyut, uygun referansla doğrulanmalı.
+^ Hessian’ın negatif eğriliği bir yönde ne anlatır?
+
+@ 8.2 mit-autodiff autograd2
+# Hangi eksenler mod seçimini belirler?
+n girdi ve m çıktı için forward mode girdi bazını tek tek sürerek J sütunlarını çıkarır. Reverse mode çıktı bazını seed’leyerek satırları çıkarır. Klasik skaler loss m=1 olduğundan bir reverse sweep yeterlidir. m≫n olduğunda birkaç girdi yönlü forward daha iyi başlangıç olabilir. Gerçek çağrılar vektörize kernel veya unsupported op yüzünden farklı süre üretir.
+# Aynı girdi ile eşleşmeyi sınamak
+jacfwd ve jacrev fun ile argnums seçimlerini alır. Fonksiyonun state’i her çağrıda değişiyorsa iki ürün aynı fonksiyona ait olmayabilir. Seed’i yönet, mutable buffer güncellemelerini ayrıştır, mümkün olduğunca functional bir f kullan. Dtype ve sıcak başlangıç süresi benchmark’a dahil ise kaydet. Sadece yön isteniyorsa tam Jacobian hesaplaması gerekmez.
+? f: R²→R⁵. J’nin shape’i ve kavramsal yön sayısı?
+> J=[5,2]. Forward’da iki girdi birim yönü, reverse’te beş çıktı birim seed’i. Bunlar tam runtime kernel adetleri değildir.
+* Bir kez çok girdili az çıktılı, bir kez tersi iki f kur. Jacfwd/jacrev shape ve sayıları kıyasla.
+* Döngü ile basis vector JVP ve VJP’lerden full J oluştur. Native işlevlerle eşleştir.
+* Ölçümü warm-up sonrası tekrarla ve sadece tek Hv/VJP gerektiğinde maliyeti göster.
+= Aynı f için numerik parite ve girdi/çıktı boyu açık raporlanmalı.
+^ Tek bir çıkışın gradient’i için neden tüm Jacobian gereksiz olabilir?
+
+@ 8.3 autograd2 backprop
+# İleri ve geri operatörün sözleşmesi
+Custom autograd.Function içinde forward ve backward statik tanımlanır. apply çağrısı graph node yaratır. ctx.save_for_backward backward’ın kullanacağı tensor’leri kaydeder; şekil veya flag gibi sayı ve metadata ctx alanında tutulabilir. Backward aldığı upstream gradient’i yerel türevle zincirler. Her forward argümanı için gradient veya desteklenmiyorsa None döndürür.
+# Broadcasting ile local gradient şekli
+y=a*x+b için upstream g shape y ile aynı, dx=g*a, da=g*x ve db=g. a veya b scalar iken birden çok output’a yayılmıştır. Bu ifadeleri orijinal parametre shape’ine toplaman gerekir. ctx.needs_input_grad hangi argüman için türevin gerekli olduğunu söyleyebilir. Yerinde mutation veya dtype dönüşümünü açıkça test et.
+? x=[2,3], a=4, b=1, upstream [1,2]. dx,da,db?
+> dx=[4,8]. da=1×2+2×3=8. db=1+2=3. a,b skaler olduğu için backward toplam verir.
+* Affine custom Function kur. Tensor ve scalar broadcast yolunu native ile kıyasla.
+* Upstream 1 dışı değer ve eş olmayan batch boyutunu test et. Forward’a sabit flag ekleyip None dönüşü göster.
+* Double precision gradcheck ile gradient’i doğrula ve yanlış da formülünü bilinçli olarak testte yakala.
+= Output ve üç gradient native referansla aynı shape ve toleransta.
+^ Function.forward doğrudan çağrılırsa apply yoluna göre ne eksik kalır?
+
+@ 8.4 gradcheck descent
+# Merkezi fark hatasını tanı
+[f(x+h)−f(x−h)]/(2h) küçük h ile türeve yaklaşır. Taylor açılımında önde kalan sapma genelde h² mertebesindedir. Ancak fazla küçük h alınca çıkarılan sayılar float formatında eşit yuvarlanabilir. Float64 ve birkaç h seçimi, truncation ve rounding hatalarının etkisini ayırmaya yardım eder.
+# Gradient check parametreleri
+gradcheck(func,inputs,eps,atol,rtol) sayısal Jacobian ile backward yolunu kıyaslar. Inputs double ve requires_grad=True uygun başlangıç. gradgradcheck türevin türevi için aynı fikri uygular. Kırılma noktası, rastgele katman, overlap’li input veya non-deterministic hesap sonucu karşılaştırmanın varsayımlarını bozabilir. Testi küçük ve belirli girdiyle kur.
+? f(x)=x³ için x=2 ve h=0.1 merkezi fark?
+> (2.1³−1.9³)/0.2=(9.261−6.859)/0.2=12.01. Gerçek 12. Fark 0.01, bu küpte h².
+* h=0.1,0.01,1e−6,1e−9 değerlerinde float32/64 hata tablosu çıkar.
+* Doğru ve eksik katsayılı custom backward için gradcheck sonuçlarını kaydet.
+* Yumuşak ve kink olan input’ları ayrı seç. İkinci türev path’ini gradgradcheck ile doğrula.
+= Sayısal hata eğilimi, seçilen tolerans ve türev bölgesi raporda.
+^ Eps küçültmek niçin her zaman gradient check başarısını artırmaz?
+
+@ 8.5 autograd backprop
+# Hook’un bulunduğu düğüm
+Tensor.register_hook callback’e o tensor’e gelen grad’i verir. None dönerse yalnız gözlem, Tensor dönerse sonraki backward bu değiştirilmiş değeri taşır. Leaf uyarısı ile ara tensor grad’inin saklanması ayrı. Hook’a output snapshot göndermek istiyorsan detach ve gerekiyorsa clone. Sadece debug için kaydettiğin graph referansını uzun ömürlü listede taşımak belleği artırabilir.
+# Saklanan tensor farklı arayüz
+saved_tensors_hooks pack_hook ve unpack_hook ile forward sırasında saklanan tensor’lerin temsilini değiştirir. Unpack sonucu backward’ın beklediği değeri yeniden vermelidir. Bu sistem offload veya debug amacıyla kullanılabilir. Yanlış dtype/value gradyanı bozabilir. Handle.remove() kayıtları siler; yeniden eğitim loop’unda hook’u iki kez bağlamak double müdahale yaratır.
+? u=3x, y=u², x=2 ve u hook gradient’i 0.5 ile çarpar. x.grad?
+> u=6, dy/du=12. Hook sonrası 6. Du/dx=3, x.grad=18. Hooksuz 36.
+* Ara u ve leaf x’e farklı gözlem hook’ları bağla. Olay sırasını yönlerle birlikte logla.
+* Bir hook’ta ölçekle, sonra kaldır. Aynı grafın fresh forward’ı hooksuz değeri vermeli.
+* Saved tensor pack/unpack’te tensor shape’lerini kaydet, kayıpsız identity temsilin gradient paritesini sına.
+= Hook katkıları hesapla ve müdahaleden sonra handle’in kaldırıldığını doğrula.
+^ Hook’u yanlışlıkla iki kez bağlarsan 0.5 ölçeği toplamda ne etki yapabilir?

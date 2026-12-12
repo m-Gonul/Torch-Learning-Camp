@@ -1,0 +1,64 @@
+@ 10.1 nonlinearity torchstart
+# Affine dönüşümün şekli ve parametre sayısı
+nn.Linear(in_features,out_features,bias=True) ağırlığı [out,in] kaydeder. [B,T,in] girdi için y=xWᵀ+b, sonuç [B,T,out]. Her çıkış bir weight satırı ve isteğe bağlı bias kullanır. Toplam parametre in×out+(bias ise out). İki Linear arada nonlinearite yoksa bileşke yine affine. Derinliği artırmak bu durumda aynı fonksiyon ailesinde kalır.
+# Forward’da ve backward’da hangi eksenler toplanır?
+Girdi her batch veya zaman için aynı W’yi görür. Bias’ın gradyanı tüm leading eksenlerde upstream g’nin toplamıdır. W’nin her satırı için örnek dış çarpımlar toplanır. F.linear(input,W,b) dış ağırlıklarla aynı sözleşmeyi sağlar. Sınamayı kare olmayan weight ve tekil batch ile kur. init sözleşmesini sonraki derste aktivasyonla ilişkilendireceğiz.
+? x=[2,−1], W=[[1,2],[3,0]], b=[.5,−1]. y ve y.sum() için dx?
+> y=[2−2+.5,6+0−1]=[.5,5]. dx iki W satırının toplamı [4,2]. b.grad=[1,1].
+* Python iç çarpımı ile F.linear forward ve y.sum gradient’ini eşleştir.
+* Batch ve token eksenleriyle same weights testini hazırla; yanlış Wᵀ shape’ini kare olmayan fixture ile yakala.
+* Bias kapalı/açık model parametre sayısı ve çıktı farkını raporla.
+= Her etiketli eksen ve gradient bileşeni doğru toplamı göstermeli.
+^ Arada ReLU eklemeden üç Linear neden tek Linear’a indirgenebilir?
+
+@ 10.2 uvaact nonlinearity
+# Aktivasyon ile türev tablosu
+ReLU max(0,x), negatifte sıfır grad ve pozitif bölgede 1. Sigmoid [0,1] sınırı ve türev s(1−s); iki uçta doyar. Tanh [−1,1] ve 1−tanh² ile merkezde daha dik. GELU yaklaşık xΦ(x), SiLU x·sigmoid(x). GLU, verilen dim’i ikiye ayırır ve bir dalı diğerinin sigmoid kapısı ile çarpar.
+# Eksen ve uygulama koşulları
+GELU approximate parametresi tanh yaklaşık hesabını seçebilir. ReLU inplace seçeneği storage üzerindeki değeri değiştirir ve autograd kayıtlarına takılabilir. GLU için bölünebilen feature boyu gerekir. Kayıp, ham logits bekliyorsa sisteme sigmoid ekleme. Hangi aktivasyonun daha iyi olduğuna karar vermek için output dağılımı ve layer gradient normlarını aynı ağırlık başlangıcıyla ölç.
+? x=0 için sigmoid, tanh, SiLU değerleri ve türevleri?
+> Değer [0.5,0,0]. Türev [0.25,1,0.5]. SiLU türevinde x·s'(x)=0 ve s=0.5.
+* Altı aktivasyonun çıktı/türev tablolarını −6 ile 6 arasında çıkar. Doyuma giren bölgeleri işaretle.
+* Aynı küçük MLP’de activation değiştir, initialization tohumunu sabitle ve layer giriş/çıkış gradient normlarını karşılaştır.
+* GLU için [B,2D]→[B,D] manuel gate paritesi yaz.
+= Şekil, gradient ve logits sözleşmesini testlerle ayır.
+^ Sigmoid’in output aralığı ile öğrenmenin yavaşladığı doygunluk nedenleri nasıl ilişkilidir?
+
+@ 10.3 uvaopt augmentation
+# Fan tabanlı varyans hesabı
+Bir çıktı toplamı n bağımsız çarpımdan oluşuyorsa yaklaşık Var(y)=n Var(w) Var(x). Bu yüzden weight varyansının n ile azalması aktivasyon ölçeğini koruyabilir. Xavier forward/backward fan in ve fan out’u dengeler. Kaiming ReLU’nun yaklaşık yarı sıfırlamasını dikkate alır. Uniform [−a,a] varyansı a²/3. Gain, seçilen aktivasyon için ölçek çarpanıdır.
+# Kullanılacak yönü doğrula
+PyTorch init fan hesabı Linear’da weight [out,in] varsayar. Özel layer W ile x@W kullanıyorsa hesap yönünü düzelt. Kaiming mode fan_in forward varyansı, fan_out geri ölçeği korumaya odaklanır. Orthogonal init dik yönlerle spektral davranışı değiştirir. Başlangıcı bias ile karıştırma; checkpoint restore sonrası init tekrar etmemeli.
+? W [64,32] için Xavier uniform gain=1 ve Kaiming ReLU fan_in sınırları?
+> Xavier ±√(6/(32+64))=±0.25. Kaiming ±√(6/32)≈±0.433. Ayrı fan sözleşmeleri.
+* Elle bound hesapla ve sabit seed’li örnek weight min/max/std ile test et.
+* On katmanda activation std ve gradient normunu iki init’le ölç.
+* LeakyReLU eğimi a değişirken gain etkisini ve yanlış transpoze fan hesabını göster.
+= Yalnız loss değil her katman ölçeği ve fan varsayımı raporda.
+^ Bir Conv2d için `fan_in` neden yalnız kanal sayısı değildir?
+
+@ 10.4 modular uvaopt
+# İndirgenen istatistik eksenleri
+BatchNorm1d [N,C,L] için her C’nin N ve L gözlemlerini toplar. LayerNorm son normalized_shape eksenlerini her örnekte ayrı indirger. GroupNorm gruplardaki kanallar ve uzamsal konumları, RMSNorm ortalama çıkarmadan kare ortalamanın kökünü kullanır. Aynı örnek değerleri üzerinde hangi sayılar µ ve σ’ya katkı veriyor, tablo çiz.
+# Eval, eps ve affine
+BatchNorm training batch istatistiği, eval running istatistik kullanabilir. momentum running ile güncel istatistik karışımıdır. LayerNorm ve GroupNorm tipik olarak örnek içi ölçü alır. Eps sıfır varyansa karşı güvenli payda katar. Affine açıkken normalize sonuçtan sonra öğrenilebilir scale ve bias eklenir. GroupNorm’da C, num_groups’a tam bölünmeli.
+? İki örnek bir kanal [1,3] ve [5,7]. LayerNorm her örnekte, BatchNorm birlikte ilk değerleri nasıl normalize eder? eps ihmal.
+> LayerNorm ilk örnekte µ=2 ve var=1 ile −1. BatchNorm ortak µ=4,var=5 ile −3/√5≈−1.342. Fark, grubun tanımı.
+* N=2,C=2,L=2 ile her normun indirgenen indekslerini çiz; eldeki sonucu PyTorch karşılaştır.
+* BatchNorm train/eval ve running_mean değişimini izle, momentum değerlerini dene.
+* Sabit özellik, batch size 1 ve affine kapalı durumda output ve finite kontrolleri yap.
+= Shape, normalizasyon eksenleri ve running stats state_dict raporu birlikte.
+^ Normalizasyon batch verisine bağlı olduğunda eval modu niçin önemli?
+
+@ 10.5 modular augmentation uvares
+# Dropout ve beklenti
+Training’de maske M∼Bernoulli(1−p) ve y=Mx/(1−p). Çıktı beklentisi x, tek gerçekleştirim son derece farklı olabilir. Eval’de boyut değişmeden doğrudan x gelir. Fonksiyonel dropout çağrısında training bayrağını açık taşımak gerekir. p=1 sınırı özel davranış gerektirir. Dropout2d benzer ilkeyi feature kanalına uygular.
+# Residual dalı rastgele bırak
+Stochastic depth bir residual dalın bütün katkısını örnek veya batch düzeyinde kapatabilir. y=x+mask·F(x)/survival ile identity yol her zaman vardır. İki katmanın gradient geçişi ve beklenen ölçeğini ayrı gözle. Bir uygulamada iki dal aynı rastgele seed ile yanlışlıkla aynı maskeyi paylaşıyorsa bunu tekrarlı koşularla sınamak anlamlıdır.
+? x=4, p=.75. Bir çıktı sıfır değilse ne olur ve beklenen değer?
+> Survival .25. Çıktı 16 veya 0, ortalama .25×16=4. Çok örnekte gözlenen ortalama bu değere yaklaşır.
+* Sabit vektörde birkaç seed ile training/eval rotasını kaydet, seed sabitken tekrar üret.
+* Element dropout ve rank uyumlu channel dropout maskesini karşılaştır.
+* Residual blokta F dalını stochastic depth ile maskele, identity çıkışı ve gradient sabitini duruma göre sına.
+= Beklenti, tek örnek rastgeleliği ve eval kalıbı ayrı raporlanmalı.
+^ `F.dropout(x,p)` model.eval altında hâlâ nasıl dropout uygulayabilir?

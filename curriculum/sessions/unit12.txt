@@ -1,0 +1,64 @@
+@ 12.1 descent uvaopt
+# Adım yönü ve eğrilik
+w←w−η∇f(w) kaybı yerel eğime ters taşır. Yüksek curvatur’da aynı η minimumu aşabilir. Tek boyutta f=(w−a)² için fark e yeni adımda (1−2η)e. 0<η<1 büyüklüğü küçültür, η>.5 ise işareti değiştirir. Çok boyutta Hessian’ın en sert yönü stabiliteyi sınırlayabilir.
+# Mini batch tahmini
+Tam gradient bütün örnek kayıplarını toplar. Mini batch bunun gürültülü tahmini. Batch büyüklüğü ve shuffle istatistiği, her adımın variance’ını etkiler. SGD momentum ve weight_decay kapalıyken doğrudan öğrenme oranı çarpımı yapar. zero_grad, forward, loss, backward ve step sırasını açık tut. Train/validation metriklerini aynı döngüye karıştırma.
+? f=(w−3)²,w0=0, lr=.75. İlk iki w?
+> G0=−6, w1=4.5. G1=3, w2=2.25. Hata işareti değişir, büyüklüğü yarıya iner.
+* İki kuadratik eksende LR=.1,.5,.9 ve 1.1 yollarını çiz.
+* Elle SGD ve torch.optim.SGD ilk üç update paritesini sınayarak çıkar.
+* Sentetik noisy lineer veride mini batch ve full batch gradient varyansını ölç.
+= Birinci update kontrolü, yakınsama durumu ve seed aynı kalmalı.
+^ Gürültü yokken bile yüksek lr neden salınım yaratır?
+
+@ 12.2 gradcheck uvaopt
+# Momentum geçmiş eğimin filtresidir
+Temel v=μv+g birikimi ardışık aynı işaretli gradient’in etkisini güçlendirir, zıt işaretlerde sönüm olabilir. PyTorch SGD dampening sonraki gradient katkısına etki eder, ilk tampon initialization özel. Nesterov varyantında kullanılan yön g+μv ve inertia farklıdır. İsmi aynı olan formüllerde update sırası değişebildiğinden native pariteyi koş.
+# Adaptif yönteme geçiş
+Momentum geçmiş yönü taşır, adaptif optimizer ayrıca gradient kareleriyle koordinat başına ölçek kurabilir. Çok uç ölçeklerde büyük learning rate momentum tamponuyla birleşince overshoot olabilir. Adım öncesi g, v, kullanılan yön ve yeni parametreyi ayrı yaz. Parametre snapshot’ı tek başına sonraki yönü yeniden üretmez.
+? g=[2,−1,1], μ=.5, dampening=0. Tampon v ve ikinci Nesterov yönü?
+> v1=2,v2=0,v3=1. İkinci yön −1+.5×0=−1. Klasik momentum o stepi 0 ile yapar.
+* Sabit gradient dizisinde klasik ve Nesterov yazarak effective direction paritesi çıkar.
+* Gradient işareti değişen kuadratik ve no-momentum kıyasını aynı bütçede ölç.
+* İki update sonra optimizer state kaydet ve üçüncüyü resume ile doğrula.
+= Tampon ve yön ayrı alanlarda; Nesterov için geçerli dampening ayarı.
+^ Tampon kopyalanmazsa aynı w’den başlayan iki koşu neden ayrılır?
+
+@ 12.3 uvaopt optimtest numeric
+# İki EMA ve ilk adım düzeltmesi
+Adam m=β₁m+(1−β₁)g ve v=β₂v+(1−β₂)g² tutar. İlk t adım m ve v sıfırdan başladığı için (1−β^t) ile düzeltilir. w←w−η m̂/(√v̂+ε). RMSprop kare EMA ile ölçekler, tipik sürüm aynı bias correction’ı uygulamaz. Eps’in karekök içi veya dışı yerleşimi pariteyi değiştirir.
+# Decay ve state belleği
+Klasik Adam weight_decay gradient’e λw ekleyebilir; AdamW w’yi ayrı ηλ ile küçültür. β değerleri filtre ufkunu, eps çok küçük varyans bölmesini yönetir. İki moment parametre shape’ine benzediği için optimizer state belleği büyür. Resume için adım sayısı, exp_avg, exp_avg_sq ile LR group değerini aynı anda yükle.
+? w=2, g=1, lr=.1, weight_decay=0. İlk Adam adımı eps ihmal edilirse?
+> m̂=g=1, v̂=g²=1, w≈1.9. g büyüklüğü 3 olsaydı ilk normalize yön yine +1 olurdu.
+* 3 adımlık adam ve AdamW referansı yaz, pytorch ile w/m/v paritesi.
+* g=0 fakat weight_decay aktifken Adam ve AdamW state değişimini karşılaştır.
+* İki parametre grubunun state belleği ve restore paritesini hesapla.
+= İlk adım, bias correction ve ayrık decay gözlenmeli.
+^ Betas ile SGD momentum’un benzer ve ayrı yönleri neler?
+
+@ 12.4 gradcheck optimtest transformerhw
+# Zaman tabanı seçimi
+Scheduler oranı optimizer adımı, epoch veya validation olayına göre değiştirir. Warmup initial lr’ı artırır, daha sonra sabit, cosine veya düşüş programı başlar. LinearLR start_factor ve end_factor’u base lr ile çarpar, total_iters adımda geçiş yapar. Scheduler.step çoğu güncelleme tabanlı plan için optimizer.step sonrası. Log hangi adımda kullanılan oranı kaydetmeli.
+# Gruplar ve yeniden başlatma
+Body ve head için farklı param groups kullanılıyorsa başlangıç base LR farklı olabilir. Aynı schedule katsayısı iki oranı ayrı ölçekler. Parametre aynı anda iki gruba girmemeli. Resume sırasında scheduler ve optimizer state ile global update numarası senkron olmalı. Mikro batch’ler step sayısını tek tek otomatik ilerletmez.
+? Base lr=.2, start=.25,end=1, total_iters=3. İlk ve sonraki üç optimizer lr?
+> İlk .05, sonra .1, .15, .2. Scheduling her update sonunda bir sonraki oranı kurar.
+* Elle scheduler ve LinearLR loglarını 6 adımda kıyasla. Yanlış çağrı sırası göster.
+* Head ve body için iki base_lr ile oran çarpanlarını test et.
+* Accumulation içerip yarıdan resume et; tam koşu lr history ile karşılaştır.
+= İlk/son oran, çağrı birimi ve checkpoint eşleşmeli.
+^ ReduceLROnPlateau scheduler’ın çağrısı neden LinearLR gibi loss öncesinde yapılmamalı?
+
+@ 12.5 gradcheck uvaopt
+# Norm ve değer kırpma
+Toplam L2 norm tüm parametre gradient bileşenlerinin bir normu. Norm clipping norm eşikten büyükse tek katsayıyla bütün bileşenleri küçültür, yönü koruyabilir. Value clipping her koordinatı ayrı aralığa kırpar ve yönü değiştirir. Clipping büyük gradient’i sınırlarken asıl oluşum nedenini ortaya çıkarmak için pre-clip normu logla.
+# Step sırası ve regularization
+Grad clipping backward sonrası, optimizer.step öncesi yapılır. AMP varsa unscale önce. Weight decay parametre düzenlileştirmesi ve gradient clipping farklı sorunları çözer. Non-finite gradient’i clip ile düzeltmeye çalışma; finite guard ve checkpoint politikası kur. Norm_type değiştirilirse ölçülen büyüklük ve gerekli eşiğin anlamı da değişir.
+? g=[3,4], max_norm=2 ve clip_value=2. Son iki vektör?
+> Norm 5, çarpan .4, [1.2,1.6]. Value [2,2], L2 √8≈2.828 ve yön farklı.
+* Global norm ve koordinat kırpmayı aynı sabit grad tensor’ünde test et.
+* İki parametre tensörünün ortak normunu hesapla. AMP scaled grad ile yanlış sırayı gözle.
+* Non-finite fixture’da step atlama ve state’in değişmemesi testini yaz.
+= Önce/sonra norm, clipping türü, optimizer state ve finite flag temiz olmalı.
+^ Norm clipping sürekli uygulanıyorsa LR ve girdi ölçeği için neyi incelemek gerekir?
