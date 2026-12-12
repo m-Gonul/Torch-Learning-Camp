@@ -1,0 +1,64 @@
+@ 13.1 cmudata torchstart
+# Rastgele erişim veya akış
+Map dataset __getitem__(index) ve çoğunlukla __len__ ile adreslenir. DataLoader sampler geçerli indeks üretir, dataset ilgili örneği okur. IterableDataset __iter__ ile ham örneği sırayla sunar. Key veya uzunluk bilgisi yoksa epoch’u sabit step bütçesiyle tanımla. Worker sayısı artınca iterable’ın kopyaları aynı stream’i tüketebilir; shard kararını dataset içinde uygula.
+# Sınırda örnek sözleşmesi
+Bir dataset tek örnek verir, batching’i loader veya collate yapar. Örnek taşınacak feature, label ve id alanlarını açık belirle. Görüntüyü init’te açıp belleğe taşımak ile getitem’de lazy decode maliyetini ayrı ölç. File error’u example_id ile raporla. Akışın ikinci epoch’ta baştan başlayıp başlamayacağı generator kurulum yerinden anlaşılır.
+? 7 kayıt map ve iterable. Map sampler [6,0,0] veriyor. Iterable’dan üç next? Dönen id’ler?
+> Map [6,0,0] rastgele adres ve tekrar ile, baştan açılan iterable [0,1,2] sırayla. İki API aynı veriyi sunabilir ama talep protokolü ayrı.
+* Aynı CSV’yi iki dataset türüyle kullan ve gerçekten okunan id’leri logla.
+* Map ve iterable için batch çıktılarının key ve shape’lerini yaz.
+* Iterator’ü init ve __iter__ içinde ayrı kurup ikinci epoch kontrolü yap.
+= Kullanılan protokol, getitem/iter çağrıları ve hata kimliği doğrulanmalı.
+^ Akış üzerinde rastgele sampler yerine hangi yeniden sıralama stratejileri geçerlidir?
+
+@ 13.2 cmudata protocol torchstart
+# Lokal ve global indeks
+ConcatDataset alt veri kümelerini sıra ile aynı global adres alanına bağlar. Subset kaynak üzerinde indeks listesi taşır. İkinci subset birinci subset’i sararsa iki adres dönüşümü gerekir. TensorDataset tüm tensörlerin ilk boyutunu eş ister ve örnek tuple döndürür. Split kaynak sürümü değişince aynı index listesi farklı kayda gidebilir.
+# Random split ile gruplanmış split
+random_split lengths değerleri toplam N veya oran toplamı 1 ister. Yerel generator ile hangi kayıtların nereye gittiği tekrar üretilebilir. Aynı kişinin birden fazla ölçümü varsa satır random_split sızıntı yaratabilir; group id’leri ayır. Transform training ile validation’da farklıysa iki wrapper oluştur, paylaşılan dataset’in tek transform alanını yerinde değiştirme.
+? Sol dataset ids [a,b,c], sağ [d,e]. Concat sonrası subset([4,1,3]) ve onun subset([2,0]) sonucu?
+> İlk [e,b,d]. İkinci k=2→d,k=0→e, sonuç [d,e]. Source global indeksler [3,4].
+* Concat ve nested Subset adres zincirini örnek id üzerinden doğrula.
+* İki aynı seed split ve bir farklı seed deneyini hash ve kesişim ile kıyasla.
+* Aynı kullanıcıya ait satırlar üzerinde stratified/group kararını belgeleyen sızıntı testi oluştur.
+= Train/valid ayrıklığı, kaynağa özgü id ve transform bağımsızlığı doğrulanmalı.
+^ Validation Subset’inin base transform’unu değiştirmek training’i nasıl etkileyebilir?
+
+@ 13.3 augmentation d2l-aug torchstart
+# Transform sırası veri tipini taşır
+Decode sonrası görüntü uint8 veya PIL olabilir. ToImage tensör biçimine taşır, ToDtype(float32,scale=True) görüntü yoğunluğunu uygun aralığa çevirir, Normalize(mean,std) eğitimden gelen istatistiklerle kanal ölçekler. Compose dönüşümleri verilen sıralamada çalıştırır. Rastgele augment training için, sabit pipeline validation/test için tipik. Sınıf maskesi dense integer label, görüntü gibi ölçeklenmez.
+# Geometrik kararları paylaş
+Bir crop, flip veya affine aynı image ve bbox/mask üzerinde aynı parametreyle çalışmalıdır. Ayrı çağrı rastgele örnek alır ve etiket hizası kayabilir. Resize’da maskeye nearest, görüntüye bilinear gibi sürekli interpolasyon. Renk dönüşümleri yalnız görüntüye uygulanır. Eğitim split’inden ölçülen mean ve std tüm değerlendirme örneklerinde sabit tutulmalı.
+? 4 kolonlu görüntüde maskenin positive hücresi x=0. Yatay flip sonrası indeks? Bir bbox [0,1,2,3] continuous xyxy?
+> Piksel x=3. Continuous bbox [W−x₂,y₁,W−x₁,y₂]=[2,1,4,3]. Piksel id ve kutu sınır koordinatı farklı.
+* Sentinelli resim, maske ve bbox üret; aynı flip ile hizayı doğrula.
+* Train ve eval transform zincirlerini ayır. Eval deterministik, mask dtype tamsayı olmalı.
+* Bilinear ile yanlış maske resize’ı ve nearest ile geçerli sınıf id kümesini karşılaştır.
+= Görüntü, sınıf maskesi ve bbox aynı geometriyi takip etmeli.
+^ Pixel preprocessing parametrelerini validation görüntülerinden yeniden hesaplamak neden sızıntı olabilir?
+
+@ 13.4 cmudata protocol profiling
+# Manifest önce
+id, dosya varlığı, shape, dtype, label domain, split ve duplicate kayıtları doğrulayan bir manifest hazırla. Bu kontroller örnek açma sırasında ve eğitime başlamadan ayrı düzeylerde olabilir. Lazy loading tüm dosyayı okumayı erteleyebilir fakat hatanın eğitim ortasında görülmesine yol açabilir. İlk hata için path ve beklenen sözleşmeyi birlikte logla.
+# Cache kuralı ve mutasyon
+lru_cache(maxsize=N) en son kullanılan N sonucu saklar. Aynı key tekrar okunduğunda disk/decode atlanır. Cache key ham dataset sürümü, örnek id ve deterministik decode ayarını taşımalı. Rastgele augmentation cache’lenirse her epoch aynı görüntü varyantına dönüşebilir. Mutable tensörü kopyalamadan yerinde dönüştürürsen sonraki epoch ham kayıt bozulabilir.
+? Cache capacity 2, okuma id [1,2,1,3,2]. Hit/miss ve fiziksel okuma?
+> 1 miss, 2 miss, 1 hit, 3 miss ve LRU 2 çıkar, 2 miss. Fiziksel [1,2,3,2]. 1 hit, 4 miss.
+* Bozuk dosya, yanlış shape ve duplicate id ile doğrulama kodunu sına.
+* Kapasite 0,1,2 ile aynı okuma dizisinin cache_info ve süre tablosunu çıkar.
+* Cached tensor’de mutasyon sorununu üret ve copy-on-transform ile düzelt.
+= Key sürümü, error id ve mutation izolasyonu kanıtlanmalı.
+^ Çok worker’da her process’in ayrı cache’i, bellek ve hit oranını nasıl değiştirir?
+
+@ 13.5 protocol dataset
+# Doğru bağımsızlık birimi
+Fotoğraf, hasta veya oturum gibi gerçek bağımsızlık grubu tek dosya olmayabilir. Aynı kaynak örnekler farklı split’lere düşerse model sızıntıyı kullanabilir. Yeni kişiyi tahmin etmek için group split; ileri zaman için kronolojik split. Normalization, imputation, vocabulary ve feature selection train’den fit edilir. Split ve preprocessing protokolü metrikten önce belirlenir.
+# Dağılım kayması sızıntıdan farklıdır
+Train ve validation class balansı, sensör değer aralığı veya acquisition time farklı olabilir. Bu kaymayı raporlamak gerekir. Validation hedeflerini normalization ile değiştirip yanlışlıkla testin bilgilerini kullanma. İç verification ve final test ayrımı ayar seçim kararına bağlanmalı. Duplicate near match kontrolü yalnız id eşleşmesinden daha güçlü olabilir.
+? Hastalar A:[1,3], B:[5,7], C:[20,22]. C validation. Training ortalaması ve bütün kayıt ortalaması?
+> Train (1+3+5+7)/4=4, tüm =58/6≈9.67. Validation değerini eğitim istatistiğine dahil etmek dönüşümü değiştirir.
+* Satır ve group split inşa et, id kesişimi ve leakage örneğini yaz.
+* Train ve heldout özellik istatistiklerini ölç. Transform parametrelerini yalnız train’den hesapla.
+* Kronolojik split ve group split kararının hangi model sorusuna ait olduğunu raporla.
+= Train/test grup kesişimi boş ve logda preprocessing kaynağı açık.
+^ Validation doğruluğu çok yüksekken grup kimliklerini kontrol etmek neden ilk adımlardandır?

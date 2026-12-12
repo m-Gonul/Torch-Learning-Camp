@@ -1,0 +1,64 @@
+@ 17.1 gradcheck optimtest
+# Bir shape sözleşmesi önce yazılır
+Unit test, giriş/çıkış shape, dtype, device ve değer davranışını doğrular. Matematiksel fixture küçük ve elle doğrulanabilir olmalı. Kare tensor’de yanlış transpose aynı shape bırakabilir; asimetrik shape ve sentinel değer ekle. torch.testing.assert_close float değerleri atol+rtol·|expected| ölçütüyle bağlar. Shape mismatch ayrı hatadır.
+# Toleransı gerekçelendir
+Atol sıfır yakınındaki mutlak fark, rtol sayı büyüklüğüne göre ölçek. Conversion veya paralel toplama ufak fark oluşturabilir. check_dtype ve check_device yalnız sözleşme buna izin verirse kapat. equal_nan kullanacaksan beklenen NaN’ın işlevsel nedenini belirt. Testin başarısızlık mesajı yanlış ekseni veya hatalı örnek id’yi tanımlasın.
+? Actual [0.011,100.1], expected [0,100], atol=.01, rtol=.001. Hangi eleman geçer?
+> İlk .011>.01 geçmez. İkinci fark .1, sınır .11, geçer. Tüm tensor testi ilkinden dolayı fail.
+* Normal, transposed ve floating perturbation örnekleri için üç test yaz.
+* Single-batch ve empty mask fixture’larında shape ve değer testini ayır.
+* Toleransı değiştirmeden gerçek bug’ı yakalayan bir beklenen sonuç kur.
+= Hata mesajları değer ve shape nedenini ayırmalı.
+^ Yanlış eksen kullanan modelin ortalama çıktısı yine aynı çıkarsa hangi assertion gerek?
+
+@ 17.2 gradcheck autograd2
+# Forward geçerken backward hatası
+f(x)=x² forward doğru olabilir, custom backward 2x yerine x döndürebilir. Gradient check küçük input perturbation ile sayısal türevi gösterir. x=0 yanlış katsayıyı gizler; pozitif ve negatif noktalar ile upstream 1 dışı değer seç. Özel backward’ın birim, dtype ve broadcast reduction sözleşmelerini çok argümanlı durumda test et.
+# İlişkisel sözleşmeler
+Lineer operatör superposition, permütasyona uyan batch fonksiyonu equivariance, simetrik fonksiyon invariance ile sınanır. Rastgele küçük girdiler seed kaydı ile replay edilebilir. Karşılaştırma referansını aynı hatalı koddan üretme. Double reference ve kink dışı örnek, float32 ve edge testinden ayrı aşamadır. Başarısız örneği en küçük fixture’a indir.
+? y=x², x=3 ve upstream 2. Yanlış gradient x·upstream, doğru?
+> Yanlış 6, doğru 12. Forward iki durumda 9. Sadece y’nin değerini kontrol etmek gradient hatasını kaçırır.
+* Yanlış backward yaz, gradcheck ve gradgradcheck ile hatayı göster.
+* Shape ve input permutation testini rastgele ama seed’li 10 küçük girdide çalıştır.
+* Bir başarısız girdi ve beklenen gradient’i regresyon fixture’a kilitle.
+= Tek gradient değeri, finite-difference paritesi ve bir invariant ayrı kayıt.
+^ Aynı iki uygulama aynı formül hatasını paylaşıyorsa parite testi neden geçebilir?
+
+@ 17.3 gradcheck autograd
+# İlk bozulan düğüm
+Log(x) x=0 için −inf, negatif x için NaN olabilir. Matmul sonucu taşması veya loss kaynaklı sonsuz gradient başka ihtimaller. Forward hook ile her katmanın finite, min, max ve shape bilgilerini topla. Çıktıları bütünüyle GPU grafına bağlı listede tutma, detached özet kaydet. Backward’ı debug etmek için detect_anomaly daha fazla traceback sağlar.
+# Düzeltmenin etkisini ölç
+Anomaly mode çalışma maliyeti ekler ve bütün eğitimde açık bırakmak gerekli olmayabilir. Kayan küçük fixture ile ilk değerin nerede bozulduğunu göster. Log için clamp, negatif bölgede türevi sıfırlayabilir, bu bir davranış değişikliğidir. Kararlı loss doğru domain’e yönelikse tercih edilebilir. Guard optimizer state’e yazmayı engeller.
+? x=[−1,0,2] ve log→square. İlk hatalı operatör ve değerler?
+> Log [NaN,−inf,ln2]. Square [NaN,inf,(ln2)²]. Sorun square’da başlamadı. Önce log domain’i düzelt.
+* Bir katmanda hatayı üretmeye yarayan en küçük input’u seç ve hook logu yaz.
+* Forward ve backward non-finite durumunu iki ayrı fixture ile yeniden üret.
+* Düzeltme sonrası finite, aralık ve doğru gradient davranışını test et.
+= İlk bozan düğüm, input sözleşmesi ve diagnosis çıktısı raporda.
+^ Yalnız loss loglarını kaydetmek neden ilk hata yerini bulmaya yetmez?
+
+@ 17.4 gradcheck uvaopt
+# Tek batch’in öğrenilebilirliğini kanıtla
+Küçük temiz batch y=x gibi basit fonksiyonu temsil edebilir. Linear model bunu w=1,b=0 ile tam öğrenebilir. Loss düşmüyorsa optimizer parametre üyeliği, LR, input-label hizası, loss reduction ve gradient değerlerini sırayla kontrol et. Training testinin amacı pipeline bağını görmek. Validation başarısı için bağımsız split gerekir.
+# Karışık etiket ve kapasite
+Yüksek kapasiteli model küçük rastgele etiket setini ezberleyebilir. Training kaybı düşükse model/optimizer bağlantısı çalışıyor olabilir. Heldout rastgele etiketler üzerinde beklenmedik yüksek başarı metric, duplicate veya leakage şüphesi doğurur. Lineer model rastgele non-affine etiketi öğrenemeyebilir; kapasite sınırını bilinçli ayır.
+? x=[0,1,2], y=[0,1,2] ve karışık [2,0,1]. Hangisi affine ile sıfır MSE?
+> İlki w=1,b=0 ile mümkün. İkincide eğimler −2 ve +1 tutarsız. Aynı model hatasız çalışsa da sıfır loss mümkün değil.
+* Aynı model ve optimuma yakın bir LR ile fixed batch başarı eşiği tanımla.
+* Girdi etiket eşlemesini bozan kasıtlı shuffle senaryosunda açıklamalı loss eğrisi çıkar.
+* Daha kapasiteli modelde random-label ve independent holdout’u ayrı gözle.
+= Model kapasitesi, training sanity sonucu ve validation davranışı ayrı bulgu.
+^ Bir modelin tek batch’i ezberleyemediği durumlarda her zaman bug mı vardır?
+
+@ 17.5 ndarray numeric optimtest
+# Aygıtlar arasında parite koşulu
+Aynı CPU input ve ağırlığı üret, GPU’ya kopyala. Cihaz seed’leri aynı rastgele sayı akışını garanti etmez. Model mode, mask, dtype, TF32 ve determinism ayarını kaydet. Forward, loss, gradient ve gerekiyorsa state paritesini ayrı kontrol et. GPU yoksa test skiplendi olarak raporlanır. CPU referansı ayrı çalışır.
+# Tolerans ve uç girdi seçimi
+Float toplama parantezleri ve kernel sırası farklı olup bit eşitliği bozulabilir. Float64 küçük hesap parametreler için referans sağlar. Dtype ve cihaz assert’ini numerik toleransla ayrı değerlendir. Boş ve tek öğeli girdiler, negatif boyut, masked row, çok büyük değer gibi sözleşmeye uygun uçlar yaz. Başarısız geriye dönüş için küçük fixture sakla.
+? CPU float64 ref=1e−6 ve GPU tahmin=2e−6. atol=1e−6, rtol=1e−5. Sınır?
+> Mutlak fark yaklaşık 1e−6, izin 1e−6+1e−11. Bu eleman geçebilir. İlgili problemin toleransı böyle bir relative farkı gerçekten kabul ediyor mu ayrıca değerlendir.
+* CPU/isteğe bağlı GPU için aynı seed’li CPU fixture’ı kur, dtype ve device doğrula.
+* Optimum toleransı birkaç büyüklükte ölç ve nedenini yaz.
+* Bir edge case’den golden expected fixture çıkar ve tekrar çalıştır.
+= Donanım ve tolerans raporu, bit doğruluğu ile numeric parity ayrımı.
+^ CUDA yokken CPU float32 vs float64 testi GPU paritesi yerine neyi söyleyebilir?

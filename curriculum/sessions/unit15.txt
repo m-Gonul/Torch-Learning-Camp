@@ -1,0 +1,64 @@
+@ 15.1 torchstart descent casebatch
+# Eğitim adımının veri bağımlılıkları
+Model forward belirli parametre anında prediction üretir, loss tahmin ile hedefi eşler. backward kayıp grafını izler ve Parameter.grad’a yazar. optimizer.step ancak bu gradient’e göre parametre değiştirir. zero_grad update öncesi gerekli birikimi başlatır. Kayıp loglamak için item() kullanılır fakat loss’u Python sayısına erken çevirirsen backward tutunamaz.
+# Validation döngüsünün sınırı
+Model eğitim modunda update alır, eval ve no_grad altında farklı veri ile sadece ölçülür. Training loss adım öncesi parametreye ait. Update sonrası aynı batch’i yeniden koşturmak ilerleme kontrolü olabilir, heldout validation yerine geçmez. Batch boyları değişirse örnek ağırlıklı toplamı çıkar. Device, dtype ve label shape kontrolünü forward öncesinde kur.
+? x=[1,2], y=[2,4], w0=0, MSE mean ve SGD lr=.1. İlk loss, grad, w?
+> Pred [0,0], L=(4+16)/2=10. Grad 2(-2×1−4×2)/2=−10. w1=1, yeni loss 2.5.
+* El örneğini torch ile yaz ve logda değerleri adım etiketle.
+* Model parametrelerini save/load edip validation öncesi ve sonrası değişmediğini doğrula.
+* Train ve validation için örnek ağırlıklı metric toplamlarını bir runner içinde ayrı fonksiyonlara taşı.
+= İlk update tam eşleşmeli, evaluation optimizer state ve parametrelere yazmamalı.
+^ Bir batch training loss’unun düşmesi niçin modelin yeni örnekte iyi öğrendiğini kanıtlamaz?
+
+@ 15.2 torchstart gradcheck modular
+# Katman modu ve graf kaydı
+model.train() training flag’i açar, eval() kapatır. Dropout maske, BatchNorm running state bu flag’leri kullanır. No_grad yalnız graph kaydını durdurur. Train+no_grad içinde BatchNorm yine istatistik değiştirebilir. Eval+grad input saliency gibi gradient hesapları için kullanılır. Validation fonksiyonu hem mode hem grad davranışını net ifade etmeli.
+# Örnek ağırlıklı ölçüm
+Accuracy = toplam doğru / toplam geçerli target. Batch mean oranları eşit olmayan batch size ile doğrudan ortalanmaz. Token seviyesinde pad id geçerli denominator’a girmez. Confusion matrix veya numerator/denominator ayrı biriktir. CUDA’da her item() potansiyel senkronizasyon; performans gerekirse tensor üzerinde biriktir ve epoch sonunda oku.
+? Batch 8 doğru/8, sonra 0 doğru/2. Doğru epoch accuracy ve hatalı mean?
+> 8/10=.8. Batch oranları ortalaması (1+0)/2=.5. Modelin hataları örnek başına eş ağırlıklı değilse farklı policy açıkça belirtilir.
+* Train/eval × grad/no_grad dört kombinasyonu test et; BN running_mean farkını yaz.
+* Total correct ve valid target tracker yaz. Son batch küçük ve tüm pad durumunu dene.
+* Validation exception sonrası önceki mode’a dönmeyi context ile test et.
+= Optimizer step yok, running stats eval’de sabit, doğru payda kontrolü.
+^ Eval içinde dropout açık kalıyorsa model veya fonksiyon düzeyinde ilk hangi parametreye bakarsın?
+
+@ 15.3 transformerhw distributed
+# Birikim ve fiziksel batch eşitliği
+Micro batch kayıplarını sum alıp tek effective batch’in geçerli örnek veya token adedine bölerek backward çağır. Aynı parametreler üzerinden birikim olur. optimizer.step pencere sonunda bir defa. Mean/accumulation_steps yalnız bütün mikro batch paydaları eşit olduğunda aynı ağırlığı verir. Son kısa pencerenin gerçek paydasını kullan.
+# Eşdeğerliği bozan ayrıntılar
+BatchNorm her mikro batch istatistiğini ayrı görür, dropout rastgele maskeler üretebilir. Bu yüzden tam batch forward her modelde bire bir aynı olmayabilir. Scheduler, clipping, AMP unscale ve optimizer step gerçek update başına bir defa. Distributed reduction yapılırsa rank’ların token sayısı eşit değilken global denominator gerekebilir.
+? İki mikro batch 1 ve 3 örnek, loss gradient toplamları −2,−18. Birleştirilmiş gradient? İki mean eşit ortalama?
+> Global (−20)/4=−5. Mikro mean’ler −2 ve −6, eşit ortalama −4. Sorun örnek sayısı farklı.
+* Tam batch ve mikro batch update paritesini deterministic affine modelde kur.
+* Eşit olmayan son pencere ve pad valid count ile yeniden sına.
+* BatchNorm ekleyerek neden forward dağılım değiştiğini ve eşdeğerlik sınırını göster.
+= Num/denominator ve optimizer step sayısı loglanmalı.
+^ GradScaler scale değişimini birikim penceresi ortasında yapmak hangi eşitliği bozar?
+
+@ 15.4 modular transformerhw
+# İki optimizer aynı grafı paylaşabilir
+Bir ileri hesap a ve b parametresini kullanabilir. Backward ikisine de gradient yazar. opt_a.step yalnız grubundaki parametreleri değiştirir. İki optimizer aynı Parameter’ı içerirse çift update riski vardır. Parametre id setlerini başlangıçta test et. İkinci objective yeni a değerine bağlıysa fresh forward yap ve eski gradient’leri yeniden kullanma.
+# Türev sınırını açık işaretle
+Alternating update içinde bazen bağımsız grubun hesap maliyeti ve state koruması istenir. detach, requires_grad_(False) veya no_grad grafik sınırında farklı davranır. Seçilen taşınan ara output’un gradient kaybı modele uygun olmalı. Öğrenilmeyen parametre için model.eval() uygun anlamda “dondur” değildir; running stats davranışı da ayrı karar.
+? Pred=a+2b, hedef 7, a=1,b=2, loss kare. Grad a,b? Sadece b SGD .1 update?
+> Pred 5, hata −2. Da=−4, db=−8. a 1 kalır, b=2.8. a.grad hesaplanmış olsa da optimizer a’yı görmez.
+* Ayrık optimizer ve bilerek çakışan grup fixture’ı hazırla. Parametre değişimini logla.
+* a update sonrası b loss’u fresh forward ile yeniden hesapla, eski forward sonucuyla farkını ölç.
+* Stop-gradient rotasında graph ve iki grubun .grad None/sıfır davranışını karşılaştır.
+= İki optimizer üyelik kümeleri, update sırası ve gradient sınırları test edilmeli.
+^ Alternating iki objective tek toplam objective ile ne zaman aynı adımı üretmeyebilir?
+
+@ 15.5 torchstart uvahpo ckpt
+# Durum ve olaylar
+Trainer state epoch, global_step, optimisation step, phase ve metric sözleşmesi taşır. on_batch_end, on_optimizer_step, on_validation_end olayları farklı veri görür. Logging, scheduler ve checkpoint doğrudan bu olaylara bağlanır. Callback sayısı arttıkça mutasyon sırası önemli olur. Ana eğitim döngüsü açık sıra ile olaylara state vermeli.
+# Early stopping ve resume
+Patience gelişme olmazsa beklenen validation sayısıdır. min_delta küçük rastlantısal farkı iyileşme saymamayı sağlar. Best checkpoint seçimi validation metric’e, final test daha sonraki bağımsız karara dayanır. Resume için best, stale, epoch, scheduler ve optimizer state geri gelir. Callback hatası olduğunda checkpoint tutarlılığını ve temizliği test et.
+? Maksimize skor [0.5,.6,.59,.58,.65], patience=2 ve delta=0. Nerede stop ve best?
+> 1 ve 2 best güncellemesi, 3 ve 4 stale. Stop epoch 4, best epoch 2 (.6). Epoch5 çalışmaz.
+* Sahte epoch skorlarıyla event log yürüt. Callback sırasını değiştirip hatayı görünür kıl.
+* min_delta ve patience için üç test fixture’ı kur.
+* Epoch 3’te snapshot/restart yaparak stop kararının uninterrupted sonuçla aynı olduğunu göster.
+= Checkpoint seçimi, stale sayacı ve update event’leri ayrı loglanmalı.
+^ on_batch_end üzerinden scheduler’ı ilerletmek accumulation ile neden yanlış olabilir?

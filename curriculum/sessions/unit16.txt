@@ -1,0 +1,64 @@
+@ 16.1 numeric profiling
+# Bitlerin bölündüğü yer
+FP32, FP16 ve BF16’nın üs ve fraction bitleri farklı. FP16 16 bit tutar, sonlu üst sınır 65504. BF16 aynı bellek maliyetinde büyük üs aralığı ile overflow’u azaltır fakat yakın değerleri ayrıştıran daha az fraction biti taşır. TF32 PyTorch depolama dtype’ı değildir, uygun GPU matmul compute hassasiyetiyle ilgilidir.
+# Bellek ve hata bütçesi
+Model ağırlıkları, gradient, Adam momentleri ve activation ayrı dtype ile tutulabilir. 1 milyon FP16 weight 2 MB ham, FP32 kopya 4 MB. Forward BF16 olsa bile master weights veya accumulator FP32 olabilir. Precision ayarını değiştirirken torch.set_float32_matmul_precision, dtype ve backend’i ayrı kaydet; CPU ve GPU ölçümlerini aynı iddiaya birleştirme.
+? 1M FP16 weight, FP32 master kopya ve iki FP32 moment. Yalnız bu kalemlerin byte toplamı?
+> 2M+4M+8M=14 milyon byte. Gradient, activation ve yerleşim eklenmemiştir.
+* finfo tablosu kur. Aralık, epsilon, tiny ve gerçek temsili 4 farklı büyüklükte ölç.
+* Aynı lineer katmanda düşük dtype ve FP64 referansla output hata yüzdesini çıkar.
+* Donanıma bağlı precision ayarının storage dtype değiştirmediğini gözle.
+= Ölçülen sayı, byte tahmini ve dtype kararı ayrı tablolarda.
+^ BF16 neden her problemde FP16’dan daha iyi hassasiyet vermez?
+
+@ 16.2 numeric profiling
+# Autocast ve GradScaler ayrı amaç
+autocast device_type, dtype, enabled ve cache_enabled ayarları ile seçili ops için compute format yönetir. GradScaler kaybı scale ile çarpar ve gradient magnitüdünü temsil edilebilir aralığa taşımayı hedefler. Forward mutlak düşük dtype olmak zorunda değil. CPU BF16 örneği sıralamayı gösterir; GPU FP16 dinamik aralık farkını ayrı doğrula.
+# Uygulama sırası
+Forward ve loss autocast içinde veya hassas op için dışında hesaplanır. scaler.scale(loss).backward, gerekirse unscale_, clipping, scaler.step, scaler.update. Sonlu olmayan gradient görülürse scaler step atlar ve ölçek küçülebilir. growth_interval başarılı adım sayısına göre scale büyütür. Unscale her optimizer’a update başına yalnız bir kez.
+? Gerçek gradient 2e−7, init scale 1024. Scaled ve unscaled yaklaşık?
+> Scaled 2.048e−4, unscale ile yeniden 2e−7. İnce temsil hata payı aygıt formatına bağlı. Clipping ilk sayıya uygulanırsa yanlış ölçek kullanılır.
+* CPU autocast ile matmul ve loss dtype’larını raporla.
+* Scaled gradient ile gerçek gradient’i manuel çarpma/bölme paritesiyle doğrula.
+* Sonlu olmayan gradient senaryosunda update/scale değişimini ve parametrenin korunmasını test et.
+= Scale, unscale, step ve update sırası doğru; GPU testi yalnız varsa raporlanır.
+^ Float32’de saklanan parametre hala düşük precision compute kullanabilir mi?
+
+@ 16.3 numeric gradcheck
+# Overflow, underflow ve NaN
+Overflow sayının sonlu üst sınırı aşmasıdır. Underflow çok küçük değerlerin subnormal veya sıfır olmasıdır. NaN tanımsız aritmetik ve bozuk input’tan gelebilir. isfinite ikisini tespit eder ama underflow ile sıfırlaşmayı tek başına yakalamaz. Float64 referans ve kaynak nonzero maskesi karşılaştırması gerekir. isnan ve isinf ile türü ayır.
+# İlk hatanın izi
+Layer output, loss, scaled grad ve unscaled grad üzerinde ayrı kontrol ekle. İlk non-finite output’tan hemen önceki girdi aralığını kaydet. NaN görüldüğünde optimizer step’e devam etmek state’i bozabilir. Bölme, exp ve log gibi adımlarda ilgili domain ve dtype’ı incele. Clamp bir semantik müdahale; problemin nedenini gizlemeden test et.
+? FP16’ya [1e−9,1,1e6] dönüştürünce hangi olaylar? isfinite çıktısı?
+> İlk 0’a düşebilir, 1 korunur, 1e6 inf. [T,T,F]. Underflow’un finite çıkması doğru sayı olduğu anlamına gelmez.
+* FP16/BF16/FP32 için finite, zero ve max abs error sayacı yaz.
+* Küçük ağda yalnız bir katmanda exp overflow oluştur, forward hook ile ilk noktayı bul.
+* Loss’tan önce ve sonra gradient kontrol politikasını kıyasla.
+= NaN, Inf ve sıfıra yuvarlanma ayrı etiketlenir.
+^ Çok küçük gradyanı FP32’ye dönüştürmek için en geç ne zaman cast etmek gerekir?
+
+@ 16.4 numeric gradcheck
+# Guard ve clipping farklı sorumluluklar
+İlk olarak loss ve gradient’lerin sonlu olup olmadığını denetle. Geçersizse parametre ve optimizer state’e yazmayı durdur. Sonlu fakat büyükse clipping normu sınırlayabilir. clip_grad_norm_ error_if_nonfinite=True debug için net sinyal verir. Non-finite’i sıfırlamak output semantiğini ve moment state’ini bozabilir; asıl neden desenini kaydet.
+# Kurtarma kararının deney kaydı
+Logit overflow için stable logsumexp, zero denominator için valid mask, gradient underflow için scaler/precision seçimi. En son iyi checkpoint ile daha düşük LR veya güvenli dtype varyantı çalıştırılabilir. Retry’da optimizer, RNG ve veri cursor’ın geri gelmesi gerekir. Tek bir akışta her şeyi değiştirmenin etkilerini ayrıştırmak zordur.
+? g=[3,4] max_norm=1. [3,inf] gelirse uygun işlem? İki state sonucu?
+> İlk grad [.6,.8] ve kontrollü optimizer step. İkinci finite guard adımı atlar, optimizer state korunur ve olayı loglar.
+* Guard’lı ve guardsız küçük update’i NaN fixture ile karşılaştır; bozuk state’i sonraki adımda gözle.
+* Stabil ve naif CE ile 1000 logitler üzerinde finite test yap.
+* Retry protokolü için checkpoint ve step id logu oluştur, recovery kabul koşulunu yaz.
+= İyi state ile bozuk update ayrı ve yeniden üretilebilir.
+^ Clipping sonrasında gradient küçük görünüyorsa modelin stabil olduğunu söylemek neden aceleci?
+
+@ 16.5 numeric ndarray profiling
+# Depolama, işlem ve reduction
+[2048,.25,.25] elemanları FP16 olarak ayrı ayrı saklanabilir. Toplamı o dtype’ta döndürmek 2048.5 ayrımını kaybedebilir. Sum(dtype=float32) girdi elemanlarını daha geniş hesap/çıktıyla toplar. Önceden kaybolan fractional bilgi daha sonra float64’e çevrilemez. Reduction sırası floating-point işlemin associativity varsayımını kısıtlar.
+# Referansa göre çözünürlük
+Benchmark’ta yalnız süre değil relative/absolute hata, output finite ve gradient toleransı raporla. Accumulator dtype parametresi reduce op’a özgü olabilir. BF16 matmul ve FP32 normalize gibi karışık davranışları op bazında gözle. Ölçekli küçük terim ve uzun batch ile farkı düşün; tek aritmetik örneği bütün model hassasiyetini söylemez.
+? [2048,.5,.5] matematiksel toplam, FP16 sonucu niçin yuvarlanabilir? FP32 accumulator?
+> 2049. FP16’da 2048 yakınında adım 2 olduğu için 2049 komşular arasındadır. Daha geniş output 2049’u aynen saklar.
+* Sum ve mean dtype’larını varye et. Yüksek çözünürlüklü referansla iki hata ölçüsü çıkar.
+* İlk terimleri dar dtype’a ayrı cast et ve sonra yüksek dtype’a çık. Kaybolan farklılığı göster.
+* Aynı modelde reduction hassasiyetini değiştirip loss ve gradient paritesini test et.
+= Kayıp bilginin hangi aşamada ortaya çıktığı ve belgelediğin tolerans.
+^ Paralel reduction’da farklı toplama sırası nedeniyle bit eşitliği neden bozulabilir?

@@ -1,0 +1,64 @@
+@ 18.1 torchstart profiling ckpt
+# RNG akışları bağımsız olmalı
+Seed başlangıç durumunu seçer. RNG metodu her çekilişte ilerler. get_state belirli konumu, set_state bu konuma dönüşü verir. Python, NumPy, yerel Torch generator ve GPU RNG farklı kaynak olabilir. Init, split ve augment için ayrı akış oluşturursan model katmanı değiştiğinde veri split’i kaymaz.
+# Determinism ortam kapsamı
+use_deterministic_algorithms desteklenen deterministik yolu isteyebilir, diğer işlemlerde hata üretir. Seed bile dtype, donanım, backend, thread ve sürüm değişiminde bire bir eşitlik garantilemez. Checkpoint sırasında sampler epoch/cursor ile tüm gereken RNG state’ini sakla. Karşılaştırmayı adım bazında örnek id ve loss’a bağla.
+? Generator ile iki çekiş aldın. İlk çekiş sonrası snapshot, sonra restore veya manual_seed. Hangi çekiş tekrarlanır?
+> Snapshot sonrası restore ikinci çekişi, manual_seed ile ilk çekişi yeniden alırsın. Restore olmazsa üçüncü çekişe geçilir.
+* Aynı seed’li iki generator ile ilk batch ve ardışık batch’leri karşılaştır.
+* Resume için random ve numpy generator state kullanımını Torch’tan ayrı test et.
+* Determinism ayarı, cihaz ve veri hash ile küçük bir koşu raporu yaz.
+= Aynı ortamda loss ve veri sırası replay; seed ve RNG state ayrı alanlar.
+^ İlk seed’i bilmek ortadaki örnek akışına dönmek için neden tek başına yetersiz?
+
+@ 18.2 ckpt transformerhw optimtest
+# Checkpoint güncelleme geçmişini tutar
+Ağırlıklar aynı olsa bile Adam exp_avg ve exp_avg_sq geçmiş gradient’leri taşır. Resume için optimizer step, scheduler LR geçmişi, scaler scale, RNG, dataset position ve global_step gerekir. Dataloader state’in tamamını otomatik sakladığını varsayma. Aynı index akışını yeniden kurmak için sampler state’i ve cursors açık taşınmalı.
+# Güvenli kayıt ve doğrulama
+Kayıt dosyasını önce geçici path’e yazıp tamamlanınca final adla yer değiştir. Restore yaparken schema ve gerekli alanları doğrula, model parametre gruplarını aynı sırada kur. Güvenilen checkpoint kullan, yükleme aygıtını map_location ile açık ver. Yarım kalan yazma veya eski schema için anlaşılır hata yönetimi oluştur.
+? 2 adım Adam’dan sonra yalnız weight restore. Üçüncü gradient önceki koşuyla aynı. Neden sonuç farklı?
+> m, v ve step resetlenir. Bias correction ve normalize yön farklı. Aynı weight üçüncü update’in yeterli durumu değildir.
+* Aralıksız 4 step ve 2+resume2 çalıştır. Weight, loss, LR, seed ve örnek id parity.
+* Tam ve weights-only restore farkını optimizer state alanlarıyla açıkla.
+* Yarım veya eksik anahtarlı checkpoint testinde mevcut iyi kaydın bozulmadığını doğrula.
+= Resume ve uninterrupted log’lar aynı hazırlık koşulunda eşleşmeli.
+^ Scheduler state yükleme sırası optimizer LR’ını nasıl etkileyebilir?
+
+@ 18.3 uvahpo ckpt
+# Config ile run kimliği
+Aynı ayarların anahtar sırası değişse de semantic config aynı. JSON canonical temsil için sort_keys, separators ve UTF-8 encode kararlarını sabitle. allow_nan=False geçersiz JSON etkinliklerini erken durdurur. Sha256 ham ayar byte’larını özetler. Aynı config birden fazla seed ve zamanla çalıştırılabilir; run id’yi config hash ile karıştırma.
+# Logları sonradan sorgulanabilir yap
+Her JSONL satırı step, split, metric, seed, run_id ve kod sürümü taşıyabilir. Ham dataset hash’i ile hangi koşunun kullandığı veri izlenir. Bir run kısmi kalırsa son satır eksik olabilir; okuyucu eksik kaydı teşhis etmeli. Epoch metric ve per-step olaylar ayrı event type ile işler.
+? İki config {lr:0.1,seed:7} ve ters anahtar sıralı eş değer. sort_keys olmadan hash?
+> JSON byte dizisi farklı olabilir, hash de farklı olur. sort_keys ve diğer serileştirme ayarları sabitlendiğinde aynı metin aynı hash verir.
+* Config hash’i eş değer sözlükte ve değişen gerçek parametrede doğrula.
+* Üç train/validation olayını JSONL yaz, bir eksik son satır fixture’ını ayrık işle.
+* Run id, command, seed ve commit ile tekrar üretilebilir bir klasör yapısı tasarla.
+= Kayıt anahtarları tutarlı, kısmi satırları bozuk koşu olarak ayır.
+^ Timestamp’i canonical config’e eklemek deduplication’ı niçin zorlaştırır?
+
+@ 18.4 uvahpo gradcheck
+# Grid ve ablation farklı tahminler
+Grid search birden çok hiperparametrenin çarpımına bakar. İki LR, iki dropout ve üç seed 12 çalışma. Ablation’da bir bileşen çıkarılır veya değiştirilir ve veri, training budget, model seed ve ölçüt aynı kalır. Tek bir farkı ölçmek istiyorsan başka ayarı aynı anda değiştirme. Random search bütçe içinde geniş aralıkları örnekleyebilir.
+# Seçim ve final değerlendirme
+Validation kıyaslaması sayesinde hyperparameter seçilebilir, test heldout kalmalı. Tracking bütün koşuları ve başarısızlıkları da saklar. Eşleşik seed’ler metrik farkını daha az gürültülü analiz etmeye olanak sağlar. Adayların step, parametre ve zaman bütçelerini tek tabloya yerleştir. En iyi run kadar ortalama ve variance önemlidir.
+? LR 3, batch 2, seed 4. Grid maliyeti ve sabit LR ile batch ablation?
+> Grid 3×2×4=24. Sabit LR 1×2×4=8. Her config aynı bütçe ile karşılaştırılmalı.
+* itertools.product ile config manifest’i üret ve run count’u elle doğrula.
+* Tek değişken ablation tasarla, model seed ve split’i ortak kaydet.
+* En iyi config seçimini validation’da ve bağımsız test raporunu daha sonra oluştur.
+= Parametre değişim matrisi, eşleştirilmiş seed ve protokol açık.
+^ Büyük grid ile en iyi validation skoru artarken test başarısı neden artmayabilir?
+
+@ 18.5 sampling uvahpo
+# Seed’ler üzerinden belirsizlik
+Farklı seed skorları model eğitim değişkenliğini taşır. Mean merkezi, sample stdev yayılımı özetler. Bootstrap geri koyarak aynı sayıda run skorunu örnekler ve mean dağılımının quantile’larından aralık verir. Tekrar sayısı büyürken Monte Carlo gürültüsü azalabilir, bağımsız yeni gözlem sayısı artmaz. Küçük n’de aralık sınırlıdır.
+# Eşleşik fark ve artefact
+A ve B aynı seed’lerle çalışıyorsa dᵢ=Aᵢ−Bᵢ farklarını ilgili çift üzerinden analiz et. Ayrı bootstrap örnekleri birbirinden bağımsız sanarak eşleşme bilgisini kaybedebilir. Rapor her seed, split, dataset sürümü, metric tanımı, std ve gerekiyorsa aralığı taşır. Sample stdev için n−1 kullanılır.
+? A=[.8,.82,.78], B=[.79,.8,.77]. Eşleşik farklar ve ortalama?
+> [.01,.02,.01], mean .01333. Bootstrap fark vektöründen geri koyarak üç örnek çeker. Üç seed ile aralık ancak kaba olabilir.
+* Sayısal mean/stdev ve bootstrap için sabit seed uygula; tekrar sayısını geçir.
+* Bağımsız ve eşleşik fark protokolünü aynı sonuçlarla karşılaştır.
+* Bir Markdown raporu ve ham JSON artefact oluştur; test split ve sayı belirsizliğini açıkla.
+= Ham skorlar, paired id’ler, kullanılan quantile ve çalışma bütçesi birlikte.
+^ Neden en iyi seed skoru olağan performansı temsil etmez?

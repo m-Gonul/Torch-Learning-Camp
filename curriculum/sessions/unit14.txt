@@ -1,0 +1,64 @@
+@ 14.1 cmudata torchstart
+# Sampler adres, batch sampler grup
+Sampler örnek indekslerinin sırasını üretir. BatchSampler bu adresleri listeler halinde gruplar. Loader daha sonra indeks başına dataset çağırıp örnekleri collate eder. batch_sampler verildiğinde batch_size, shuffle, sampler ve drop_last aynı anda ayrı kontrol olarak verilmez. Eğitimde drop_last sabit shape, validation’da bütün örneklerin kapsanması ayrı hedef.
+# Ağırlıklı sampling
+WeightedRandomSampler weights örnek başınadır, sınıf başına vektör doğrudan geçilmez. replacement=True örneği birden fazla seçebilir. num_samples epoch çekiliş sayısı, generator sırası. Örnek ağırlıkları sampling dağılımını değiştirir. Aynı anda loss’a sınıf ağırlığı uygularsan etkin katkıyı iki kere değiştirebilirsin.
+? N=7, batch_size=3, drop_last True/False. Kaç adım ve kaç kayıt?
+> False 3 adım ve 7 kayıt, True 2 adım ve 6 kayıt. Son indeks 6 düşer.
+* Ordered sampler ve random sampler için örnek sırası ve gerçekleşen batch’leri logla.
+* Az/çok sınıflı fixture ile per-example ağırlığı verip örnek frekansını ölç.
+* Başka long lengths durumunda drop_last ve validation weighted metric’i karşılaştır.
+= Adım sayısı, örnek kapsamı ve sampling weight kaynağı raporlanmalı.
+^ Replacement varken bir epoch neden dataset’in geçişiyle aynı değildir?
+
+@ 14.2 systems-rnn cmudata
+# Collate bir batch sözleşmesi
+Varsayılan collate eş shape’li tensor’leri stack eder. Sıralar farklı T ise pad_sequence listeden ortak maksimum zamanı bulur. batch_first=True [B,T,...], False [T,B,...]. Feature son boyutları aynı olmalı. padding_value ile pad id, padding_side ile sol/sağ tercih edilir. Girdi sözleşmesini model ile eşleştir.
+# Lengths ve valid mask
+Uzunluğu doğrudan per-example tensor’dan al ve `arange(T)<lengths[:,None]` ile sağ pad maskesi kur. Pad id gerçek token’dan ayrılmalı veya maskeyi id’ye bağlama. Seq2seq input ve target uzunluğu farklı olabilir. Loss için numerator ve valid token count ayrı. Mask bool True anlamı attention API’sine göre dönüştürülür.
+? [2,4,6] ve [3] sağ pad=0. Batch-first şekli, maskesi, valid adedi?
+> [[2,4,6],[3,0,0]], shape [2,3]. [[T,T,T],[T,F,F]], valid=4.
+* Collate ile ids, labels, lengths, valid tuple veya dict döndür. Tek örnek ve son eksik batch’i test et.
+* Pad id’yi değiştir ama length maskesini sabit tut. Maskeli loss eşleşsin.
+* Sol ve sağ pad seçimini ayrı oluşturup attention key mask ve loss target mask ile doğrula.
+= Shape, mask anlamı ve token adedi birim testlerde açık.
+^ Left pad’de arange(T)<lengths koşulu doğru kalır mı?
+
+@ 14.3 torchstart cmudata distributed
+# Worker örneklerinin sıra sözleşmesi
+num_workers=0 loader’ı ana süreçte çalıştırır. Pozitif değer worker süreçlerinde getitem veya iter çağırır. Iterable dataset her worker’da tüm akışı başlatırsa duplicate oluşur. get_worker_info() ile id,num_workers okunur ve stream [id::count] gibi shard edilebilir. Map sampler zaten indeks gönderir; ikinci kez veri filtreleme yapma.
+# RNG ve yaşam döngüsü
+worker_init_fn worker başlangıcında NumPy/Python random seed ayarlayabilir. Dataset kullanıcı state’i process sınırında ayrı kopya olabilir. persistent_workers=True epoch sonrasında process’leri açık tutar ve init’in yeniden çalışmasını beklememelisin. Spawn platformunda global fonksiyon ve main guard önemli. Loader performansını ölçerken birinci başlangıç ve sıcak epoch farklı maliyet taşır.
+? N=9, worker=3, stride shard. Worker indeksleri?
+> 0:[0,3,6],1:[1,4,7],2:[2,5,8]. Kesişimler boş, toplam 9.
+* Tek worker ve üç worker id kapsamını karşılaştır. Duplicate ve missing sayısı çıkar.
+* Seed’lenmiş NumPy dönüşümünde tekrar koşuyu doğrula. Epoch’ta hangi state’in ilerlediğini logla.
+* num_workers 0,1,2 için cold start ve steady state örnek/s ölç.
+= Tekillik, tekrarlanabilirlik ve worker lifecycle farklı ölçümlerde.
+^ Aynı global seed’i tüm worker’lara verirsen augment çeşitliliği nasıl etkilenebilir?
+
+@ 14.4 profiling numeric
+# Prefetch ve transfer maliyetini ayır
+Producer CPU’da decode ve collate yapar, tüketici model hesabını yürütür. Prefetch_factor worker başına hazırlanan batch sayısının üst düzenini yönetir. Pin_memory page-locked host belleği seçebilir. Tensor.to(non_blocking=True) host beklemesini azaltma isteğidir. Gerçek H2D transferi ile GPU hesap örtüşmesi bağımsız stream ve veri bağımlılıkları uygun olduğunda mümkündür.
+# İdeal zaman modelini testle karşılaştır
+Transfer t ve hesap c ise iki batch seri 2(t+c), ideal overlap t+c+max(t,c). İlk transfer bitmeden ilk hesap başlamaz, ikinci hesap hem hazırlanan input hem önceki compute kuyruğunu bekler. GPU API’leri asenkron olabilir; ölçüm sınırına synchronize koy veya timing events kullan. Hazırlık, transfer ve model zamanını ayrı raporla.
+? t=3ms,c=5ms için iki batch seri ve ideal?
+> Seri 16ms, ideal 13ms. Transfer2 t=6 biter, compute1 t=8 biter, compute2 t=13.
+* Mock süre tablosu çıkar, compute/transfer darboğazlarını değiştir.
+* CPU’da hazırlık ve model süresini ayır. CUDA varsa pinned/non_blocking varyantı device timing ile ölç.
+* Prefetch_factor artınca bekleme ve host bellek değişimini logla.
+= Çıkan sayılar ölçüm işine ait, ideal overlap ise ayrı teorik üst sınır olarak yazılmalı.
+^ GPU sonlandırma senkronu olmadan wall time niçin gerçekte çalışmayı ölçmeyebilir?
+
+@ 14.5 distributed profiling cmudata
+# Rank’a göre dağıtım
+DistributedSampler ortak global permutation’ı rank’lara böler. Rank farklı, num_replicas aynı, seed aynı olmalı. Shuffle için set_epoch(epoch) her epoch çağrılır. N dünya boyuna bölünmezse drop_last=False eş uzunluk için bazı indeksleri tekrar edebilir. Evaluation’da bu padding tekrarlarının global metric’te iki kez sayılmaması gerekir.
+# Streaming ve profiling
+Map-style scatter ile iterable shard sözleşmesini ayır. Sonsuz stream epoch uzunluğu açık step bütçesine dayanır. Batch hazırlığı, transfer ve compute için timeline çıkarıp sistemin hangi adımı beklediğini bul. Fazla prefetch bellek tüketimini, fazla worker I/O çekişmesini artırabilir. Profil sayısını aynı donanım ve çalışma koşulu ile kıyasla.
+? N=7, replicas=3, shuffle False ve drop_last False. Global padded uzunluk ve tekrar sayısı?
+> 9 indeks, 2 tekrar. İlk sıra 0..6 ve tekrar 0,1. Her rank 3 indeks.
+* 2 ve 3 rank sampler’ı CPU’da örnekle. Coverage, duplicate ve missing listesini çıkar.
+* Shuffle set_epoch(0/1) ve sabit seed ile iki epoch sıra değişimini doğrula.
+* Rapor için bir loader darboğaz tablosu ve ideal yeniden shard stratejisi hazırla.
+= Tekrarlı evaluation kimliklerini doğru metrik paydasından çıkar.
+^ Bir rank drop_last ayarı diğerlerinden farklı olursa global adım protokolünde ne kırılır?
